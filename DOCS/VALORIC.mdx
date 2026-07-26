@@ -81,8 +81,9 @@ Valoric is the **seventh attempt at one project**; attempt six works. Nine repos
 **Runtime & distribution**
 17. **Runtime-first, cross-platform from commit one**: an interpreter over the IR, compiled to any target through Haxe's compile chain. Every creation is a **live URL** from the first drag. Web (Canvas2D/WebGL/WebGPU), desktop (Metal/Vulkan), mobile — the same IR, the same kernel. Export-to-code = escape hatch + paywall, not the product.
 18. **Shareable from the first keystroke**: every creation is a live URL — no build step, no deploy gate between making and sharing. **Remix is a URL parameter**: a fork of the ledger with a parent pointer. The runtime is the distribution.
-19. Self-contained: one URL, one binary, no dependency chains; config is IR too.
-19. **Game/simulation embryo cut today** (fractal principle): frame-loop assumed in the backend interface; IR designed as profiles over one core; ledger granularity chosen to carry 60Hz input-replay (deterministic replay = netcode/demos/saves for free; seeded determinism = procgen).
+19. **The IR is the scripting language**: extending a creation means adding IR nodes to the ledger — no second language, no plugin SDK. **Typed-FFI** is the extension boundary: external calls (API, file, database) go through IR-gated wrappers that preserve the closed-algebra promise.
+20. Self-contained: one URL, one binary, no dependency chains; config is IR too.
+21. **Game/simulation embryo cut today** (fractal principle): frame-loop assumed in the backend interface; IR designed as profiles over one core; ledger granularity chosen to carry 60Hz input-replay (deterministic replay = netcode/demos/saves for free; seeded determinism = procgen).
 
 **Enforcement — the canon compiles**
 20. Machine-enforced: lintable laws → custom lint rules in the chosen stack's strictest toolchain (no sentinels, no off-scale literals, no open unions, no raw hex); else types; else tests. **Human code and golem code pass the same gates.**
