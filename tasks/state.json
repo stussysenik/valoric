@@ -5,7 +5,7 @@
   "gates": {},
   "blocked": false,
   "blocked_reason": null,
-  "archived": [],
+  "archived": ["typed-scale"],
   "updated": "2026-07-26",
-  "notes": "Wave 1 (face ∥ ledger). Docs authored, reference pinned, D1 contested (user prefers Haxe)."
+  "notes": "Ready for wave 1: face + ledger in parallel. D1 must promote to Haxe. All specs authored. ir-experiment pinned at reference/. Naming convention in CLAUDE.md: short names, capitalization encodes category. Samples in samples/. Factory: dispatcher.sh + status.html + state.json."
 }

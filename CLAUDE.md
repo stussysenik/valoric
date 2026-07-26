@@ -40,6 +40,7 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - **CSS/tokens**: use the typed scale, never raw values. `size: xl` not `font-size: 48`.
 - **Binds**: `.field` for derive, bare word for direct.
 - **No hyphens** in IDs. Use short compounds: `foot` not `footer-section`.
+- **Capitalization encodes category**: `PascalCase` for types/enums (`SpaceRank`, `NodeKind`), `UPPER` for constants (`MAX_DEPTH`), `lowercase` for IDs/values/binds (`inc`, `cnt`, `face`, `.done`), `lowercase` for kinds (`txt`, `btn`). The case tells you what it is before you read it.
 - When adding a new name, ask: "would another programmer type this from memory?" If not, it's too long.
 
 ## Surgical Minimalism (build law)
