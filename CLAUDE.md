@@ -79,8 +79,9 @@ This project runs as an autonomous software factory. Every session starts by rea
 
 After any work (teacher or student):
 - Update `tasks/state.json` with results.
+- Append one line to `tasks/session.log`: `YYYY-MM-DDThh:mm+TZ ROLE summary of what happened`.
 - Run `verify.sh` if applicable and record gate results in `state.json`.
-- Run `status.sh` to confirm the board reflects reality.
+- Run `status.sh` to confirm the board reflects reality, run `timeline.sh` to see the full story.
 
 A "continue" instruction means: read state, check gates, dispatch the next eligible task, and record the result. The system self-heals through state.json — no manual hand-holding required between sessions.
 
