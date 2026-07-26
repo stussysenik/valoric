@@ -2,7 +2,7 @@
 
 > **Language: Nim — PROVISIONAL ON D1 (contested).** A D1 veto re-targets the
 > bindings below; every law in this spec is language-independent.
-> **Depends on: m10-event-ledger, ir-core, m11-canvas-projection.**
+> **Depends on: ledger, kernel, canvas.**
 
 Module layout: `workbench/edit.nim` (selection + gesture state machine +
 event emission), `workbench/harness_m12.nim` (latency harness, compiled only

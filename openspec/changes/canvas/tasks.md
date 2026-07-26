@@ -1,12 +1,12 @@
 # Tasks: m11-canvas-projection
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are
-> language-independent. Depends on: ir-core, valoric-ds (both in flight
+> language-independent. Depends on: kernel, face (both in flight
 > tonight).**
 
 MATLAB law: one step → compile → run its test → inspect the state in browser
 or node REPL → next. Never commit or stage. If the spec is ambiguous, write
-the question to `openspec/changes/m11-canvas-projection/NOTES.md` and stop
+the question to `openspec/changes/canvas/NOTES.md` and stop
 that task — never improvise around it. Precondition: ir-core and valoric-ds
 gates green (golden document + `ds/tokens.json` exist).
 

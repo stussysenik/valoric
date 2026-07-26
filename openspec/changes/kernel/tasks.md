@@ -5,7 +5,7 @@
 MATLAB law: one step → compile → run its test → inspect → next. Never commit
 or stage. Requires `kernel/canonical.nim` (m10-event-ledger task 1) present.
 If the spec is ambiguous, write the question to
-`openspec/changes/ir-core/NOTES.md` and stop that task — never improvise.
+`openspec/changes/kernel/NOTES.md` and stop that task — never improvise.
 
 - [ ] 1. `kernel/ir.nim` — the type block exactly as the spec's public
       surface: ids, closed enums, `Val`/`Cell`, `Fn`+`sig`, `Slot`+`slotTy`,

@@ -1,36 +1,29 @@
-# Counter App — canonical IR specimen
-# This is the "hello world" of the IR. Every gate round-trips this.
 ---
-schema: "valoric-ir/v1"
+schema: v1
 app:
-  name: "Counter"
+  name: Counter
   screens:
     - id: main
-      layout:
-        direction: column
-        align: center
-        justify: center
-        gap: 16
+      layout: col
+      align: cen
+      gap: 16
       children:
-        - id: count-label
-          kind: text
-          value: "0"
-          style:
-            font-size: 48
-            font-weight: 700
-        - id: increment-btn
-          kind: button
+        - id: cnt
+          kind: txt
+          val: "0"
+          size: xl
+          weight: 7
+        - id: inc
+          kind: btn
           label: "+"
-          action:
-            kind: update-state
-            target: count
-            delta: 1
-        - id: decrement-btn
-          kind: button
+          act:
+            set: count
+            by: 1
+        - id: dec
+          kind: btn
           label: "-"
-          action:
-            kind: update-state
-            target: count
-            delta: -1
+          act:
+            set: count
+            by: -1
   state:
     count: 0

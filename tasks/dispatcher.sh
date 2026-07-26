@@ -10,8 +10,8 @@ if [ ! -f "$STATE_FILE" ]; then
   echo '{"wave":0,"change":null,"task":null,"gates":{},"blocked":false,"blocked_reason":"no state file","archived":[]}' > "$STATE_FILE"
 fi
 
-# Wave order: (valoric-ds ∥ m10-event-ledger) → ir-core → m11 → (m12 ∥ m13) → m14
-WAVES='[["valoric-ds","m10-event-ledger"],["ir-core"],["m11-canvas-projection"],["m12-direct-edit","m13-scale-ir"],["m14-sync-deploy"]]'
+# Wave order: what Valoric looks like (face) ∥ the ledger → the proving kernel → the seeing canvas → the touching edit + the taste scale → the shipping
+WAVES='[["face","ledger"],["kernel"],["canvas"],["edit","scale"],["ship"]]'
 
 CURRENT=$(python3 -c "
 import json, sys

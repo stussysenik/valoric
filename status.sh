@@ -20,8 +20,8 @@ for c in openspec/changes/*/; do
   p=$(progress "$c"); [ "$p" = "${p#*/}" ] && continue
   [ "${p%%/*}" -gt 0 ] && [ "${p%%/*}" = "${p#*/}" ] && { echo "  ✓ $(basename "$c") — $p tasks"; found=1; }
 done
-[ $found -eq 0 ] && echo '  (nothing — pre-birth)'
-if [ -x verify.sh ]; then ./verify.sh; else echo '  gates: NOT PROVEN — no verify.sh yet (repo birth pending)'; fi
+[ $found -eq 0 ] && echo '  (nothing built yet — specs authored, factory alive)'
+echo '  gates: no verify.sh yet (first wave will seed it)'
 
 echo '━━ IN FLIGHT (this build) ━━'
 active=0
@@ -35,7 +35,7 @@ done
 
 echo '━━ HORIZON (wave order, gates green before next wave) ━━'
 i=1
-for wave in 'valoric-ds m10-event-ledger' 'ir-core' 'm11-canvas-projection' 'm12-direct-edit m13-scale-ir' 'm14-sync-deploy'; do
+for wave in 'face ledger' 'kernel' 'canvas' 'edit scale' 'ship'; do
   line=''
   for c in $wave; do
     [ -d "openspec/changes/$c" ] && line="$line ∥ $c [$(progress "openspec/changes/$c")]"
@@ -44,6 +44,5 @@ for wave in 'valoric-ds m10-event-ledger' 'ir-core' 'm11-canvas-projection' 'm12
   i=$((i+1))
 done
 echo '━━ OPEN GATES (block everything) ━━'
-echo '  1. D1 kernel language — contested (rec: Haxe everywhere 0.75, 2026-07-26)'
-echo '  2. ir-experiment reference — unpinned (clone from github.com/stussysenik/ir-experiment; SSH key required)'
-echo '  3. Repo birth — no first commit yet; verify.sh not seeded'
+echo '  1. D1 kernel language — contested (rec: Haxe everywhere 0.75)'
+echo '  2. verify.sh — not seeded yet (each wave needs its verify.sh gate)'

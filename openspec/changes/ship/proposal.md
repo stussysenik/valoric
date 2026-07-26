@@ -1,7 +1,7 @@
 # Proposal: m14-sync-deploy (the value tier)
 
-> **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: m10-event-ledger,
-> ir-core.** Executing the standing recommendation per the user's
+> **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: ledger,
+> kernel.** Executing the standing recommendation per the user's
 > tonight-directive; D1 remains `contested` in `DOCS/DECISIONS.md`. A D1 veto
 > re-targets bindings; every law in this change is language-independent.
 
@@ -47,7 +47,7 @@ blocking USER GATE, not a default.
 - **D9 ($40 flat / open-core) — agreed** (user-originated); this change turns
   it into wire-visible data.
 - **m10-event-ledger** — the ledger format IS the sync payload (normative:
-  `openspec/changes/m10-event-ledger/specs/event-ledger/spec.md` and
+  `openspec/changes/ledger/specs/event-ledger/spec.md` and
   `kernel/LEDGER-FORMAT.md`). No wire type re-defines a ledger type.
 - **ir-core** — the run projection depends on its evaluator: one pure seam,
   `render(stateBytes): html`.

@@ -28,6 +28,20 @@ A spec must be self-contained: implementable by a model that never saw the origi
 - **Creative outcomes always gate on user review**: GUI look/feel, mockups, product shape — shown visually and approved BEFORE specs harden.
 - Before any multi-artifact flow, show the pipeline with its gates so the user knows what happens and where they can say no.
 
+## Naming Convention
+
+Names are law. Every name must be as short as possible without losing meaning. The compiler's `kind` tells you the type — the `id` is just a handle, not a description.
+
+- **IDs**: single word, no type suffix. `inc` not `increment-btn`, `cnt` not `count-label`, `list` not `todo-list`. The `kind: btn` already tells you it's a button.
+- **Actions**: short imperative verb. `set` not `update-state`, `keep` not `filter-done`, `push` not `add-to-list`.
+- **Layout**: `col` / `row` / `gap` — never `column` / `row` / `spacing`.
+- **Kinds**: 2-4 char abbreviation. `txt` / `btn` / `lst` / `chk` / `input`.
+- **State fields**: single word lowercase. `txt` not `new-todo-text`, `count` not `counter-value`.
+- **CSS/tokens**: use the typed scale, never raw values. `size: xl` not `font-size: 48`.
+- **Binds**: `.field` for derive, bare word for direct.
+- **No hyphens** in IDs. Use short compounds: `foot` not `footer-section`.
+- When adding a new name, ask: "would another programmer type this from memory?" If not, it's too long.
+
 ## Surgical Minimalism (build law)
 
 - **Keystroke/character-level fidelity: everything counts.** Every line, name, and token is justified or absent — no scaffolding, no placeholders, no "temporary" code, no steps beyond the minimum the outcome strictly requires.

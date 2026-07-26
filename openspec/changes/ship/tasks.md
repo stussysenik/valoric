@@ -2,7 +2,7 @@
 
 MATLAB law: one step → compile → run its test → inspect the state → next.
 Never commit or stage. If the spec is ambiguous, write the question to
-`openspec/changes/m14-sync-deploy/NOTES.md` and stop that task — never
+`openspec/changes/ship/NOTES.md` and stop that task — never
 improvise around it. Public hosting is USER-GATED: no task below touches a
 domain, provider, TLS, or billing; loopback is the complete deliverable.
 

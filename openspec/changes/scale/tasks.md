@@ -1,12 +1,12 @@
 # Tasks: m13-scale-ir
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.
-> Depends on: ir-core, valoric-ds. Implementation in a fresh student session —
+> Depends on: kernel, face. Implementation in a fresh student session —
 > never this one.**
 
 MATLAB law: one step → compile → run its test → inspect → next. Never commit
 or stage. If the spec is ambiguous, write the question to
-`openspec/changes/m13-scale-ir/NOTES.md` and stop that task — never improvise
+`openspec/changes/scale/NOTES.md` and stop that task — never improvise
 around it. Prerequisite: ir-core gates green.
 
 - [ ] 1. `kernel/scale.nim` — `ColorRole`, `TypeStep`, `Radius`, `Motion`

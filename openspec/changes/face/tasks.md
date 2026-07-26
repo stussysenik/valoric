@@ -1,7 +1,7 @@
 # Tasks: valoric-ds
 
 MATLAB law: one step → run → inspect → next. Never commit or stage. Ambiguity
-goes to `openspec/changes/valoric-ds/NOTES.md`, never improvised around.
+goes to `openspec/changes/face/NOTES.md`, never improvised around.
 
 - [ ] 1. `ds/tokens.json` — all sets from the spec, canonical form. Verify by
       parse/re-serialize byte identity (tiny Nim check or `python3 -c`).

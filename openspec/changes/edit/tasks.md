@@ -2,7 +2,7 @@
 
 MATLAB law: one step → compile → run its test → inspect the state → next.
 Never commit or stage. If the spec is ambiguous, write the question to
-`openspec/changes/m12-direct-edit/NOTES.md` and stop that task — never
+`openspec/changes/edit/NOTES.md` and stop that task — never
 improvise around it. This milestone can lawfully end in FALSIFIER #5 — that
 is a completed milestone, not a failure to finish.
 

@@ -2,8 +2,8 @@
 
 > **Language: Nim — PROVISIONAL ON D1 (contested).** Executing the standing
 > recommendation; a D1 veto re-targets bindings, every law here is
-> language-independent. **Depends on: m10-event-ledger, ir-core,
-> m11-canvas-projection.**
+> language-independent. **Depends on: ledger, kernel,
+> canvas.**
 
 ## Why
 

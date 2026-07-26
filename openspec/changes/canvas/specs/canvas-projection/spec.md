@@ -1,7 +1,7 @@
 # Spec: canvas-projection (M11)
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are
-> language-independent. Depends on: ir-core, valoric-ds (specs authored
+> language-independent. Depends on: kernel, face (specs authored
 > 2026-07-26; implementation in a fresh student session — never the
 > authoring session).**
 

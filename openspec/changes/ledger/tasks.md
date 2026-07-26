@@ -2,7 +2,7 @@
 
 MATLAB law: one step → compile → run its test → inspect → next. Never commit
 or stage. If the spec is ambiguous, write the question to
-`openspec/changes/m10-event-ledger/NOTES.md` and stop that task — never
+`openspec/changes/ledger/NOTES.md` and stop that task — never
 improvise around it.
 
 - [ ] 1. `kernel/canonical.nim` — canonical JSON value type (integers only),

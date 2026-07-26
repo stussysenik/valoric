@@ -1,10 +1,10 @@
 # Spec: sync-deploy (M14)
 
-> **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: m10-event-ledger,
-> ir-core.** A D1 veto re-targets the bindings below; every law in this spec is
+> **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: ledger,
+> kernel.** A D1 veto re-targets the bindings below; every law in this spec is
 > language-independent and survives the veto.
 
-The ledger format of m10 (`openspec/changes/m10-event-ledger/specs/event-ledger/spec.md`,
+The ledger format (`openspec/changes/ledger/specs/event-ledger/spec.md`,
 made legible in `kernel/LEDGER-FORMAT.md`) **is** the sync payload — this spec
 defines no new persistent format, only wire envelopes around m10 records. All
 wire bytes obey the m10 canonical law: canonical JSON (RFC 8785 discipline),
@@ -165,7 +165,7 @@ exactly two flags: `--listen` (default `127.0.0.1:4640`) and `--store`
 three-file ledger at `store/<c>/ledger/` — a server ledger is readable by any
 m10 reader with no sync code. Tonight `valoricd` SHALL refuse to start on any
 non-loopback address with the plain-language refusal
-`public hosting is user-gated: see openspec/changes/m14-sync-deploy — binding 127.0.0.1 only`.
+`public hosting is user-gated: see openspec/changes/ship — binding 127.0.0.1 only`.
 
 #### Scenario: Public bind refused, quietly, with the reason
 - **GIVEN** `valoricd --listen 0.0.0.0:4640`
