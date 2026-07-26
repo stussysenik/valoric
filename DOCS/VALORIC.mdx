@@ -67,8 +67,9 @@ Valoric is the **seventh attempt at one project**; attempt six works. Nine repos
 9. Kernel headless: zero DOM, zero renderer knowledge; type-level + property-based tests; dual-target compilation as purity enforcement.
 
 **Projections — the workbench**
-10. One IR, zero sync: Graph/Layout/Text/Run are read-write projections; Run is the persistent viewer.
-11. Shell: VSCode workbench grammar (docked, hard 8u grid, geometry/symmetry) × Resolve page modality. Identity kept: Instrument Serif, warm paper, golem, refusals in plain language.
+10. **The workbench is a creation**: the shell (panels, tabs, layout) is an IR document, rendered by the same kernel as user creations. Every panel is a projection — graph, code, run, properties — chosen by the user, composed by the same layout algebra.
+11. **Tiling, not stacking**: layout is a closed split/snap algebra (PIE-proven, 549 lines). Regions dock to edges at a hard 8u grid. No free-form overlap — every panel has a geometric place, keyboard-navigable. Identity kept: Instrument Serif, warm paper, golem, refusals in plain language.
+12. One IR, zero sync: Graph/Layout/Text/Run are read-write projections; Run is the persistent viewer.
 12. Direct manipulation **≤100ms**; invalid connections refuse visibly, quietly, with the reason.
 13. **Renderer-agnostic with first-class motion**: DOM = chrome + accessible forms backend; the stage draws through one swappable backend — Canvas2D now → WebGL → WebGPU → Metal → Vulkan — a closed `Backend` enum. Motion (easing, duration, spring) are typed tokens in the IR, backend-interpreted, never CSS-emulated. The IR defines the scene; the backend executes the frame. CSS is an **emission target** of the typed scale, never an authoring surface. The IR carries semantics: render tree and accessibility tree are both projections.
 

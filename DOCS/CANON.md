@@ -22,10 +22,11 @@
 12. Kernel is headless, zero DOM dependencies, zero renderer knowledge; proven by type-level + property-based tests.
 
 ## Projections — the workbench
-13. One IR, zero sync: Graph, Layout, Text, Run are read-write projections (**CQRS read models** over the ledger).
-14. Shell: **VSCode workbench grammar** (docked regions, hard 8u grid, geometry/symmetry) × **Resolve page modality**; Run is the persistent viewer.
-15. **Direct manipulation ≤100ms**; invalid connections refuse visibly, quietly, with the reason.
-16. **Renderer-agnostic by law**: the DOM is workbench chrome, never the creations' substrate. Stage and runtime draw through one swappable render backend — Canvas2D now → WebGL → WebGPU → Metal → Vulkan — a closed `Backend` enum in the kernel. The IR defines the scene; the backend executes the frame. Motion tokens (easing, duration, spring) are backend-interpreted, never CSS-emulated. The IR carries semantics, so the accessibility tree and the render tree are both projections.
+13. **The workbench is a creation**: the shell (panels, tabs, layout) is an IR document, rendered by the same kernel as user creations. Every panel is a projection — graph, code, run, properties — chosen by the user, composed by the same layout algebra.
+14. **Tiling, not stacking**: the workbench layout is a **closed split/snap algebra** (proven in PIE's 549-line core). Regions dock to edges at a hard 8u grid. No free-form overlap — every panel has a geometric place, keyboard-navigable. This is komorebi for design tools: predictable, composable, never fighting alignment.
+15. One IR, zero sync: Graph, Layout, Text, Run are read-write projections (**CQRS read models** over the ledger).
+16. **Direct manipulation ≤100ms**; invalid connections refuse visibly, quietly, with the reason.
+17. **Renderer-agnostic by law**: the DOM is workbench chrome, never the creations' substrate. Stage and runtime draw through one swappable render backend — Canvas2D now → WebGL → WebGPU → Metal → Vulkan — a closed `Backend` enum in the kernel. The IR defines the scene; the backend executes the frame. Motion tokens (easing, duration, spring) are backend-interpreted, never CSS-emulated. The IR carries semantics, so the accessibility tree and the render tree are both projections.
 17. Identity is kept: Instrument Serif, warm paper, golem, refusals in plain language.
 
 ## Golem — the LLM

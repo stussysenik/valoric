@@ -4,7 +4,7 @@ MATLAB law: one step → run → inspect → next. Never commit or stage. Ambigu
 goes to `openspec/changes/face/NOTES.md`, never improvised around.
 
 - [ ] 1. `ds/tokens.json` — all sets from the spec, canonical form. Verify by
-      parse/re-serialize byte identity (tiny Nim check or `python3 -c`).
+      parse/re-serialize byte identity (Haxe round-trip check).
 - [ ] 2. `ds/emit.nim` — tokens → `ds/valoric.css`, deterministic. Run twice,
       diff empty; visually inspect the CSS against the spec's value tables.
 - [ ] 3. `ds/lint.sh` — the three mechanical rules, data-driven value set,
