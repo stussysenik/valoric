@@ -35,8 +35,9 @@
 
 ## Runtime & distribution
 21. **Runtime-first, cross-platform from commit one**: an interpreter over the IR, compiled to any target through Haxe's compile chain. Web (Canvas/WebGL/WebGPU), desktop (Metal/Vulkan), mobile (OpenGL ES). The same IR, the same kernel, one binary per target. Cross-platform isn't inherited — it's designed into the render interface at the IR schema level.
-22. Export-to-code (React/Swift) is escape hatch + paywall, not the product.
-23. Ship **self-contained**: one URL, one binary, no dependency chains; one typed config artifact (config is IR too).
+22. **Shareable from first keystroke**: every creation is a live URL — no build or deploy step between making and sharing. **Remix is a URL parameter**: a ledger fork with a parent pointer. The runtime is the distribution.
+23. Export-to-code (React/Swift) is escape hatch + paywall, not the product.
+24. Ship **self-contained**: one URL, one binary, no dependency chains; one typed config artifact (config is IR too).
 
 ## Stack — CONTESTED (ledger D1–D2, not agreed)
 24. Language: **contested — user prefers Haxe for everything (2026-07-26).** Claude rec revised to **Haxe everywhere (0.75)** — prior Nim rec and TS/React rec both retracted. Haxe gives ADTs with exhaustiveness, compiles to JS/C++/C#/JVM, one codebase from kernel to spatial. Risks: GC on native, indirect WASM — both manageable. Styling still contested (D2). No downstream artifact may assume a winner until the user promotes.

@@ -79,7 +79,8 @@ Valoric is the **seventh attempt at one project**; attempt six works. Nine repos
 
 **Runtime & distribution**
 17. **Runtime-first, cross-platform from commit one**: an interpreter over the IR, compiled to any target through Haxe's compile chain. Every creation is a **live URL** from the first drag. Web (Canvas2D/WebGL/WebGPU), desktop (Metal/Vulkan), mobile — the same IR, the same kernel. Export-to-code = escape hatch + paywall, not the product.
-18. Self-contained: one URL, one binary, no dependency chains; config is IR too.
+18. **Shareable from the first keystroke**: every creation is a live URL — no build step, no deploy gate between making and sharing. **Remix is a URL parameter**: a fork of the ledger with a parent pointer. The runtime is the distribution.
+19. Self-contained: one URL, one binary, no dependency chains; config is IR too.
 19. **Game/simulation embryo cut today** (fractal principle): frame-loop assumed in the backend interface; IR designed as profiles over one core; ledger granularity chosen to carry 60Hz input-replay (deterministic replay = netcode/demos/saves for free; seeded determinism = procgen).
 
 **Enforcement — the canon compiles**
