@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valoric — Full-App Wireframes · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="valoric-ds.css">
+<style>
+  /* wireframe language: grayscale, labeled, nothing decorative.
+     Only two annotation colors exist: blue = structure notes, amber = golem notes. */
+  body { margin: 0; }
+  .sheet { max-width: 1060px; margin: 0 auto; padding: var(--space-page) var(--space-between-sections); }
+  .sheet > h1 { font: var(--type-3); margin-bottom: var(--space-inline); }
+  .sheet > .sub { font: var(--type-0); color: var(--text-secondary); max-width: 620px; margin-bottom: var(--space-between-sections); }
+
+  .screen { margin-bottom: var(--space-page); }
+  .screen__head { display: flex; align-items: baseline; gap: var(--space-between-groups); margin-bottom: var(--space-between-groups); }
+  .screen__no { font: var(--type-mono--1); color: var(--text-tertiary); }
+  .screen__title { font: var(--type-2); }
+  .screen__why { font: var(--type--1); color: var(--text-secondary); max-width: 460px; margin-left: auto; }
+
+  .frame {
+    position: relative; height: 460px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-l);
+    overflow: hidden;
+  }
+  .wf { position: absolute; border: 1px solid #CFCBC0; border-radius: 8px; background: #FAF9F6; }
+  .wf--dashed { border-style: dashed; background: transparent; }
+  .wf--dark { background: #ECEAE3; }
+  .wf__label { font: 500 11px/16px var(--font-sans); color: #6E6A60; padding: 6px 10px; display: block; }
+  .wf__sub { font: var(--type-mono--2); color: #A8A399; padding: 0 10px 6px; display: block; }
+  .ph { background: repeating-linear-gradient(-45deg, #EFEDE6 0 6px, transparent 6px 12px); border-radius: 4px; }
+  .line { position: absolute; height: 1px; background: #D8D4C9; }
+  .pin {
+    position: absolute; z-index: 3;
+    font: var(--type-mono--2); color: var(--blue-70);
+    background: var(--blue-10); border: 1px solid var(--blue-40);
+    padding: 3px 8px; border-radius: 4px; max-width: 210px;
+  }
+  .pin--golem { color: var(--amber-70); background: var(--amber-10); border-color: var(--amber-40); }
+  .keys { font: var(--type-mono--2); color: var(--text-tertiary); }
+</style>
+</head>
+<body class="vds">
+<div class="sheet">
+
+  <div class="v-wordmark" style="font-size: 30px; margin-bottom: 6px;">Valoric</div>
+  <h1>Full-app wireframes · v1</h1>
+  <p class="sub">The complete journey, one screen per moment. Example app throughout: <b>Shelf</b> — a full personal reading tracker with shelves, a add-book form, stats, search, and share. Wireframe language: gray means "exists," dashes mean "summoned on demand," blue pins are structure notes, amber pins are the golem's.</p>
+
+  <!-- ══════════ 01 START ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">01</span><span class="screen__title">Start — nothing is blank</span>
+      <span class="screen__why">First run opens living things, not a void. Three example apps already running + start-from-conversation. Rams: the start screen has exactly four choices, no marketing.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 40px; top: 36px; width: 300px; height: 56px; border: none; background: transparent;">
+        <span style="font: var(--type-2);">Open something alive</span>
+        <span class="wf__sub" style="padding: 0;">or press <span class="keys">⌘N</span> for empty — it's allowed, just not default</span>
+      </div>
+      <div class="wf" style="left: 40px; top: 120px; width: 280px; height: 220px;">
+        <span class="wf__label">Example · Shelf</span>
+        <span class="wf__sub">reading tracker · running live</span>
+        <div class="ph" style="position: absolute; left: 10px; top: 64px; right: 10px; height: 110px;"></div>
+        <span class="wf__sub" style="position: absolute; bottom: 6px;">live preview inside the card — it moves</span>
+      </div>
+      <div class="wf" style="left: 344px; top: 120px; width: 280px; height: 220px;">
+        <span class="wf__label">Example · Splits</span>
+        <span class="wf__sub">shared expenses · running live</span>
+        <div class="ph" style="position: absolute; left: 10px; top: 64px; right: 10px; height: 110px;"></div>
+      </div>
+      <div class="wf" style="left: 648px; top: 120px; width: 280px; height: 220px;">
+        <span class="wf__label">Example · Stand-up</span>
+        <span class="wf__sub">team check-in board · running live</span>
+        <div class="ph" style="position: absolute; left: 10px; top: 64px; right: 10px; height: 110px;"></div>
+      </div>
+      <div class="wf wf--dark" style="left: 40px; top: 364px; width: 888px; height: 56px;">
+        <span class="wf__label" style="padding-top: 16px;">✦ &nbsp;Or tell the golem what you need — it interviews you, one question at a time</span>
+      </div>
+      <span class="pin" style="right: 24px; top: 128px;">cards ARE the apps — hover = it responds</span>
+      <span class="pin pin--golem" style="right: 24px; top: 372px;">the only amber on the screen</span>
+    </div>
+  </div>
+
+  <!-- ══════════ 02 THE ROOM ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">02</span><span class="screen__title">The room — canvas ∣ preview, always both</span>
+      <span class="screen__why">The core decision: editing and running are never separated. Left: the logic canvas. Right: the app, alive, full-height. The handshake of feedback is architectural, not a feature.</span>
+    </div>
+    <div class="frame">
+      <div class="wf wf--dark" style="left: 16px; top: 14px; width: 200px; height: 30px;"><span class="wf__label">V · Shelf · saved</span></div>
+      <div class="wf" style="left: 380px; top: 14px; width: 260px; height: 30px;"><span class="wf__label" style="text-align:center">Graph · Layout · Text · Data</span></div>
+      <div class="wf wf--dark" style="right: 16px; top: 14px; width: 120px; height: 30px;"><span class="wf__label">Share</span></div>
+
+      <!-- canvas side -->
+      <div class="wf" style="left: 16px; top: 58px; width: 620px; height: 384px;">
+        <span class="wf__label">Canvas — the logic of Shelf, complete</span>
+        <div class="wf" style="left: 24px; top: 48px; width: 110px; height: 44px;"><span class="wf__label">Books</span></div>
+        <div class="wf" style="left: 24px; top: 108px; width: 110px; height: 44px;"><span class="wf__label">Shelves</span></div>
+        <div class="wf" style="left: 180px; top: 48px; width: 120px; height: 44px;"><span class="wf__label">Only unread</span></div>
+        <div class="wf" style="left: 180px; top: 108px; width: 120px; height: 44px;"><span class="wf__label">Group by shelf</span></div>
+        <div class="wf" style="left: 180px; top: 168px; width: 120px; height: 44px;"><span class="wf__label">Search title</span></div>
+        <div class="wf" style="left: 346px; top: 48px; width: 120px; height: 44px;"><span class="wf__label">Count unread</span></div>
+        <div class="wf" style="left: 346px; top: 108px; width: 120px; height: 44px;"><span class="wf__label">Pages read Σ</span></div>
+        <div class="wf" style="left: 500px; top: 28px; width: 100px; height: 40px;"><span class="wf__label">List view</span></div>
+        <div class="wf" style="left: 500px; top: 84px; width: 100px; height: 40px;"><span class="wf__label">Add form</span></div>
+        <div class="wf" style="left: 500px; top: 140px; width: 100px; height: 40px;"><span class="wf__label">Stats row</span></div>
+        <div class="wf" style="left: 500px; top: 196px; width: 100px; height: 40px;"><span class="wf__label">Search box</span></div>
+        <div class="wf wf--dashed" style="left: 24px; top: 250px; width: 150px; height: 110px;">
+          <span class="wf__label">Bricks (summoned)</span><span class="wf__sub">esc dismisses</span>
+        </div>
+        <span class="wf__sub" style="position: absolute; bottom: 4px; left: 8px;">grid 8u locked · rulers on hover near edges</span>
+      </div>
+
+      <!-- preview side -->
+      <div class="wf" style="left: 652px; top: 58px; width: 392px; height: 384px; border-width: 2px;">
+        <span class="wf__label">Shelf — running</span>
+        <div class="wf" style="left: 14px; top: 40px; width: 220px; height: 28px;"><span class="wf__label">⌕ search</span></div>
+        <div class="wf" style="left: 250px; top: 40px; width: 120px; height: 28px;"><span class="wf__label">+ Add book</span></div>
+        <div class="ph" style="position: absolute; left: 14px; top: 84px; width: 360px; height: 18px;"></div>
+        <div class="ph" style="position: absolute; left: 14px; top: 110px; width: 360px; height: 18px;"></div>
+        <div class="ph" style="position: absolute; left: 14px; top: 136px; width: 320px; height: 18px;"></div>
+        <span class="wf__sub" style="position: absolute; top: 166px;">grouped by shelf · unread first</span>
+        <div class="wf" style="left: 14px; top: 196px; width: 110px; height: 52px;"><span class="wf__label">3 unread</span></div>
+        <div class="wf" style="left: 136px; top: 196px; width: 110px; height: 52px;"><span class="wf__label">1,204 pages</span></div>
+        <div class="wf" style="left: 258px; top: 196px; width: 116px; height: 52px;"><span class="wf__label">2 shelves</span></div>
+        <span class="pin" style="left: 14px; bottom: 44px; position: absolute;">click anything here → its node lights up left. Two views, one truth</span>
+      </div>
+
+      <div class="wf wf--dark" style="left: 380px; bottom: 8px; width: 300px; height: 34px;"><span class="wf__label">✦ golem bar — collapsed until called (⌘J)</span></div>
+      <span class="pin" style="left: 24px; bottom: 46px;">panel law (research): side surfaces are FIXED &amp; collapsible, never floating — Figma UI3 tested floating at scale and reverted. Floating only for ephemeral summons</span>
+      <span class="pin" style="right: 24px; bottom: 46px;">⌘K palette everywhere · empty state = recents (Linear: recents beat animation)</span>
+    </div>
+  </div>
+
+  <!-- ══════════ 03 INTERVIEW ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">03</span><span class="screen__title">The interview — one question at a time</span>
+      <span class="screen__why">The golem never dumps an app. Each proposal is one atomic change, shown as a highlighted diff on the canvas AND in the preview, before you answer. Accept is Enter; the flow is a rhythm, not a chat.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 16px; top: 16px; width: 620px; height: 360px;">
+        <span class="wf__label">Canvas</span>
+        <div class="wf" style="left: 24px; top: 60px; width: 110px; height: 44px;"><span class="wf__label">Books</span></div>
+        <div class="wf" style="left: 190px; top: 60px; width: 120px; height: 44px;"><span class="wf__label">Only unread</span></div>
+        <div class="wf wf--dashed" style="left: 366px; top: 60px; width: 130px; height: 44px; border-color: var(--amber-40);"><span class="wf__label" style="color: var(--amber-70);">Count unread</span></div>
+        <div class="wf wf--dashed" style="left: 366px; top: 130px; width: 130px; height: 44px; border-color: var(--amber-40);"><span class="wf__label" style="color: var(--amber-70);">Badge</span></div>
+        <span class="pin pin--golem" style="left: 366px; top: 196px;">proposed — exists only as a ghost until accepted</span>
+      </div>
+      <div class="wf" style="left: 652px; top: 16px; width: 392px; height: 360px;">
+        <span class="wf__label">Preview</span>
+        <div class="ph" style="position: absolute; left: 14px; top: 48px; width: 360px; height: 90px;"></div>
+        <div class="wf wf--dashed" style="left: 14px; top: 156px; width: 110px; height: 40px; border-color: var(--amber-40);"><span class="wf__label" style="color: var(--amber-70);">3 unread</span></div>
+        <span class="pin pin--golem" style="left: 140px; top: 160px;">the ghost renders live too — you see the future before saying yes</span>
+      </div>
+      <div class="wf wf--dark" style="left: 16px; bottom: 12px; width: 1028px; height: 56px;">
+        <span class="wf__label" style="padding-top: 8px;">✓ Add your books &nbsp;&nbsp;→&nbsp;&nbsp; <b>Count unread and show it as a badge?</b> &nbsp;[ Accept ⏎ ] [ Reject ⌫ ] [ Edit… ] &nbsp;&nbsp;→&nbsp;&nbsp; sort by date · group by shelf</span>
+        <span class="wf__sub">history is replayable — every accepted step can be revisited; rejecting never breaks what exists</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ 04 REFUSAL ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">04</span><span class="screen__title">The refusal — the calm no</span>
+      <span class="screen__why">The signature moment. No red alerts, no error codes. An impossible connection simply doesn't take, and a quiet sentence explains why. This screen is the marketing.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 200px; top: 120px; width: 130px; height: 44px;"><span class="wf__label">Count unread</span></div>
+      <div class="wf" style="left: 520px; top: 220px; width: 120px; height: 44px;"><span class="wf__label">Add form</span></div>
+      <div class="line" style="left: 330px; top: 142px; width: 190px; transform: rotate(24deg); transform-origin: left; border-top: 1px dashed #DBAFA9; background: none; height: 0;"></div>
+      <div class="wf" style="left: 330px; top: 290px; width: 380px; height: 44px; border-color: #EBD5D2;">
+        <span class="wf__label" style="color: var(--red-70);">✕ A count isn't a form — nothing broke, it just can't be said</span>
+      </div>
+      <span class="pin" style="left: 330px; top: 348px;">the wire dissolves in 240ms · the sentence stays 4s · no modal, no shame</span>
+      <span class="pin" style="right: 24px; top: 24px;">ports that CAN accept the drag glow while dragging — the yes is shown before the no is possible</span>
+    </div>
+  </div>
+
+  <!-- ══════════ 05 LAYOUT ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">05</span><span class="screen__title">Layout — the same truth, arranged</span>
+      <span class="screen__why">Switch perspective: now you're moving the running app's real pieces on the lattice. No pixel nudging — elements snap between lattice positions; spacing is chosen by relationship chips, sized by the generator.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 380px; top: 14px; width: 260px; height: 30px;"><span class="wf__label" style="text-align:center;">Graph · <b>Layout</b> · Text · Data</span></div>
+      <div class="wf" style="left: 140px; top: 60px; width: 560px; height: 370px;">
+        <span class="wf__label">Shelf — direct manipulation, on the grid</span>
+        <div class="wf" style="left: 20px; top: 44px; width: 300px; height: 32px;"><span class="wf__label">⌕ search</span></div>
+        <div class="wf wf--dark" style="left: 412px; top: 44px; width: 120px; height: 32px;"><span class="wf__label">+ Add book</span></div>
+        <div class="ph" style="position: absolute; left: 20px; top: 96px; width: 512px; height: 120px;"></div>
+        <div class="wf" style="left: 20px; top: 240px; width: 160px; height: 60px; border-width: 2px; border-color: var(--blue-40);"><span class="wf__label">3 unread</span></div>
+        <div class="wf" style="left: 196px; top: 240px; width: 160px; height: 60px;"><span class="wf__label">1,204 pages</span></div>
+        <span class="wf__sub" style="position: absolute; bottom: 4px;">dragging the stat: it jumps lattice-point to lattice-point — smooth is a lie, snapped is the truth</span>
+      </div>
+      <div class="wf wf--dashed" style="left: 724px; top: 120px; width: 200px; height: 150px;">
+        <span class="wf__label">Selected: 3 unread</span>
+        <span class="wf__sub">Gap → [within-group]<br>Emphasis → [step +1]<br>Position → 12u · 30u ⬢</span>
+      </div>
+      <span class="pin" style="left: 724px; top: 286px;">no px field exists anywhere in the product</span>
+    </div>
+  </div>
+
+  <!-- ══════════ 06 TEXT ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">06</span><span class="screen__title">Text — the same truth, spoken</span>
+      <span class="screen__why">The third perspective: Hexa as typed S-expressions. Not "export" — a live, editable view. Selecting a node on canvas selects its expression here. This is the file that gets committed, diffed, merged.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 16px; top: 16px; width: 500px; height: 410px;">
+        <span class="wf__label">shelf.hexa</span>
+        <span class="wf__sub" style="display:block; padding: 8px 14px; font: var(--type-mono--1); line-height: 1.9; color: #6E6A60;">
+          (app Shelf<br>
+          &nbsp;&nbsp;(source books (collection Book))<br>
+          &nbsp;&nbsp;(flow unread (filter books (≠ status done)))<br>
+          &nbsp;&nbsp;<b style="background:#E9EFFA;">(flow n (count unread))</b><br>
+          &nbsp;&nbsp;(view list (List unread (gap between-groups)))<br>
+          &nbsp;&nbsp;(view badge (Badge n (rank within-group))))
+        </span>
+        <span class="wf__sub" style="position:absolute; bottom: 6px;">plain text · git-friendly · canonical form — same file always serializes identically</span>
+      </div>
+      <div class="wf" style="left: 532px; top: 16px; width: 512px; height: 410px;">
+        <span class="wf__label">Canvas (synced)</span>
+        <div class="wf" style="left: 24px; top: 60px; width: 110px; height: 40px;"><span class="wf__label">Books</span></div>
+        <div class="wf" style="left: 170px; top: 60px; width: 120px; height: 40px;"><span class="wf__label">Only unread</span></div>
+        <div class="wf" style="left: 326px; top: 60px; width: 130px; height: 40px; border-width: 2px; border-color: var(--blue-40);"><span class="wf__label">Count unread</span></div>
+        <span class="pin" style="left: 326px; top: 116px;">selected in text ⇄ selected here — one selection, three perspectives</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ 07 DATA ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">07</span><span class="screen__title">Data — the stuff itself</span>
+      <span class="screen__why">Fourth perspective: the collections as calm tables. Add a column = the type ripples through every flow and view, or the grammar refuses. Data lives in the file; the user owns it, offline.</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 16px; top: 16px; width: 700px; height: 410px;">
+        <span class="wf__label">Books · 12</span>
+        <div class="line" style="left: 14px; top: 66px; width: 672px;"></div>
+        <span class="wf__sub" style="position:absolute; top: 44px; left: 14px;">title &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; shelf &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; status &nbsp;&nbsp;&nbsp;&nbsp; pages</span>
+        <div class="ph" style="position:absolute; left: 14px; top: 78px; width: 672px; height: 18px;"></div>
+        <div class="ph" style="position:absolute; left: 14px; top: 104px; width: 672px; height: 18px;"></div>
+        <div class="ph" style="position:absolute; left: 14px; top: 130px; width: 640px; height: 18px;"></div>
+        <div class="wf wf--dashed" style="left: 14px; top: 170px; width: 180px; height: 32px;"><span class="wf__label">+ add field…</span></div>
+        <span class="pin" style="left: 220px; top: 174px;">adding "rating: 1–5" instantly offers new bricks: Average rating, Top shelf…</span>
+      </div>
+      <div class="wf" style="left: 732px; top: 16px; width: 312px; height: 410px;">
+        <span class="wf__label">Types (read-only comfort)</span>
+        <span class="wf__sub" style="display:block; padding: 6px 14px; font: var(--type-mono--1); line-height: 2;">
+          Book<br>&nbsp;&nbsp;title · text<br>&nbsp;&nbsp;shelf · Shelf<br>&nbsp;&nbsp;status · reading|queued|done<br>&nbsp;&nbsp;pages · number
+        </span>
+        <span class="pin" style="left: 14px; bottom: 20px; position: absolute;">shown as furniture, not homework — never blocks, only explains</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ 08 SHARE ══════════ -->
+  <div class="screen">
+    <div class="screen__head">
+      <span class="screen__no">08</span><span class="screen__title">Share — hand it over, whole</span>
+      <span class="screen__why">Rams-final: three verbs, no cloud required. The file IS the app. (Hosted sync/deploy appears here at 1.1 as a fourth, paid verb — the box stays honest.)</span>
+    </div>
+    <div class="frame">
+      <div class="wf" style="left: 280px; top: 90px; width: 480px; height: 260px;">
+        <span class="wf__label" style="font: var(--type-1); padding: 14px 18px 4px;">Share Shelf</span>
+        <div class="wf" style="left: 18px; top: 64px; width: 444px; height: 48px;"><span class="wf__label"><b>Copy as link</b> — runs anywhere, static site in your clipboard</span></div>
+        <div class="wf" style="left: 18px; top: 122px; width: 444px; height: 48px;"><span class="wf__label"><b>Save the file</b> — shelf.hexa · yours forever, offline, diffable</span></div>
+        <div class="wf" style="left: 18px; top: 180px; width: 444px; height: 48px;"><span class="wf__label"><b>Export the site</b> — folder of static files, deploy to anything</span></div>
+      </div>
+      <span class="pin" style="left: 280px; top: 366px;">no account exists in 1.0.0 — nothing to sign into, nothing to lose</span>
+    </div>
+  </div>
+
+  <p style="font: var(--type--1); color: var(--text-tertiary); border-top: 1px solid var(--border-default); padding-top: var(--space-between-groups);">
+    Wireframes v1.1 · every screen composes from Valoric DS 0.1 (crayon edition) · pattern research folded in: canvas∣preview split validated (toggle previews are the documented trust-killer) · never-blank start validated (Framer/Things) · golem stays summoned, never ambient (Notion spacebar backlash) · CORRECTION: side panels fixed-and-collapsible, not floating (Figma UI3 reverted floating at scale) · ⌘K palette with recents-first empty state (Linear) · speed is architectural: local-first data, sync in background.
+  </p>
+
+</div>
+</body>
+</html>

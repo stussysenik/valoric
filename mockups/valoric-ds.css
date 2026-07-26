@@ -1,0 +1,377 @@
+/* ═══════════════════════════════════════════════════════════════════
+   VALORIC DESIGN SYSTEM · v0.1 · "generated, not curated"
+   Single source of truth. Both the spec sheet and the workbench
+   consume ONLY these tokens and components.
+   Generator: base-unit 8px (space) · base 13px / ratio 1.333 (type)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ───────────────────────── 01 · COLOR RAMPS ─────────────────────── */
+:root {
+  /* paper (warm neutral surface ramp) */
+  --paper-0:  #FFFFFF;
+  --paper-10: #FDFCFA;   /* card */
+  --paper-20: #F7F6F2;   /* desk */
+  --paper-30: #EFEDE6;   /* sunken / segmented track */
+  --paper-40: #E8E5DD;   /* hairline */
+  --paper-50: #DDD9CE;   /* hairline strong */
+
+  /* ink (warm text ramp) */
+  --ink-100: #1C1B17;    /* text primary */
+  --ink-70:  #6E6A60;    /* text secondary */
+  --ink-50:  #A8A399;    /* text tertiary / placeholders */
+  --ink-30:  #C9C5BB;    /* disabled text */
+
+  /* KINDERGARTEN LAW: four crayon colors, fixed meanings, nothing else.
+     blue = structure · yellow = golem · green = yes/alive · red = can't-be-said
+     COMPOSITION LAW: every component is 3–5 elements, never more. */
+
+  /* blue — THE GRAMMAR (structure, validity, selection, focus) */
+  --blue-10: #F0F5FE;
+  --blue-20: #EAF1FE;
+  --blue-40: #9DC0F9;
+  --blue-60: #2563EB;
+  --blue-70: #1D4ED8;
+  --blue-80: #1E3A8A;
+
+  /* yellow — THE GOLEM (LLM voice ONLY; never used elsewhere) */
+  --amber-10: #FEF9E7;
+  --amber-20: #FEF6DC;
+  --amber-40: #F9E08A;
+  --amber-60: #F5C518;
+  --amber-70: #8A6203;
+
+  /* green — ALIVE / VALID / ACCEPTED */
+  --green-10: #EAF8F0;
+  --green-20: #E5F6EC;
+  --green-60: #22A559;
+  --green-70: #157A3F;
+
+  /* red — UNREPRESENTABLE (refusals only; never errors, we have none) */
+  --red-10: #FCEAE8;
+  --red-40: #F2B0A8;
+  --red-60: #E23D2E;
+  --red-70: #B02A1E;
+
+  /* semantic aliases */
+  --surface-desk: var(--paper-20);
+  --surface-card: var(--paper-10);
+  --surface-sunken: var(--paper-30);
+  --border-default: var(--paper-40);
+  --border-soft: var(--paper-30);
+  --border-strong: var(--paper-50);
+  --text-primary: var(--ink-100);
+  --text-secondary: var(--ink-70);
+  --text-tertiary: var(--ink-50);
+  --text-disabled: var(--ink-30);
+  --grammar: var(--blue-60);
+  --grammar-soft: var(--blue-20);
+  --golem: var(--amber-60);
+  --golem-soft: var(--amber-20);
+  --alive: var(--green-60);
+  --alive-soft: var(--green-20);
+  --refusal: var(--red-60);
+  --refusal-soft: var(--red-10);
+  --grid-dot: #E3E0D7;
+
+/* ─────────────── 02 · TYPE SCALE (base 13 · ratio 1.333) ────────── */
+  --font-sans: "IBM Plex Sans", -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif: "Instrument Serif", serif;
+
+  /* step: size / line-height (snapped to 4px baseline) */
+  --type--2: 400 9px/12px var(--font-sans);     /* micro labels, ruler numerals */
+  --type--1: 400 11px/16px var(--font-sans);    /* captions, metadata */
+  --type-0:  400 13px/20px var(--font-sans);    /* body — the base */
+  --type-1:  500 17px/24px var(--font-sans);    /* panel titles, app h5 */
+  --type-2:  600 23px/32px var(--font-sans);    /* section heads */
+  --type-3:  600 31px/40px var(--font-sans);    /* page titles */
+  --type-4:  600 41px/52px var(--font-sans);    /* display */
+  --type-mono--2: 400 9px/12px var(--font-mono);
+  --type-mono--1: 400 10.5px/16px var(--font-mono);
+  --type-mono-0: 400 12px/20px var(--font-mono);
+
+/* ───────── 03 · SPACE (base 8 · semantic ranks, lattice-only) ───── */
+  --u: 8px;
+  --space-micro: 2px;             /* icon-to-glyph optical gaps */
+  --space-inline: 4px;            /* within a phrase */
+  --space-within-group: 8px;      /* siblings inside one group */
+  --space-group-pad: 12px;        /* a group's inner padding */
+  --space-between-groups: 16px;   /* group to group */
+  --space-between-sections: 32px; /* section to section */
+  --space-page: 64px;             /* page margins */
+
+/* ─────────────── 04 · RADIUS · ELEVATION · MOTION ───────────────── */
+  --radius-s: 4px;      /* chips, kbd */
+  --radius-m: 8px;      /* buttons, inputs, bricks, steps */
+  --radius-l: 12px;     /* cards, panels, canvas */
+  --radius-full: 999px; /* pills, badges, ports */
+
+  --elev-1: 0 1px 2px rgba(28,27,23,.04), 0 2px 8px rgba(28,27,23,.04);
+  --elev-2: 0 1px 3px rgba(28,27,23,.05), 0 8px 24px rgba(28,27,23,.07);
+  --elev-3: 0 2px 6px rgba(28,27,23,.06), 0 16px 48px rgba(28,27,23,.10);
+
+  --motion-fast: 80ms;    /* state flips: hover, press */
+  --motion-base: 150ms;   /* movement, reveals */
+  --motion-slow: 240ms;   /* panel transitions */
+  --ease: cubic-bezier(.3,.7,.4,1);
+
+  --focus-ring: 0 0 0 2px var(--paper-10), 0 0 0 4px var(--blue-40);
+}
+
+/* ─────────────────────── 05 · BASE RESET ────────────────────────── */
+.vds *, .vds *::before, .vds *::after { margin: 0; padding: 0; box-sizing: border-box; }
+.vds {
+  background: var(--surface-desk);
+  color: var(--text-primary);
+  font: var(--type-0);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.vds :is(button, input) { font-family: inherit; }
+.vds :is(button, input, [tabindex]):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ═══════════════════════ COMPONENTS ═══════════════════════════════ */
+
+/* ── v-btn · primary | secondary | ghost | golem | danger ─────────── */
+.v-btn {
+  display: inline-flex; align-items: center; gap: var(--space-inline);
+  font: 600 13px/20px var(--font-sans);
+  padding: 5px 14px; border-radius: var(--radius-m);
+  border: 1px solid transparent; cursor: pointer;
+  transition: background var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+}
+.v-btn:active { transform: translateY(0.5px) scale(.99); }
+.v-btn[disabled] { cursor: not-allowed; opacity: .45; transform: none; }
+.v-btn--primary { background: var(--ink-100); color: var(--paper-10); }
+.v-btn--primary:hover:not([disabled]) { background: #33312B; }
+.v-btn--secondary { background: var(--surface-card); color: var(--text-primary); border-color: var(--border-default); box-shadow: var(--elev-1); }
+.v-btn--secondary:hover:not([disabled]) { border-color: var(--border-strong); box-shadow: var(--elev-2); }
+.v-btn--ghost { background: transparent; color: var(--text-secondary); }
+.v-btn--ghost:hover:not([disabled]) { background: var(--surface-sunken); color: var(--text-primary); }
+.v-btn--golem { background: var(--golem); color: var(--ink-100); }
+.v-btn--golem:hover:not([disabled]) { background: var(--amber-40); }
+.v-btn--danger { background: transparent; color: var(--refusal); border-color: var(--red-40); }
+.v-btn--danger:hover:not([disabled]) { background: var(--refusal-soft); }
+.v-btn--small { font: 600 11px/16px var(--font-sans); padding: 3px 10px; border-radius: 6px; }
+
+/* ── v-input ──────────────────────────────────────────────────────── */
+.v-input {
+  display: flex; align-items: center; gap: var(--space-inline);
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-m); padding: 6px 12px;
+  font: var(--type-0); color: var(--text-primary);
+  box-shadow: var(--elev-1); width: 100%;
+  transition: border-color var(--motion-fast) var(--ease);
+}
+.v-input::placeholder { color: var(--text-tertiary); }
+.v-input:hover { border-color: var(--border-strong); }
+.v-input:focus { border-color: var(--blue-60); box-shadow: var(--focus-ring); outline: none; }
+.v-input[disabled] { background: var(--surface-sunken); color: var(--text-disabled); box-shadow: none; }
+
+/* ── v-seg · segmented control (Perspectives) ─────────────────────── */
+.v-seg { display: inline-flex; background: var(--surface-sunken); border-radius: 10px; padding: 3px; gap: 2px; }
+.v-seg__item {
+  font: 500 12px/20px var(--font-sans); color: var(--text-secondary);
+  border: none; background: transparent; padding: 3px 14px;
+  border-radius: 7px; cursor: pointer;
+  transition: all var(--motion-fast) var(--ease);
+}
+.v-seg__item:hover:not(.is-on) { color: var(--text-primary); }
+.v-seg__item.is-on { background: var(--surface-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+
+/* ── v-chip · token chips: grammar | rank | lattice | golem ───────── */
+.v-chip {
+  display: inline-flex; align-items: center; gap: var(--space-micro);
+  font: var(--type-mono--1); padding: 3px 10px;
+  border-radius: var(--radius-full); cursor: pointer; border: 1px solid transparent;
+  transition: background var(--motion-fast) var(--ease);
+}
+.v-chip--grammar { background: var(--grammar-soft); color: var(--blue-70); }
+.v-chip--grammar:hover { background: var(--blue-10); border-color: var(--blue-40); }
+.v-chip--rank { background: var(--alive-soft); color: var(--green-70); }
+.v-chip--rank:hover { background: var(--green-10); }
+.v-chip--lattice { background: var(--surface-sunken); color: var(--text-secondary); }
+.v-chip--golem { background: var(--golem-soft); color: var(--amber-70); }
+.v-chip.is-selected { border-color: var(--blue-60); box-shadow: 0 0 0 2px var(--blue-20); }
+
+/* ── v-card · panel card ──────────────────────────────────────────── */
+.v-card {
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-l); box-shadow: var(--elev-1);
+}
+.v-card__pad { padding: var(--space-group-pad) 14px; }
+
+/* ── v-panelhead ──────────────────────────────────────────────────── */
+.v-panelhead {
+  font: 600 11px/16px var(--font-sans); letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-tertiary);
+}
+
+/* ── v-brick · library item ───────────────────────────────────────── */
+.v-brick {
+  display: flex; align-items: center; gap: 10px;
+  padding: var(--space-within-group) 10px;
+  background: var(--surface-card); border: 1px solid var(--border-soft);
+  border-radius: var(--radius-m); cursor: grab;
+  box-shadow: var(--elev-1);
+  transition: transform var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+}
+.v-brick:hover { transform: translateY(-1px); box-shadow: var(--elev-2); }
+.v-brick:active { cursor: grabbing; transform: scale(.99); }
+.v-brick__glyph {
+  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+  display: grid; place-items: center;
+  font: 500 11px/1 var(--font-mono);
+  background: var(--grammar-soft); color: var(--blue-70);
+}
+.v-brick__glyph--view { background: var(--alive-soft); color: var(--green-70); }
+.v-brick__name { font: 500 12px/20px var(--font-sans); }
+.v-brick__sig { font: var(--type-mono--2); color: var(--text-tertiary); margin-left: auto; }
+
+/* ── v-node · canvas node ─────────────────────────────────────────── */
+.v-node {
+  position: absolute; width: 172px;
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: 10px; box-shadow: var(--elev-2);
+  transition: box-shadow var(--motion-base) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+.v-node:hover { box-shadow: var(--elev-3); }
+.v-node__head {
+  display: flex; align-items: center; gap: var(--space-within-group);
+  padding: var(--space-within-group) 12px 6px;
+  font: 600 12px/20px var(--font-sans);
+}
+.v-node__kind {
+  font: 500 9px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--radius-s);
+  background: var(--grammar-soft); color: var(--blue-70);
+}
+.v-node__kind--view { background: var(--alive-soft); color: var(--green-70); }
+.v-node__body { padding: 0 12px 9px; font: var(--type--1); color: var(--text-secondary); }
+.v-node__body code { font: var(--type-mono--1); color: var(--text-primary); }
+.v-node.is-selected { border-color: var(--blue-60); box-shadow: 0 0 0 3px var(--blue-20), var(--elev-2); }
+.v-node.is-proposed { border: 1.5px dashed var(--golem); background: #FEFBF4; }
+.v-node.is-proposed .v-node__kind { background: var(--golem-soft); color: var(--amber-70); }
+.v-node.is-invalid { border-color: var(--red-40); }
+
+/* ── v-port · typed connection point ──────────────────────────────── */
+.v-port {
+  position: absolute; width: 9px; height: 9px; border-radius: var(--radius-full);
+  background: var(--surface-card); border: 2px solid var(--grammar);
+  transition: transform var(--motion-fast) var(--ease);
+}
+.v-port:hover { transform: scale(1.35); }
+.v-port--view { border-color: var(--alive); }
+.v-port--in { left: -5px; } .v-port--out { right: -5px; }
+
+/* ── v-proposal-badge ─────────────────────────────────────────────── */
+.v-proposal-badge {
+  position: absolute; top: -9px; right: 10px;
+  font: 500 8.5px/1 var(--font-mono); letter-spacing: .08em;
+  background: var(--golem); color: var(--ink-100);
+  padding: 3px 7px; border-radius: var(--radius-full);
+}
+
+/* ── v-refusal · the "unrepresentable" toast ──────────────────────── */
+.v-refusal {
+  display: inline-flex; gap: var(--space-within-group); align-items: baseline;
+  font: var(--type--1); color: var(--refusal);
+  background: var(--surface-card); border: 1px solid var(--red-40);
+  border-radius: var(--radius-m); padding: 7px 12px; box-shadow: var(--elev-1);
+}
+.v-refusal small { font: var(--type--2); color: var(--text-tertiary); }
+
+/* ── v-step · interview timeline step ─────────────────────────────── */
+.v-step {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: var(--type--1); color: var(--text-secondary);
+  padding: 7px 13px; border-radius: var(--radius-m);
+  background: var(--surface-desk); white-space: nowrap;
+  transition: background var(--motion-fast) var(--ease);
+}
+.v-step__check { color: var(--alive); font-weight: 600; }
+.v-step.is-current { background: var(--golem-soft); color: var(--text-primary); font-weight: 500; gap: 12px; }
+.v-step.is-pending { opacity: .5; }
+.v-step:hover:not(.is-current) { background: var(--surface-sunken); }
+
+/* ── v-dot · status indicator ─────────────────────────────────────── */
+.v-dot { display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-full); }
+.v-dot--alive { background: var(--alive); }
+.v-dot--golem { background: var(--golem); }
+.v-dot--idle { background: var(--ink-30); }
+
+/* ── v-kbd ────────────────────────────────────────────────────────── */
+.v-kbd {
+  font: var(--type-mono--2); color: var(--text-secondary);
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-bottom-width: 2px; border-radius: var(--radius-s); padding: 2px 6px;
+}
+
+/* ── v-grid-surface · canvas lattice ──────────────────────────────── */
+.v-grid-surface {
+  background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.v-gridlock {
+  display: inline-flex; gap: var(--space-inline); align-items: center;
+  font: var(--type-mono--1); color: var(--text-secondary);
+  background: var(--surface-desk); border: 1px solid var(--border-default);
+  padding: 4px 12px; border-radius: var(--radius-full);
+}
+.v-gridlock b { color: var(--grammar); font-weight: 500; }
+
+/* ── v-wordmark ───────────────────────────────────────────────────── */
+.v-wordmark { font-family: var(--font-serif); font-style: italic; font-size: 22px; letter-spacing: .01em; }
+
+/* ── v-float · floating surface (tldraw-style, composable) ────────── */
+.v-float {
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-l); box-shadow: var(--elev-2);
+}
+.v-float__grab {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 12px; cursor: grab;
+  font: 600 11px/16px var(--font-sans); color: var(--text-tertiary);
+}
+.v-float__grab .dots { color: var(--ink-30); letter-spacing: 2px; }
+
+/* ── v-toolbar · vertical floating tool rail ──────────────────────── */
+.v-toolbar {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-l); box-shadow: var(--elev-2);
+  padding: 4px;
+}
+.v-tool {
+  width: 36px; height: 36px; border-radius: var(--radius-m);
+  display: grid; place-items: center; cursor: pointer;
+  border: none; background: transparent; color: var(--text-secondary);
+  font: 500 14px/1 var(--font-sans);
+  transition: background var(--motion-fast) var(--ease);
+}
+.v-tool:hover { background: var(--surface-sunken); color: var(--text-primary); }
+.v-tool.is-on { background: var(--grammar-soft); color: var(--blue-70); }
+.v-tool--golem.is-on { background: var(--golem-soft); color: var(--amber-70); }
+.v-toolbar__rule { height: 1px; margin: 3px 6px; background: var(--border-soft); }
+
+/* ── v-pill · floating status / doc pill ──────────────────────────── */
+.v-pill {
+  display: inline-flex; align-items: center; gap: var(--space-within-group);
+  background: var(--surface-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-full); box-shadow: var(--elev-1);
+  padding: 6px 14px; font: var(--type--1); color: var(--text-secondary);
+}
+.v-pill b { color: var(--text-primary); font-weight: 500; }
+
+/* ── v-sig · grammar detail, revealed on demand ───────────────────── */
+.v-sig {
+  font: var(--type-mono--1); color: var(--text-tertiary);
+  opacity: 0; transition: opacity var(--motion-base) var(--ease);
+}
+.v-node:hover .v-sig, .v-brick:hover .v-sig { opacity: 1; }
+
+/* ── v-tooltip ────────────────────────────────────────────────────── */
+.v-tooltip {
+  background: var(--ink-100); color: var(--paper-10);
+  font: var(--type-mono--1); padding: 5px 10px; border-radius: 6px;
+  box-shadow: var(--elev-2);
+}

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valoric DS 0.1 — Foundations & Components</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="valoric-ds.css">
+<style>
+  body { margin: 0; }
+  .sheet { max-width: 980px; margin: 0 auto; padding: var(--space-page) var(--space-between-sections); }
+  .sheet h1 { font: var(--type-3); margin-bottom: var(--space-inline); }
+  .sheet .sub { font: var(--type-0); color: var(--text-secondary); margin-bottom: var(--space-between-sections); }
+  .sheet h2 {
+    font: var(--type-1); margin: var(--space-between-sections) 0 var(--space-between-groups);
+    padding-top: var(--space-between-groups); border-top: 1px solid var(--border-default);
+    display: flex; align-items: baseline; gap: var(--space-within-group);
+  }
+  .sheet h2 .no { font: var(--type-mono--1); color: var(--text-tertiary); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-between-groups); align-items: center; margin-bottom: var(--space-between-groups); }
+  .cell { display: flex; flex-direction: column; gap: var(--space-inline); }
+  .cell .lab { font: var(--type-mono--2); color: var(--text-tertiary); }
+  .swatches { display: flex; flex-wrap: wrap; gap: var(--space-within-group); }
+  .sw { width: 96px; }
+  .sw .chip { height: 44px; border-radius: var(--radius-m); border: 1px solid var(--border-soft); margin-bottom: var(--space-micro); }
+  .sw .n { font: var(--type-mono--2); color: var(--text-secondary); }
+  .sw .v { font: var(--type-mono--2); color: var(--text-tertiary); }
+  .typeline { display: flex; align-items: baseline; gap: var(--space-between-groups); padding: var(--space-inline) 0; }
+  .typeline .lab { width: 200px; font: var(--type-mono--2); color: var(--text-tertiary); flex-shrink: 0; }
+  .spaceline { display: flex; align-items: center; gap: var(--space-between-groups); padding: 3px 0; }
+  .spaceline .lab { width: 200px; font: var(--type-mono--2); color: var(--text-tertiary); flex-shrink: 0; }
+  .spaceline .bar { height: 14px; background: var(--blue-40); border-radius: 2px; }
+  .canvas-demo { position: relative; height: 190px; border: 1px solid var(--border-default); border-radius: var(--radius-l); overflow: hidden; }
+  .statebox { display: flex; flex-direction: column; gap: var(--space-within-group); }
+</style>
+</head>
+<body class="vds">
+<div class="sheet">
+
+  <div class="v-wordmark" style="font-size: 34px; margin-bottom: 6px;">Valoric</div>
+  <h1>Design System 0.1</h1>
+  <p class="sub">Generated, not curated. Every value below derives from two numbers — space base <b>8px</b>, type base <b>13px · ratio 1.333</b> — and every color has a single reserved meaning. The system dogfoods the product: spacing is semantic, positions live on a lattice, and the golem may only ever speak in amber.</p>
+
+  <h2><span class="no">01</span> Color — roles, not decoration</h2>
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background: var(--paper-20)"></div><div class="n">surface-desk</div><div class="v">#F7F6F2</div></div>
+    <div class="sw"><div class="chip" style="background: var(--paper-10)"></div><div class="n">surface-card</div><div class="v">#FDFCFA</div></div>
+    <div class="sw"><div class="chip" style="background: var(--paper-30)"></div><div class="n">surface-sunken</div><div class="v">#EFEDE6</div></div>
+    <div class="sw"><div class="chip" style="background: var(--ink-100)"></div><div class="n">text-primary</div><div class="v">#1C1B17</div></div>
+    <div class="sw"><div class="chip" style="background: var(--ink-70)"></div><div class="n">text-secondary</div><div class="v">#6E6A60</div></div>
+    <div class="sw"><div class="chip" style="background: var(--blue-60)"></div><div class="n">grammar</div><div class="v">#2563EB</div></div>
+    <div class="sw"><div class="chip" style="background: var(--amber-60)"></div><div class="n">golem</div><div class="v">#F5C518</div></div>
+    <div class="sw"><div class="chip" style="background: var(--green-60)"></div><div class="n">alive</div><div class="v">#22A559</div></div>
+    <div class="sw"><div class="chip" style="background: var(--red-60)"></div><div class="n">refusal</div><div class="v">#E23D2E</div></div>
+  </div>
+  <p style="font: var(--type--1); color: var(--text-secondary); margin-top: var(--space-within-group);">
+    Kindergarten law: paper &amp; ink plus exactly four crayon colors a child could name — <b>blue = structure</b> · <b>yellow = the golem, nowhere else</b> · <b>green = yes/alive</b> · <b>red = can't-be-said, never "error"</b>. Composition law: every component is <b>3–5 elements</b>, never more.
+  </p>
+
+  <h2><span class="no">02</span> Type — base 13 · ratio 1.333 · 4px baseline</h2>
+  <div class="typeline"><span class="lab">--type-4 · 41/52 display</span><span style="font: var(--type-4)">Draw the logic.</span></div>
+  <div class="typeline"><span class="lab">--type-3 · 31/40 page title</span><span style="font: var(--type-3)">Reading tracker</span></div>
+  <div class="typeline"><span class="lab">--type-2 · 23/32 section</span><span style="font: var(--type-2)">Perspectives</span></div>
+  <div class="typeline"><span class="lab">--type-1 · 17/24 panel title</span><span style="font: var(--type-1)">Library</span></div>
+  <div class="typeline"><span class="lab">--type-0 · 13/20 body</span><span style="font: var(--type-0)">Keeps every book you haven't finished yet.</span></div>
+  <div class="typeline"><span class="lab">--type--1 · 11/16 caption</span><span style="font: var(--type--1); color: var(--text-secondary)">12 items · updated as you draw</span></div>
+  <div class="typeline"><span class="lab">--type-mono--1 · grammar</span><span style="font: var(--type-mono--1); color: var(--text-tertiary)">[Book] → ℕ</span></div>
+
+  <h2><span class="no">03</span> Space — semantic ranks (Gestalt proximity, typed)</h2>
+  <div class="spaceline"><span class="lab">--space-inline · 4</span><div class="bar" style="width: 4px"></div></div>
+  <div class="spaceline"><span class="lab">--space-within-group · 8</span><div class="bar" style="width: 8px"></div></div>
+  <div class="spaceline"><span class="lab">--space-group-pad · 12</span><div class="bar" style="width: 12px"></div></div>
+  <div class="spaceline"><span class="lab">--space-between-groups · 16</span><div class="bar" style="width: 16px"></div></div>
+  <div class="spaceline"><span class="lab">--space-between-sections · 32</span><div class="bar" style="width: 32px"></div></div>
+  <div class="spaceline"><span class="lab">--space-page · 64</span><div class="bar" style="width: 64px"></div></div>
+  <p style="font: var(--type--1); color: var(--text-secondary); margin-top: var(--space-within-group);">Named by <b>relationship</b>, sized by the generator. There is no "large gap" — there is "between sections."</p>
+
+  <h2><span class="no">04</span> Buttons — all states</h2>
+  <div class="row">
+    <div class="cell"><span class="lab">primary</span><button class="v-btn v-btn--primary">Accept ⏎</button></div>
+    <div class="cell"><span class="lab">secondary</span><button class="v-btn v-btn--secondary">Duplicate</button></div>
+    <div class="cell"><span class="lab">ghost</span><button class="v-btn v-btn--ghost">Reject</button></div>
+    <div class="cell"><span class="lab">golem</span><button class="v-btn v-btn--golem">Propose next</button></div>
+    <div class="cell"><span class="lab">danger</span><button class="v-btn v-btn--danger">Detach</button></div>
+    <div class="cell"><span class="lab">disabled</span><button class="v-btn v-btn--primary" disabled>Accept ⏎</button></div>
+    <div class="cell"><span class="lab">small</span><button class="v-btn v-btn--secondary v-btn--small">Rename</button></div>
+  </div>
+
+  <h2><span class="no">05</span> Chips — value tokens</h2>
+  <div class="row">
+    <div class="cell"><span class="lab">grammar</span><span class="v-chip v-chip--grammar">step +1</span></div>
+    <div class="cell"><span class="lab">rank</span><span class="v-chip v-chip--rank">between-groups</span></div>
+    <div class="cell"><span class="lab">lattice</span><span class="v-chip v-chip--lattice">44u ⬢</span></div>
+    <div class="cell"><span class="lab">golem</span><span class="v-chip v-chip--golem">proposal</span></div>
+    <div class="cell"><span class="lab">selected</span><span class="v-chip v-chip--grammar is-selected">step +1</span></div>
+  </div>
+
+  <h2><span class="no">06</span> Inputs · Segments · Pills</h2>
+  <div class="row" style="max-width: 640px;">
+    <input class="v-input" placeholder="⌕  Search bricks" style="max-width: 220px;">
+    <div class="v-seg">
+      <button class="v-seg__item is-on">Graph</button>
+      <button class="v-seg__item">Layout</button>
+      <button class="v-seg__item">Text</button>
+      <button class="v-seg__item">Run</button>
+    </div>
+    <span class="v-pill"><span class="v-dot v-dot--alive"></span> <b>reading-tracker</b> · saved</span>
+  </div>
+
+  <h2><span class="no">07</span> Bricks — plain name first, grammar on hover</h2>
+  <div class="row">
+    <div style="width: 220px;" class="statebox">
+      <div class="v-brick"><div class="v-brick__glyph">db</div><div class="v-brick__name">Books</div><span class="v-brick__sig v-sig">() → [Book]</span></div>
+      <div class="v-brick"><div class="v-brick__glyph">λ</div><div class="v-brick__name">Only unread</div><span class="v-brick__sig v-sig">[T] → [T]</span></div>
+      <div class="v-brick"><div class="v-brick__glyph v-brick__glyph--view">▤</div><div class="v-brick__name">List</div><span class="v-brick__sig v-sig">[T] → View</span></div>
+    </div>
+    <p style="font: var(--type--1); color: var(--text-secondary); max-width: 300px;">Hover a brick: the type signature fades in. Casual users never meet the grammar; curious ones discover it.</p>
+  </div>
+
+  <h2><span class="no">08</span> Nodes — default · selected · proposed · refusal</h2>
+  <div class="canvas-demo v-grid-surface">
+    <div class="v-node" style="left: 24px; top: 28px;">
+      <div class="v-node__head"><span class="v-node__kind">source</span> Books</div>
+      <div class="v-node__body">12 items <span class="v-sig">· () → [Book]</span></div>
+      <div class="v-port v-port--out" style="top: 24px"></div>
+    </div>
+    <div class="v-node is-selected" style="left: 260px; top: 60px;">
+      <div class="v-node__head"><span class="v-node__kind">λ</span> Only unread</div>
+      <div class="v-node__body">keeps books not finished</div>
+      <div class="v-port v-port--in" style="top: 24px"></div><div class="v-port v-port--out" style="top: 24px"></div>
+    </div>
+    <div class="v-node is-proposed" style="left: 500px; top: 28px;">
+      <span class="v-proposal-badge">proposal</span>
+      <div class="v-node__head"><span class="v-node__kind">Σ</span> Unread count</div>
+      <div class="v-node__body">counts what passes through</div>
+      <div class="v-port v-port--in" style="top: 24px"></div>
+    </div>
+    <div class="v-refusal" style="position: absolute; left: 500px; top: 120px;">
+      <span>✕ Can't connect</span><small>a count isn't a form — nothing breaks, it just can't be said</small>
+    </div>
+  </div>
+
+  <h2><span class="no">09</span> Interview — the golem's only stage</h2>
+  <div class="row">
+    <span class="v-step"><span class="v-step__check">✓</span> Add your books</span>
+    <span class="v-step is-current">Count unread → show badge? <button class="v-btn v-btn--primary v-btn--small">Accept ⏎</button><button class="v-btn v-btn--ghost v-btn--small">Reject</button></span>
+    <span class="v-step is-pending">Sort by date added</span>
+  </div>
+
+  <h2><span class="no">10</span> Floating surfaces — composable, in your order</h2>
+  <div class="row">
+    <div class="v-toolbar">
+      <button class="v-tool is-on">↖</button>
+      <button class="v-tool">▦</button>
+      <button class="v-tool">λ</button>
+      <button class="v-tool">▤</button>
+      <div class="v-toolbar__rule"></div>
+      <button class="v-tool v-tool--golem">✦</button>
+    </div>
+    <div class="v-float" style="width: 230px;">
+      <div class="v-float__grab">Inspector <span class="dots">⋮⋮</span></div>
+      <div class="v-card__pad" style="padding-top: 0;">
+        <div class="prop" style="display:flex; justify-content:space-between; padding: 5px 0;"><span style="font: var(--type--1); color: var(--text-secondary)">Gap</span><span class="v-chip v-chip--rank">between-groups</span></div>
+        <div class="prop" style="display:flex; justify-content:space-between; padding: 5px 0;"><span style="font: var(--type--1); color: var(--text-secondary)">Position</span><span class="v-chip v-chip--lattice">44u ⬢</span></div>
+      </div>
+    </div>
+    <p style="font: var(--type--1); color: var(--text-secondary); max-width: 260px;">Every panel floats, drags, dismisses. The canvas is the room; panels are furniture you arrange.</p>
+  </div>
+
+</div>
+</body>
+</html>

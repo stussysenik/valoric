@@ -1,0 +1,72 @@
+schema: spec-driven
+
+context: |
+  Valoric — the next digital medium: a visual compiler where apps are a strict
+  typed IR, projections (canvas/text/run) are views of one artifact, and every
+  mutation is a keystroke-granular event in a user-owned ledger.
+
+  SOURCE OF TRUTH: read DOCS/VALORIC.mdx before authoring any artifact — it
+  holds the thesis, canon laws, ancestor evidence (ir-experiment is the proven
+  spine, pinned at reference/), decision statuses, garden math, roadmap
+  (M10–M14), and open gates. DOCS/DECISIONS.md tracks decision status; only the
+  user promotes a decision to agreed.
+
+  Tech stack — GATED ON D1 (contested; do not assume):
+  - Kernel language **contested**: user prefers Haxe for everything (2026-07-26);
+    Claude rec revised to Haxe everywhere (0.75). Prior Nim and TS/React recs
+    retracted. NO spec may name the implementation language until the user
+    promotes D1. Language-independent laws (canon) always apply:
+    closed algebra, option types over sentinels, exhaustive matching, canonical
+    byte-stable serialization, event-sourced ledger, dual-target purity.
+  - Styling gated on D2: CSS is an emission target of the typed scale, never an
+    authoring surface.
+
+  Design lineage (orientation for all artifacts):
+  - Smalltalk/PARC image-as-truth, Delphi/Lazarus declarative forms (.dfm/.lfm
+    as IR — but Valoric is projectional: ONE artifact, zero sync), moldable
+    environments (Glamorous Toolkit): panels are projections of one IR
+  - HCI foundations are LAW, not taste: Bruner's enactive/iconic/symbolic
+    registers (Kay's "Doing with Images makes Symbols"); Resnick's low floor /
+    high ceiling / wide walls; Norman's gulfs; Card-Moran-Newell time constants
+    (<100ms direct-manipulation feedback is an acceptance criterion);
+    recognition over recall; progressive disclosure; Sweller's cognitive load
+  - LEGO principle = closed algebra: invalid connections unrepresentable by
+    construction (Scratch/App Inventor are shipped proof; the lego-brick-builder
+    ancestor is our own proof)
+  - Research-to-law pipeline: a paper lands as a token, a rule, or a registry
+    entry — never as engine complexity; the kernel stays small enough to fit
+    in one mind, infinity lives in registries
+  - 1.0.0 = the contract box: stable diffable IR with canonical deterministic
+    human-diffable serialization; local-first workbench; every creation a live
+    URL (runtime-first); zero servers required; walls restrict breakage, never
+    expression; extensibility via typed boundaries only (closed worlds starve)
+  - Strategy: open-source substrate, monetize ownership (sync/deploy/export at
+    $40 flat, no credits — a failed generation is unrepresentable, therefore
+    unbillable); value-first: the first dollar is a problem that stopped existing
+
+  Roles:
+  - Teacher sessions author specs/proposals only — zero implementation code.
+  - Student sessions implement exactly one approved change; the planning corpus
+    exists to maximize student-subagent correctness probability.
+  - A spec must be self-contained: implementable by a model that never saw the
+    originating conversation. Ambiguity in a spec is a bug in the spec.
+  - Milestones are burst-sized (≤3 days) and gate-verified: [x] means
+    verified-and-wired; gates print what they did not prove.
+
+rules:
+  proposal:
+    - Include a "Non-goals" section
+    - One subsystem per change — decompose rather than bundle
+    - State which decisions (DOCS/DECISIONS.md) the change depends on; a change
+      may not proceed to spec while a dependency is contested
+  specs:
+    - Define public interfaces as closed algebraic types (discriminated/tagged
+      unions, branded/nominal types, option over sentinel) in the D1-promoted
+      language, so illegal implementations are unrepresentable
+    - Every requirement testable; no TBDs; behavior parity against
+      reference/ir-experiment gates where applicable
+    - Ledger/IR serialization changes require canonical byte-stable form and
+      round-trip tests — the ledger format is the day-one revenue contract
+  tasks:
+    - Small, independently verifiable steps sized to one burst
+    - Never commit or stage — the user reviews and commits manually

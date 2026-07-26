@@ -1,0 +1,3 @@
+[submodule "reference/ir-experiment"]
+	path = reference/ir-experiment
+	url = https://github.com/stussysenik/ir-experiment.git

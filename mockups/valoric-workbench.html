@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valoric — Workbench Mockup 03 · canvas-first, composable</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="valoric-ds.css">
+<style>
+  /* page-specific: layout geometry ONLY — every element is a DS component */
+  body { margin: 0; height: 100vh; overflow: hidden; }
+  .stage { position: relative; width: 100%; height: 100%; }
+  .float { position: absolute; }
+  svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .prop-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
+  .prop-row .k { font: var(--type--1); color: var(--text-secondary); }
+</style>
+</head>
+<body class="vds">
+<div class="stage v-grid-surface">
+
+  <!-- edges -->
+  <svg class="edges">
+    <path d="M 404 132 C 452 132, 452 172, 500 172" stroke="#B9C9E8" stroke-width="1.5" fill="none"/>
+    <path d="M 676 172 C 722 172, 722 132, 768 132" stroke="#B9C9E8" stroke-width="1.5" fill="none"/>
+    <path d="M 404 132 C 446 132, 446 320, 488 320" stroke="#E4D5B4" stroke-width="1.5" fill="none" stroke-dasharray="5 4"/>
+    <path d="M 664 320 C 706 320, 706 356, 748 356" stroke="#E4D5B4" stroke-width="1.5" fill="none" stroke-dasharray="5 4"/>
+  </svg>
+
+  <!-- top-left: identity -->
+  <div class="float" style="top: 16px; left: 16px; display: flex; gap: var(--space-within-group); align-items: center;">
+    <span class="v-pill"><span class="v-wordmark" style="font-size: 17px;">V</span> <b>Reading tracker</b></span>
+    <span class="v-pill"><span class="v-dot v-dot--alive"></span> alive · saved</span>
+  </div>
+
+  <!-- top-center: perspectives -->
+  <div class="float" style="top: 16px; left: 50%; transform: translateX(-50%);">
+    <div class="v-seg">
+      <button class="v-seg__item is-on">Graph</button>
+      <button class="v-seg__item">Layout</button>
+      <button class="v-seg__item">Text</button>
+      <button class="v-seg__item">Run</button>
+    </div>
+  </div>
+
+  <!-- top-right: grid + share -->
+  <div class="float" style="top: 16px; right: 16px; display: flex; gap: var(--space-within-group);">
+    <span class="v-gridlock"><b>⬢</b> 8u · locked</span>
+    <button class="v-btn v-btn--primary">Share</button>
+  </div>
+
+  <!-- left rail: tools (tldraw-style) -->
+  <div class="float" style="left: 16px; top: 50%; transform: translateY(-50%);">
+    <div class="v-toolbar">
+      <button class="v-tool is-on" title="Select">↖</button>
+      <button class="v-tool" title="Data">▦</button>
+      <button class="v-tool" title="Logic">λ</button>
+      <button class="v-tool" title="Views">▤</button>
+      <div class="v-toolbar__rule"></div>
+      <button class="v-tool v-tool--golem" title="Ask the golem">✦</button>
+    </div>
+  </div>
+
+  <!-- library popover (open from Logic tool) -->
+  <div class="v-float float" style="left: 68px; top: 220px; width: 216px;">
+    <div class="v-float__grab">Logic bricks <span class="dots">⋮⋮</span></div>
+    <div style="padding: 0 8px 8px; display: flex; flex-direction: column; gap: var(--space-inline);">
+      <div class="v-brick"><div class="v-brick__glyph">λ</div><div class="v-brick__name">Only keep…</div><span class="v-brick__sig v-sig">[T] → [T]</span></div>
+      <div class="v-brick"><div class="v-brick__glyph">λ</div><div class="v-brick__name">Sort by…</div><span class="v-brick__sig v-sig">[T] → [T]</span></div>
+      <div class="v-brick"><div class="v-brick__glyph">Σ</div><div class="v-brick__name">Count</div><span class="v-brick__sig v-sig">[T] → ℕ</span></div>
+    </div>
+  </div>
+
+  <!-- nodes: plain language first -->
+  <div class="v-node" style="left: 232px; top: 100px;">
+    <div class="v-node__head"><span class="v-node__kind">source</span> Books</div>
+    <div class="v-node__body">12 items <span class="v-sig">· () → [Book]</span></div>
+    <div class="v-port v-port--out" style="top: 24px"></div>
+  </div>
+
+  <div class="v-node is-selected" style="left: 500px; top: 140px;">
+    <div class="v-node__head"><span class="v-node__kind">λ</span> Only unread</div>
+    <div class="v-node__body">keeps books not finished <span class="v-sig">· [Book] → [Book]</span></div>
+    <div class="v-port v-port--in" style="top: 24px"></div>
+    <div class="v-port v-port--out" style="top: 24px"></div>
+  </div>
+
+  <div class="v-node" style="left: 768px; top: 100px;">
+    <div class="v-node__head"><span class="v-node__kind v-node__kind--view">view</span> Reading list</div>
+    <div class="v-node__body">shows each title <span class="v-sig">· gap between-groups</span></div>
+    <div class="v-port v-port--in v-port--view" style="top: 24px"></div>
+  </div>
+
+  <div class="v-node is-proposed" style="left: 488px; top: 288px;">
+    <span class="v-proposal-badge">proposal</span>
+    <div class="v-node__head"><span class="v-node__kind">Σ</span> Unread count</div>
+    <div class="v-node__body">counts what passes through</div>
+    <div class="v-port v-port--in" style="top: 24px"></div>
+    <div class="v-port v-port--out" style="top: 24px"></div>
+  </div>
+
+  <div class="v-node is-proposed" style="left: 748px; top: 324px;">
+    <span class="v-proposal-badge">proposal</span>
+    <div class="v-node__head"><span class="v-node__kind v-node__kind--view">view</span> Badge</div>
+    <div class="v-node__body">a small number, always right</div>
+    <div class="v-port v-port--in v-port--view" style="top: 24px"></div>
+  </div>
+
+  <!-- a refusal, quiet and matter-of-fact -->
+  <div class="v-refusal float" style="left: 748px; top: 430px;">
+    <span>✕ Can't connect</span><small>a count isn't a form — nothing broke, it just can't be said</small>
+  </div>
+
+  <!-- right: inspector (floats because something is selected) -->
+  <div class="v-float float" style="right: 16px; top: 120px; width: 240px;">
+    <div class="v-float__grab">Only unread <span class="dots">⋮⋮</span></div>
+    <div style="padding: 0 14px 12px;">
+      <div class="prop-row"><span class="k">Keep when</span><span class="v-chip v-chip--grammar">status ≠ done</span></div>
+      <div class="prop-row"><span class="k">Gap</span><span class="v-chip v-chip--rank">between-groups</span></div>
+      <div class="prop-row"><span class="k">Position</span><span class="v-chip v-chip--lattice">44u ⬢</span></div>
+      <div style="border-top: 1px solid var(--border-soft); margin-top: var(--space-within-group); padding-top: var(--space-within-group); display: flex; gap: var(--space-inline);">
+        <button class="v-btn v-btn--secondary v-btn--small">Duplicate</button>
+        <button class="v-btn v-btn--danger v-btn--small">Detach</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- live run projection -->
+  <div class="v-float float" style="right: 16px; bottom: 96px; width: 232px;">
+    <div class="v-float__grab"><span><span class="v-dot v-dot--alive"></span>&nbsp; Run · live</span> <span class="dots">⋮⋮</span></div>
+    <div style="padding: 4px 14px 14px;">
+      <div style="font: var(--type-1);">Reading list</div>
+      <div style="font: var(--type--1); color: var(--text-tertiary); margin-bottom: var(--space-within-group);">what's still open</div>
+      <div style="font: var(--type--1); display:flex; justify-content:space-between; padding: 6px 0; border-bottom: 1px solid var(--border-soft);"><span>The Dream Machine</span><span style="color: var(--text-tertiary)">reading</span></div>
+      <div style="font: var(--type--1); display:flex; justify-content:space-between; padding: 6px 0; border-bottom: 1px solid var(--border-soft);"><span>Mindstorms</span><span style="color: var(--text-tertiary)">queued</span></div>
+      <div style="font: var(--type--1); display:flex; justify-content:space-between; padding: 6px 0;"><span>A Pattern Language</span><span style="color: var(--text-tertiary)">queued</span></div>
+      <span class="v-chip v-chip--grammar" style="margin-top: var(--space-within-group); background: var(--ink-100); color: var(--paper-10);">3 unread</span>
+    </div>
+  </div>
+
+  <!-- bottom-center: the interview (golem's stage) -->
+  <div class="float" style="bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-within-group);">
+    <span class="v-pill"><span class="v-dot v-dot--golem"></span> Golem · 3 of 5</span>
+    <span class="v-step"><span class="v-step__check">✓</span> Add your books</span>
+    <span class="v-step is-current">Count unread → show badge?
+      <button class="v-btn v-btn--primary v-btn--small">Accept ⏎</button>
+      <button class="v-btn v-btn--ghost v-btn--small">Reject</button>
+    </span>
+    <span class="v-step is-pending">Sort by date</span>
+  </div>
+
+  <!-- bottom-left: quiet truth -->
+  <div class="float" style="bottom: 24px; left: 16px; font: var(--type-mono--2); color: var(--text-tertiary);">
+    grammar consistent · 12 steps · replayable · local file
+  </div>
+
+</div>
+</body>
+</html>

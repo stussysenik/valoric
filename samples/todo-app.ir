@@ -1,0 +1,60 @@
+# Todo App — canonical IR specimen (list + derive)
+---
+schema: "valoric-ir/v1"
+app:
+  name: "Todo"
+  screens:
+    - id: main
+      layout:
+        direction: column
+        gap: 8
+      children:
+        - id: input-row
+          layout:
+            direction: row
+            gap: 8
+          children:
+            - id: new-todo-input
+              kind: text-input
+              placeholder: "Add a todo..."
+              bind: new-todo-text
+            - id: add-btn
+              kind: button
+              label: "Add"
+              action:
+                kind: push
+                target: todos
+                value:
+                  from-bind: new-todo-text
+        - id: todo-list
+          kind: list
+          from: todos
+          template:
+            - id: todo-item
+              kind: row
+              children:
+                - id: checkbox
+                  kind: checkbox
+                  bind: .done
+                - id: label
+                  kind: text
+                  value: .text
+        - id: footer
+          layout:
+            direction: row
+            gap: 16
+          children:
+            - id: count-text
+              kind: text
+              value:
+                derive: "len(todos.filter(!.done)) + ' remaining'"
+            - id: clear-btn
+              kind: button
+              label: "Clear done"
+              action:
+                kind: filter
+                target: todos
+                keep: "!.done"
+  state:
+    new-todo-text: ""
+    todos: []
