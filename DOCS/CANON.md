@@ -12,7 +12,8 @@
 5. **Option types, never sentinels**; exhaustive matching; no open integers — all scales are closed enums (`typed-scale`).
 6. **Uniform property algebra**: one name per concept across every component.
 7. Copy is deep by law; aliasing only explicit. **Events are data**, not closures.
-8. Data-to-view is grammar: `source → λ → view`; edges type-checked; graphs are **DAGs** by construction.
+8. **Motion is a typed token**, not a CSS string. Easing/Duration/Spring are closed enums in the IR, interpretable by any render backend.
+9. Data-to-view is grammar: `source → λ → view`; edges type-checked; graphs are **DAGs** by construction.
 
 ## Kernel — state & logic
 9. **Event sourcing**: an append-only ledger of typed transformations; state = fold(ledger).
@@ -24,7 +25,7 @@
 13. One IR, zero sync: Graph, Layout, Text, Run are read-write projections (**CQRS read models** over the ledger).
 14. Shell: **VSCode workbench grammar** (docked regions, hard 8u grid, geometry/symmetry) × **Resolve page modality**; Run is the persistent viewer.
 15. **Direct manipulation ≤100ms**; invalid connections refuse visibly, quietly, with the reason.
-16. **Renderer-agnostic by law**: the DOM is workbench chrome, never the creations' substrate. Stage and runtime draw through one swappable render backend — Canvas/WebGL today, **WebGPU** when boring, XR/spatial when the hardware earns it. The IR carries semantics, so the accessibility tree and the render tree are both projections.
+16. **Renderer-agnostic by law**: the DOM is workbench chrome, never the creations' substrate. Stage and runtime draw through one swappable render backend — Canvas2D now → WebGL → WebGPU → Metal → Vulkan — a closed `Backend` enum in the kernel. The IR defines the scene; the backend executes the frame. Motion tokens (easing, duration, spring) are backend-interpreted, never CSS-emulated. The IR carries semantics, so the accessibility tree and the render tree are both projections.
 17. Identity is kept: Instrument Serif, warm paper, golem, refusals in plain language.
 
 ## Golem — the LLM
@@ -33,7 +34,7 @@
 20. Every accept/reject is a labeled preference pair over a closed action space — the corpus compounds.
 
 ## Runtime & distribution
-21. **Runtime-first**: an interpreter over the IR; creations run wherever the host runtime runs — web now, **Tauri** wrap later. Cross-platform is inherited, not carried.
+21. **Runtime-first, cross-platform from commit one**: an interpreter over the IR, compiled to any target through Haxe's compile chain. Web (Canvas/WebGL/WebGPU), desktop (Metal/Vulkan), mobile (OpenGL ES). The same IR, the same kernel, one binary per target. Cross-platform isn't inherited — it's designed into the render interface at the IR schema level.
 22. Export-to-code (React/Swift) is escape hatch + paywall, not the product.
 23. Ship **self-contained**: one URL, one binary, no dependency chains; one typed config artifact (config is IR too).
 
