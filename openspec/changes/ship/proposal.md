@@ -1,4 +1,4 @@
-# Proposal: m14-sync-deploy (the value tier)
+# Proposal: ship (the value tier)
 
 > **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: ledger,
 > kernel.** Executing the standing recommendation per the user's

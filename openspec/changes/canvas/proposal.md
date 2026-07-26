@@ -1,4 +1,4 @@
-# Proposal: m11-canvas-projection
+# Proposal: canvas
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are
 > language-independent. Depends on: kernel, face (both in flight

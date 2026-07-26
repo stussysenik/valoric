@@ -1,4 +1,4 @@
-# Spec: face-law (valoric-ds)
+# Spec: face-law
 
 > Emitter language: Nim — PROVISIONAL ON D1. All laws are language-independent.
 

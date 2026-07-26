@@ -43,6 +43,7 @@ for wave in 'face ledger' 'kernel' 'canvas' 'edit scale' 'ship'; do
   [ -n "$line" ] && echo "  wave $i:${line# ∥}"
   i=$((i+1))
 done
+echo "━━ COMMIT $(cd "$(dirname "$0")" && git rev-list --count HEAD 2>/dev/null || echo 0) ━━"
 echo '━━ OPEN GATES (block everything) ━━'
 echo '  1. D1 kernel language — contested (rec: Haxe everywhere 0.75)'
 echo '  2. verify.sh — not seeded yet (each wave needs its verify.sh gate)'

@@ -1,4 +1,4 @@
-# Proposal: valoric-ds (Face Law)
+# Proposal: face (Face Law)
 
 > Supersedes `typed-scale` (parked): the scale folds into the substrate as
 > data + emitter + lint, per that proposal's own re-derivation note. IR theme

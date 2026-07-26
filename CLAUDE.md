@@ -84,8 +84,21 @@ After any work (teacher or student):
 
 A "continue" instruction means: read state, check gates, dispatch the next eligible task, and record the result. The system self-heals through state.json — no manual hand-holding required between sessions.
 
+## Versioning
+
+semver, determined by commit type (already enforced by pre-commit hook):
+- `fix:` → patch (1.0.0 → 1.0.1)
+- `feat:` → minor (1.0.0 → 1.1.0)
+- `fix!:` / `feat!:`, `refactor!:` → major (1.0.0 → 2.0.0)
+- `docs:`, `chore:`, `style:` → no bump
+
+First release is `1.0.0` — set by git tag when the steel thread is live (M14 ship passes).
+
 ## Git Policy
 
-- Commits happen at natural boundaries: gate passed, wave complete, bug fixed. The commit message is a paragraph describing what changed and why.
-- `reference/` is pinned as a read-only submodule-style mirror; never modify its contents.
-- Commit at the end of every signal-bearing session. The session log + gate results + state transitions tell the full story — commits are the permanent record, not the communication channel.
+- One-line message. Label only. The diff tells the story.
+- Commit boundaries: gate passed, wave complete, bug fixed. Not every file saved.
+- Commit count is your progress meter: `git rev-list --count HEAD` shows the number.
+- `reference/` is read-only; never modify its contents.
+- Commit at the end of every signal-bearing session.
+- "If it's not said, it's assumed" — every assumption explicit in a spec or this file, or it does not exist.

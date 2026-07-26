@@ -1,4 +1,4 @@
-# Proposal: m12-direct-edit — hand-editing the IR through the canvas
+# Proposal: edit — hand-editing the IR through the canvas
 
 > **Language: Nim — PROVISIONAL ON D1 (contested).** Executing the standing
 > recommendation; a D1 veto re-targets bindings, every law here is

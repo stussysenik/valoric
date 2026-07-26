@@ -1,4 +1,4 @@
-# Proposal: ir-core
+# Proposal: kernel
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.**
 > Executing provisionally per D12 (agreed, user-originated tonight-directive);

@@ -1,4 +1,4 @@
-# Proposal: m10-event-ledger (Week 1)
+# Proposal: ledger
 
 > **Status: proposal only.** Spec authoring is BLOCKED on D1 (kernel language,
 > contested — see `DOCS/DECISIONS.md`). Per config rule, a change may not

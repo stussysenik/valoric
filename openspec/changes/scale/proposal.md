@@ -1,4 +1,4 @@
-# Proposal: m13-scale-ir
+# Proposal: scale
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.
 > Depends on: kernel, face. Implementation in a fresh student session —

@@ -1,4 +1,4 @@
-# Spec: ir-core
+# Spec: kernel
 
 > **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.**
 > Executing provisionally per D12 (agreed); a D1 veto re-targets the bindings
