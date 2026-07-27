@@ -169,12 +169,18 @@ class Readme {
 			'| Wave | **${st.wave} of 5** |',
 			'| Tasks | **$done done · $open open** (${pct(done, done + open)} of implementable) |',
 			'| Gates | **$passing of ${names.length} passing** — `verify.sh` cumulative |',
-			'| Commits | **${git(["rev-list", "--count", "HEAD"])}** on `${git(["rev-parse", "--abbrev-ref", "HEAD"])}` |',
-			'| HEAD | `${cell(git(["log", "-1", "--format=%h %s"]))}` · ${git(["log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M"])} |',
 			'| State recorded | ${st.updated} |',
 			'| Blocked | ${blocked ? "**yes** — see next actions" : "no"} |',
 		].join("\n");
 	}
+
+	// Git-derived, and therefore the one block that names the commit carrying
+	// it. Kept apart from the record-derived table above so that table stays
+	// gated: a volatile value must never take honest numbers out of the check.
+	static function repo(_):String
+		return '**${git(["rev-list", "--count", "HEAD"])} commits** on `${git(["rev-parse", "--abbrev-ref", "HEAD"])}` · '
+			+ 'HEAD `${cell(git(["log", "-1", "--format=%h %s"]))}` · '
+			+ git(["log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M"]);
 
 	static function progress(st:Dynamic):String {
 		final all = changes();
@@ -323,16 +329,22 @@ class Readme {
 
 	// ── splice ─────────────────────────────────────────────────────────────
 
-	static function blocks(st:Dynamic):Array<{name:String, body:String}>
+	// `vol` marks a block whose value moves when the file itself is committed —
+	// the commit count and HEAD name the very commit carrying the block. Such a
+	// block is always regenerated but never gated: a staleness check over it
+	// could not be satisfied by any tree, and an unsatisfiable gate is a
+	// defective gate. Every record-derived number below it is gated.
+	static function blocks(st:Dynamic):Array<{name:String, body:String, vol:Bool}>
 		return [
-			{name: "pulse", body: pulse(st)},
-			{name: "progress", body: progress(st)},
-			{name: "gates", body: gates(st)},
-			{name: "next", body: next(st)},
-			{name: "parked", body: parked(st)},
-			{name: "decisions", body: decisions(st)},
-			{name: "log", body: log(st)},
-			{name: "code", body: code(st)},
+			{name: "pulse", body: pulse(st), vol: false},
+			{name: "repo", body: repo(st), vol: true},
+			{name: "progress", body: progress(st), vol: false},
+			{name: "gates", body: gates(st), vol: false},
+			{name: "next", body: next(st), vol: false},
+			{name: "parked", body: parked(st), vol: false},
+			{name: "decisions", body: decisions(st), vol: false},
+			{name: "log", body: log(st), vol: false},
+			{name: "code", body: code(st), vol: false},
 		];
 
 	static function splice(doc:String, name:String, body:String):String {
@@ -352,7 +364,7 @@ class Readme {
 		var doc = old;
 		final st = state();
 		for (b in blocks(st))
-			doc = splice(doc, b.name, b.body);
+			if (!(check && b.vol)) doc = splice(doc, b.name, b.body);
 		if (doc == old) {
 			Sys.println("README.md current");
 			return 0;

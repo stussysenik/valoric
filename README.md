@@ -25,11 +25,13 @@ Everything below the status line is derived from disk on every regeneration — 
 | Wave | **4 of 5** |
 | Tasks | **45 done · 64 open** (41% of implementable) |
 | Gates | **42 of 46 passing** — `verify.sh` cumulative |
-| Commits | **32** on `night/2026-07-27` |
-| HEAD | `ad917c2 chore: record that ChildEntry already satisfies editor 1.1` · 2026-07-27 14:13 |
 | State recorded | 2026-07-27T14:35+0200 |
 | Blocked | no |
 <!-- /gen:pulse -->
+
+<!-- gen:repo -->
+**34 commits** on `night/2026-07-27` · HEAD `330fedb refactor: tooling law - sh orchestrates, Haxe computes; layout gate in verify.sh` · 2026-07-27 14:32
+<!-- /gen:repo -->
 
 ### Progress by wave
 
@@ -217,9 +219,10 @@ A third language in the tree is a **gate failure**, not a preference — that is
 | `ds/` | 107 |
 | `kernel/` | 3,022 |
 | `kernel/tests/` | 1,612 |
+| `tasks/` | 436 |
 | `ui/` | 2,281 |
 | `ui/tests/` | 798 |
-| **total** | **7,820** |
+| **total** | **8,256** |
 <!-- /gen:code -->
 
 ### Repo map
