@@ -4,6 +4,7 @@
 
 - **Read `DOCS/VALORIC.mdx` first** — the single live source of truth: thesis, canon, evidence, decisions, roadmap, journey, falsifiers, open gates. Every important point already said lives there; never make the user re-say direction. Other DOCS files are archive/evidence only.
 - Then review `tasks/lessons.md` and `DOCS/DECISIONS.md` statuses before proposing anything.
+- **`DOCS/FACTORY.md` is the operating manual** — roles, the loop, the six records and how they interlock, the provenance trace, gate rules, and where non-engineering roles attach. This file is the law (what must be true); FACTORY.md is the mechanism (how it is executed and verified). Where they disagree, this file wins and FACTORY.md is the bug.
 
 ## Spec-Driven Workflow
 
@@ -128,6 +129,8 @@ After any work (teacher or student):
 A "continue" instruction means: read state, check gates, dispatch the next eligible task, and record the result. The system self-heals through state.json — no manual hand-holding required between sessions.
 
 **Unattended runs read `tasks/loop.md` first** — it holds the iteration shape, the 200k context budget, the git rules, and the stop conditions. Conversation history is assumed lost between iterations; disk is the only memory.
+
+`tasks/night.sh` is the unattended runner: one headless `claude -p` process per unit, so every unit starts at zero context and reads its memory from disk. It refuses to run outside a `night/*` branch, caps spend per unit via `MAX_USD`, selects tier via `MODEL`, and stops on blocked state, two idle units, or two consecutive failures. The machine must stay awake for the duration (`caffeinate -dimsu`).
 
 ## Versioning
 

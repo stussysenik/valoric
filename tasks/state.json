@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "OVERNIGHT LOOP (D26) — T4 golem proposal DONE. Teacher phase T1-T4 complete. Next unit: golem delta spec (specs/golem-proposer/) or T5 data spec; both proposal-only changes cannot validate until their spec lands.",
+  "task": "OVERNIGHT LOOP (D26) — factory documented: DOCS/FACTORY.md operating manual, tasks/night.sh headless runner (verified against claude CLI flags), CLAUDE.md + loop.md updated. Next unit: golem delta spec or T5 data spec.",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -52,13 +52,15 @@
     "4 USER — commit review: wave 1-3 artifacts uncommitted",
     "5 TEACHER — wave-4 edit spec vs READINGS; then golem proposal (D21, Cerebras seam)",
     "6 SHIP-WAVE — D23 drafts inside the ship/sync spec, never before it (user: product-first)",
-    "7 TEACHER — golem delta spec specs/golem-proposer/ (closes openspec validate); answers OQ1 repair-driver refactor"
+    "7 TEACHER — golem delta spec specs/golem-proposer/ (closes openspec validate); answers OQ1 repair-driver refactor",
+    "8 USER — decide GTM/sales/growth playbooks: written speculatively now, or held until pricing is agreed and something is chargeable (FACTORY.md role table)"
   ],
   "research": "done 2026-07-27 — DOCS/READINGS.md distilled (3 new entries: Resolve page model, Onlook editor anatomy, Device frames as production-app signifier); evidence in DOCS/STUDY-tldraw.md + DOCS/STUDY-canvas-class.md; scholar role in CLAUDE.md. Key finding: class invariant kills Run-as-page (preview always live). 4 entries still queued in READINGS.md (Cooper, Tidwell, Apple HIG, Tufte + 3 screenshot refs).",
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T03:44+0200",
+  "updated": "2026-07-27T03:48+0200",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow).",
-  "branch": "night/2026-07-27"
+  "branch": "night/2026-07-27",
+  "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required"
 }

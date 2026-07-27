@@ -2,6 +2,11 @@
 
 Read at the start of every autonomous iteration, before any other file. Governs unattended runs only; an attended session follows `CLAUDE.md` unchanged.
 
+Executed by `tasks/night.sh`: one headless `claude -p` process per unit, so each unit
+starts at zero context. The 200k ceiling below is therefore a scope rule, not a
+summarization strategy — a unit that needs more than one context has been scoped wrong.
+`DOCS/FACTORY.md` is the operating manual around this contract.
+
 ## Iteration shape
 
 One iteration does exactly one unit of work, then ends. A unit is one of: one spec drafted, one task in a `tasks.md` implemented, one gate repaired, one research pass distilled. Never two.

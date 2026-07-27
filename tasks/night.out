@@ -1,0 +1,3 @@
+night run: branch=night/2026-07-27 model=opus units=0 budget=$8/unit
+permissions are skipped for this run — the loop can run any command in this repo
+night run ended after 0 units — 3 commits on night/2026-07-27
