@@ -224,8 +224,32 @@
       GATES PASSED — workspace 1562/0 (1455/0 before this unit's 107 new
       asserts), tokens 80/0, projection 248/0, first render 15.3 ms.
       `openspec validate workspace --strict` valid
-- [ ] 3.5 Inspector panel (right): read-only properties of selected node
-      or creation fallback; panel toggle in toolbar
+- [x] 3.5 Inspector panel (right): read-only properties of selected node
+      or creation fallback; panel toggle in toolbar — the rows, the fallback
+      and the toolbar toggle had shipped; the panel's name had not. The right
+      pane was built with the creation's name as its title and `inspect()`
+      rewrote it to the selected kind on every refresh, so the panel that
+      `panes()`, the toolbar toggle and the separator all call `Inspector`
+      never carried that word, and the subject was stated twice (the title and
+      the status strip's `#sel`). The pane now takes `side[1]` exactly as the
+      left takes `side[0]`, and `inspect()` writes rows only. New served
+      verdict `prop`: a press on the artboard where no part stands clears the
+      selection and the rows fall back to `Say.app` (the creation, never a
+      blank panel); clicking a layers row swaps them to `Say.rows` for that
+      node, in order and by count; the panel holds no `button`/`input`/
+      `select`/`a` among its values; the Inspector toggle closes the panel and
+      reopens it with the same rows; Logic carries the same rows under the same
+      name, and Design again on return. `audit.py` gained the inspector block:
+      the panel's word equals its toolbar toggle's label (derived, not
+      written), a name and a value per row, every `.prop` well-formed, row
+      names nouns within 32 characters, no control among the values. Five
+      static checks proven failable on a mutated DOM; the served verdict was
+      shown load-bearing twice — with the title reverted to the creation's name
+      (`prop: no` + `the inspector and its toggle name the panel differently`)
+      and with `inspect()` always showing the creation (`prop: no` while
+      `rows`/`frame` stayed ok). Gate 2026-07-27: `ui/verify_canvas.sh` exit 0,
+      zero FAIL, ALL GATES PASSED — workspace 1562/0, tokens 80/0, projection
+      248/0, first render 21.6ms; `openspec validate workspace --strict` valid
 
 ## 4. Logic page
 

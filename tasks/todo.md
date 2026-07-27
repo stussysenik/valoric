@@ -338,3 +338,34 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   1562/0, tokens 80/0, projection 248/0, first render 15.3 ms, lint clean over
   `ui/`. `openspec validate workspace --strict` valid. Next unit: 3.5, the
   Inspector panel with its toolbar toggle.
+
+### workspace 3.5 — Inspector panel (2026-07-27)
+
+- The rows, the creation fallback and the toolbar toggle were already standing;
+  the panel's own name was not. `buildPage()` built the right pane with the
+  creation's name as its title and `inspect()` rewrote it to the selected kind
+  on every refresh — so the panel that `panes()`, its toolbar toggle and its
+  separator all call `Inspector` never carried that word, while the subject was
+  already reported by the status strip's `#sel`. The pane now takes `side[1]`
+  as the left takes `side[0]`, and `inspect()` writes rows only.
+- New served verdict `prop`: a press on the artboard where no part stands
+  clears the selection and the rows fall back to `Say.app` (the creation — the
+  panel is never blank); a layers row swaps them to `Say.rows` for that node,
+  in order and by count; no `button`/`input`/`select`/`a` stands among the
+  values; the Inspector toggle closes the panel and reopens it with the same
+  rows; Logic shows the same rows under the same name, and Design again on
+  return.
+- `audit.py` gained the inspector block: the panel's word equals its toolbar
+  toggle's label (derived from the DOM, not written in Python), a name and a
+  value per row, every `.prop` well-formed, row names nouns within 32
+  characters, and no control among the values. All five failed by name on a
+  mutated DOM — including the malformed-row case, which the first version of
+  the check let through silently.
+- The fix is load-bearing, shown twice: with the title reverted to the
+  creation's name the gate reads `prop: no` and `the inspector and its toggle
+  name the panel differently: Counter, Inspector`; with `inspect()` always
+  showing the creation it reads `prop: no` while `rows` and `frame` stay `ok`.
+  Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines — workspace
+  1562/0, tokens 80/0, projection 248/0, first render 21.6 ms, lint clean over
+  `ui/`. `openspec validate workspace --strict` valid. Next unit: 4.1, the
+  Logic page's Palette rows.

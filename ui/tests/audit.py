@@ -61,6 +61,8 @@ VERDICTS = [
     ("frame", "the app is drawn inside a device frame, the largest region"),
     ("dev", "choosing a preset swaps the frame's box and its name, and holds"),
     ("part", "the insert list is the grammar's parts, and closes with the verb"),
+    ("prop", "the inspector is the selection's values, the creation when there "
+             "is none, and the same rows on every page"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -367,6 +369,40 @@ def main(path):
     print("      panels: %s" % (", ".join(names) or "none"))
     if len(names) != 2 or not all(names):
         fail("a panel stands without its name")
+
+    # the inspector states the selection: a name and a value per row, its own
+    # word in its title row — the same word the toolbar's toggle carries, so
+    # one panel is never two names — and no control among the values
+    right = re.search(r'<aside class="pane r[" ][^>]*>(.*?)</aside>', dom, re.S)
+    if not right:
+        fail("the page carries no inspector")
+    else:
+        pane = right.group(1)
+        word = re.search(r'<span class="pt">([^<]*)</span>', pane)
+        pins = re.findall(r'<button class="ctl cmd pin"[^>]*aria-label="([^"]*)"', dom)
+        rows = re.findall(r'<div class="prop"><span class="pk">([^<]*)</span>'
+                          r'<span class="pv">([^<]*)</span></div>', pane)
+        print("      inspector (%s): %s" % (
+            word.group(1) if word else "unnamed",
+            ", ".join("%s %s" % r for r in rows) or "none"))
+        if not word or not pins or word.group(1) != pins[-1]:
+            fail("the inspector and its toggle name the panel differently: %s, %s"
+                 % (word.group(1) if word else "none", pins[-1] if pins else "none"))
+        if not rows:
+            fail("the inspector states nothing about the selection")
+        # a row that does not match the pair above is a row that lost one of
+        # them: counted here, or it would leave the list unseen
+        if len(re.findall(r'<div class="prop">', pane)) != len(rows):
+            fail("an inspector row stands without its name or its value")
+        for k, v in rows:
+            if not k or not v or len(k) > MAX_CHARS or len(v) > MAX_CHARS:
+                fail("an inspector row is not a name and a value: %s, %s" % (k, v))
+            if " " in k or not k[:1].isupper():
+                fail("an inspector row is not named by a noun: %s" % k)
+        values = pane.split('<div class="rows">')[-1]
+        held = re.findall(r'<(button|input|select|a)\b', values)
+        if held:
+            fail("the inspector holds a control: %s" % ", ".join(sorted(set(held))))
     # the halved panel and the separator beside it are one state: one rule
     # names both and sets the height, so they can never disagree on screen
     half = re.search(r"([^{}]*\.pane\.half[^{}]*)\{([^}]*)\}", styles(dom))

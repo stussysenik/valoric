@@ -518,7 +518,7 @@ class Shell {
 
     if (shown(st, true)) {
         body.appendChild(gripV(null, true, side[1]));
-        var pr = pane("r", name, true);
+        var pr = pane("r", side[1], true);
         pr.style.width = st.right + "px";
         props = el("div", "rows");
         pr.appendChild(props);
@@ -665,8 +665,9 @@ class Shell {
   static function pane(side: String, title: String, right: Bool): Element {
     var a = el("aside", "pane " + side);
     var t = el("div", "ptitle");
-    // The name is its own element: the height toggle stands beside it, and
-    // the inspector rewrites the word without taking the control with it.
+    // The name is its own element so the height toggle can stand beside it in
+    // the same row; both panels take their word from panes(), the one place a
+    // page names the two panels it carries.
     var w = el("span", "pt");
     w.textContent = title;
     t.appendChild(w);
@@ -800,13 +801,15 @@ class Shell {
     }
   }
 
+  // The inspector is the selection read back as values: the chosen part's
+  // rows, or the creation's when nothing is chosen, so the panel is never
+  // blank. The subject is named by the status strip, never by overwriting the
+  // panel's own name — one panel, one word, in its title row.
   static function inspect(): Void {
     if (props == null) return;
     props.innerHTML = "";
-    var title = Browser.document.querySelector(".pane.r .ptitle .pt");
     var sel = picked();
     var rows = sel == null ? Say.app(rt) : Say.rows(rt, sel);
-    if (title != null) title.textContent = sel == null ? name : Say.kind(sel);
     for (r in rows) {
       var row = el("div", "prop");
       var k = el("span", "pk");
@@ -975,6 +978,31 @@ class Shell {
     run("Desktop");
     devd = devd && st.frame == "desktop" && reads("desktop") && framed();
 
+    // The inspector reports the selection as values. With nothing chosen it
+    // stands at the creation, so the panel is never blank; with a part chosen
+    // it carries that part's rows in the order the grammar gives them. It
+    // holds no control, keeps its own name through both, and shows the same
+    // rows on another page — the selection is one session value, and the
+    // panel is one of its renderings.
+    var prop = clear() && st.sel == null && shows(Say.app(rt)) && quiet()
+      && pt() == panes(st.page)[1];
+    var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.l .node");
+    if (lrow == null) prop = false;
+    else {
+      lrow.click();
+      var n = picked();
+      prop = prop && n != null && shows(Say.rows(rt, n)) && quiet()
+        && pt() == panes(st.page)[1];
+      hit('.top .pin[aria-label="Inspector"]');
+      prop = prop && Browser.document.querySelector(".pane.r") == null;
+      hit('.top .pin[aria-label="Inspector"]');
+      prop = prop && shows(Say.rows(rt, n));
+      run(pageName(PLogic));
+      prop = prop && shows(Say.rows(rt, n)) && pt() == panes(st.page)[1];
+      run(pageName(PDesign));
+      prop = prop && shows(Say.rows(rt, n)) && quiet();
+    }
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -1010,6 +1038,48 @@ class Shell {
     put("frame", frame);
     put("dev", devd);
     put("part", part);
+    put("prop", prop);
+  }
+
+  // Nothing selected is a state the surface can reach: a press on the artboard
+  // where no part stands clears the value, and the inspector falls back.
+  static function clear(): Bool {
+    var c = Browser.document.querySelector(".cv");
+    if (c == null) return false;
+    var r = c.getBoundingClientRect();
+    c.dispatchEvent(new js.html.MouseEvent("pointerdown", cast {
+      clientX: r.right - 1, clientY: r.bottom - 1, bubbles: true
+    }));
+    return true;
+  }
+
+  // The panel reports the rows rather than holding a list of its own: name and
+  // value per row, in the order Say gives them, and no row beyond them.
+  static function shows(want: Array<Array<String>>): Bool {
+    var rows = Browser.document.querySelectorAll(".pane.r .rows .prop");
+    if (want.length == 0 || rows.length != want.length) return false;
+    for (i in 0...rows.length) {
+      var r: Element = cast rows.item(i);
+      var k = r.querySelector(".pk");
+      var v = r.querySelector(".pv");
+      if (k == null || v == null) return false;
+      if (k.textContent != want[i][0] || v.textContent != want[i][1]) return false;
+    }
+    return true;
+  }
+
+  // Read-only is measured, not asserted: a control standing among the values
+  // is what this refuses. Acting on a part goes through a named command.
+  static function quiet(): Bool {
+    var p = Browser.document.querySelector(".pane.r .rows");
+    return p != null
+      && p.querySelectorAll("button, input, select, a, [role=button]").length == 0;
+  }
+
+  // The word in the inspector's title row.
+  static function pt(): String {
+    var t = Browser.document.querySelector(".pane.r .ptitle .pt");
+    return t == null ? "" : t.textContent;
   }
 
   // The popover reports the parts rather than holding a list of its own: its
