@@ -42,3 +42,9 @@
 - **Rule:** The surface must declare the product's object on sight: an app-design canvas shows device frames and wireframe starters, never an abstract stage. If a screenshot can't answer "what do you make here," the face fails before any other law is checked.
 - **Rule:** Acceptance includes a scan test: horizontal/vertical alignment lines, consistent spacing, the most important action and information identifiable in a screenshot without narration.
 - **Rule:** Open-source reference faces (Onlook, Penpot) are studied and re-derived, never imported — full Haxe (D1) is a re-derivation law, not a study ban.
+
+## 2026-07-27 — openspec CLI is a bun global, not npm
+`npx openspec` fails with "could not determine executable to run". The binary is at
+`~/.bun/bin/openspec` (v1.2.0) and is on PATH. Call `openspec ...` directly.
+Corollary: a tool that "isn't installed" is a claim to verify with `which` before it
+is recorded as a blocker.

@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "OVERNIGHT LOOP (D26) — loop harness hardened: tasks/loop.md contract, night branch, 200k budget. Teacher phase T1-T3 done. Next T4 golem change draft, T5 data spec, then student S1 workspace (D24, gated on user).",
+  "task": "OVERNIGHT LOOP (D26) — T4 golem proposal DONE. Teacher phase T1-T4 complete. Next unit: golem delta spec (specs/golem-proposer/) or T5 data spec; both proposal-only changes cannot validate until their spec lands.",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -40,7 +40,8 @@
     "workspace_shell": "passed — 1774/0: mode swap preserves session, three resize clamps on the lattice, artboard-largest at 1440x900 in every mode, press-in-every-mode with document bytes unchanged, logic/motion slot projections deterministic, Face Law over all chrome",
     "workspace_dom": "passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slowrender rejected, review-port guard live",
     "scale_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user",
-    "ship_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, sync/Http.hx specified (Haxe ships no HTTP server), Eval.renderPage seam named and made gate-checkable"
+    "ship_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, sync/Http.hx specified (Haxe ships no HTTP server), Eval.renderPage seam named and made gate-checkable",
+    "golem_proposal": "drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation green requires the delta spec, which is the next unit."
   },
   "blocked": false,
   "next": [
@@ -50,13 +51,14 @@
     "3 USER — D20 escalation decision if second face failure: keep hand-rolled chrome or re-open the library fork",
     "4 USER — commit review: wave 1-3 artifacts uncommitted",
     "5 TEACHER — wave-4 edit spec vs READINGS; then golem proposal (D21, Cerebras seam)",
-    "6 SHIP-WAVE — D23 drafts inside the ship/sync spec, never before it (user: product-first)"
+    "6 SHIP-WAVE — D23 drafts inside the ship/sync spec, never before it (user: product-first)",
+    "7 TEACHER — golem delta spec specs/golem-proposer/ (closes openspec validate); answers OQ1 repair-driver refactor"
   ],
   "research": "done 2026-07-27 — DOCS/READINGS.md distilled (3 new entries: Resolve page model, Onlook editor anatomy, Device frames as production-app signifier); evidence in DOCS/STUDY-tldraw.md + DOCS/STUDY-canvas-class.md; scholar role in CLAUDE.md. Key finding: class invariant kills Run-as-page (preview always live). 4 entries still queued in READINGS.md (Cooper, Tidwell, Apple HIG, Tufte + 3 screenshot refs).",
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T03:38+0200",
+  "updated": "2026-07-27T03:44+0200",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow).",
   "branch": "night/2026-07-27"
 }
