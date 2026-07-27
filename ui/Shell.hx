@@ -253,6 +253,9 @@ class Shell {
   static var stage: Element;
   static var cvwrap: Element;
   static var cv: CanvasElement;
+  static var gwrap: Element;
+  static var gcv: CanvasElement;
+  static var gback: Backend;
   static var layers: Element;
   static var props: Element;
   static var pop: Element;
@@ -512,9 +515,19 @@ class Shell {
         stage.appendChild(df);
         center.appendChild(stage);
     } else {
-        // Logic
-        var g = el("div", "graph");
-        center.appendChild(g);
+        // The logic stands in the scene, never in chrome: one canvas submitted
+        // to the same backend the artboard uses, so the lattice under it and
+        // the lattice under the app are one derivation and this region draws
+        // nothing the projection did not put there.
+        gwrap = el("div", "graph");
+        if (gcv == null) {
+            gcv = cast el("canvas", "gv");
+            gcv.setAttribute("role", "img");
+            gcv.setAttribute("aria-label", pageName(PLogic));
+            gback = Backend.make(BkCanvas2d, gcv);
+        }
+        gwrap.appendChild(gcv);
+        center.appendChild(gwrap);
     }
     body.appendChild(center);
 
@@ -866,20 +879,31 @@ class Shell {
 
   static function loop(): Void {
     Browser.window.requestAnimationFrame(function(_) {
-      if (dirty && cv != null && cvwrap != null) {
+      if (dirty) {
         dirty = false;
-        var r = cvwrap.getBoundingClientRect();
-        var w = Std.int(r.width);
-        var h = Std.int(r.height);
-        back.resize(w, h);
-        var out = Project.project(rt, st.sel, w, h, back.measure);
-        hits = out.hits;
-        back.submit(out.frame);
-        if (first) {
-          first = false;
-          var ms = Browser.window.performance.now() - t0;
-          var fr = Browser.document.getElementById("fr");
-          if (fr != null) fr.textContent = Std.string(Math.round(ms * 10) / 10);
+        if (cv != null && cvwrap != null) {
+          var r = cvwrap.getBoundingClientRect();
+          var w = Std.int(r.width);
+          var h = Std.int(r.height);
+          back.resize(w, h);
+          var out = Project.project(rt, st.sel, w, h, back.measure);
+          hits = out.hits;
+          back.submit(out.frame);
+          if (first) {
+            first = false;
+            var ms = Browser.window.performance.now() - t0;
+            var fr = Browser.document.getElementById("fr");
+            if (fr != null) fr.textContent = Std.string(Math.round(ms * 10) / 10);
+          }
+        }
+        // The graph is submitted from the page that carries it: on any other
+        // page its wrapper is off the document and its box is nothing.
+        if (st.page == PLogic && gcv != null && gwrap != null) {
+          var r = gwrap.getBoundingClientRect();
+          var w = Std.int(r.width);
+          var h = Std.int(r.height);
+          gback.resize(w, h);
+          gback.submit(Project.graph(rt, w, h, gback.measure));
         }
       }
       loop();
@@ -974,9 +998,9 @@ class Shell {
     // label stands above it as chrome, the running app fills it and is cut off
     // by it, and no other region of the page covers as much. Measured on both
     // pages that draw a frame, then Design is left standing.
-    var frame = framed() && big();
+    var frame = framed() && big(".device-frame");
     run(pageName(PMotion));
-    frame = frame && framed() && big();
+    frame = frame && framed() && big(".device-frame");
     run(pageName(PDesign));
 
     // The preset is the device. Every device the tokens carry is chosen in
@@ -1036,6 +1060,19 @@ class Shell {
     cat = cat && lists();
     run(pageName(PDesign));
 
+    // The logic is drawn, not written: one canvas filling the page's largest
+    // region, submitted by the projection that draws the artboard. It carries
+    // no word of chrome — an empty document shows the lattice, never a
+    // sentence about it — and it stands on Logic and nowhere else.
+    run(pageName(PLogic));
+    var wire = drawn() && big(".graph");
+    run(pageName(PDesign));
+    wire = wire && Browser.document.querySelectorAll(".gv").length == 0
+      && Browser.document.querySelectorAll(".graph").length == 0;
+    run(pageName(PLogic));
+    wire = wire && drawn();
+    run(pageName(PDesign));
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -1073,6 +1110,26 @@ class Shell {
     put("part", part);
     put("prop", prop);
     put("cat", cat);
+    put("wire", wire);
+  }
+
+  // The graph is one canvas at the region's own box, named by the page it
+  // stands on, holding no word and no control: everything the region says is
+  // said by the scene.
+  static function drawn(): Bool {
+    var g = Browser.document.querySelector(".graph");
+    if (g == null) return false;
+    var cs = g.querySelectorAll("canvas.gv");
+    if (cs.length != 1) return false;
+    var c: Element = cast cs.item(0);
+    var gr = g.getBoundingClientRect();
+    var cr = c.getBoundingClientRect();
+    return gr.width > 0 && gr.height > 0
+      && Math.round(cr.width) == Math.round(gr.width)
+      && Math.round(cr.height) == Math.round(gr.height)
+      && c.getAttribute("aria-label") == pageName(PLogic)
+      && StringTools.trim(g.textContent) == ""
+      && g.querySelectorAll("button, input, select, a").length == 0;
   }
 
   // Nothing selected is a state the surface can reach: a press on the artboard
@@ -1172,8 +1229,8 @@ class Shell {
   }
 
   // Dominant means measured: every other region of the page covers less.
-  static function big(): Bool {
-    var f = area(".device-frame");
+  static function big(sel: String): Bool {
+    var f = area(sel);
     if (f <= 0) return false;
     for (s in [".pane.l", ".pane.r", ".top", ".rail", ".bar"])
       if (area(s) >= f) return false;

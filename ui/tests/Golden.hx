@@ -56,5 +56,10 @@ class Golden {
       say(Say.kind(n) + " " + Say.val(run, n));
       for (r in Say.rows(run, n)) say("  " + r[0] + " " + r[1]);
     }
+
+    // the same document read as logic: one scene, three targets, one byte
+    // sequence — a graph that drifts between targets cannot be replayed either
+    say("--- graph: logic ---");
+    say(Frame.ser(Project.graph(rt, VW, VH, m)));
   }
 }

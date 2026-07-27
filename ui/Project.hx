@@ -21,6 +21,31 @@ typedef Hit = {id: NodeId, x: Int, y: Int, w: Int, h: Int};
   public var kids: Array<Lay>;
 }
 
+// A value the document carries, named by what it is and read at what it says
+// now — the words the inspector already uses, never an identifier.
+@:structInit class Held {
+  public var id: CellId;
+  public var name: String;
+  public var v: String;
+}
+
+// One relation between a value and a part. `into` is its direction: the part
+// receives the value, or the part writes it.
+@:structInit class Wire {
+  public var v: Int;      // index into Flow.vals
+  public var p: Int;      // index into Flow.parts
+  public var into: Bool;
+}
+
+// The logic the document holds, as data: what it carries, what touches it,
+// and the relations between the two. Read from the same App the artboard
+// draws, so the two pages cannot state different logic.
+@:structInit class Flow {
+  public var vals: Array<Held>;
+  public var parts: Array<Node>;
+  public var wires: Array<Wire>;
+}
+
 // The projection: App -> Frame. Pure — no DOM, no clock, no backend call,
 // text advance injected as `m`. That purity is the whole reason a canvas can
 // be golden-tested at all: same document in, same bytes out, on every target.
@@ -44,6 +69,113 @@ class Project {
     var hits: Array<Hit> = [];
     collect(root, hits);
     return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
+  }
+
+  // --- logic --------------------------------------------------------------
+
+  // A part enters the graph by touching a value, never by existing: the shape
+  // of the document is the artboard's subject, its logic is this page's. Both
+  // directions are read off the document — an edge feeds a part, a press or a
+  // field writes a value — so the wires are the grammar's, not a drawing's.
+  public static function flow(rt: Rt): Flow {
+    var vals: Array<Held> = [];
+    for (c in rt.app.cells) {
+      var v = Eval.cellVal(rt, c.id);
+      vals.push({id: c.id, name: Say.thing(rt, c.id), v: v == null ? "—" : Say.show(v)});
+    }
+
+    var parts: Array<Node> = [];
+    var wires: Array<Wire> = [];
+    function seat(n: Node): Int {
+      for (i in 0...parts.length) if ((parts[i].id : String) == (n.id : String)) return i;
+      parts.push(n);
+      return parts.length - 1;
+    }
+    function held(c: CellId): Int {
+      for (i in 0...vals.length) if ((vals[i].id : String) == (c : String)) return i;
+      return -1;
+    }
+
+    for (n in order(rt.app)) {
+      var writes: Null<CellId> = switch n.k {
+        case NButton(_, ASet(c, _)) | NButton(_, AToggle(c)) | NButton(_, AIncr(c)): c;
+        case NInput(c, _): c;
+        case _: null;
+      }
+      if (writes != null) {
+        var i = held(writes);
+        if (i >= 0) wires.push({v: i, p: seat(n), into: false});
+      }
+      for (e in rt.app.edges) {
+        if ((e.dst : String) != (n.id : String)) continue;
+        var i = held(e.src);
+        if (i >= 0) wires.push({v: i, p: seat(n), into: true});
+      }
+    }
+    return {vals: vals, parts: parts, wires: wires};
+  }
+
+  // The logic page's scene, on the same lattice as the artboard: values in the
+  // near column, the parts that touch them in the far one, one wire between
+  // each pair. A document that carries nothing draws the lattice alone — the
+  // region's structure with zero rows, which is the empty state.
+  public static function graph(rt: Rt, vw: Int, vh: Int, m: Measure): Frame {
+    var cmds: Array<DrawCmd> = [];
+    cmds.push(DRect(0, 0, vw, vh, CDesk, null, RNone));
+    dots(cmds, vw, vh);
+
+    var f = flow(rt);
+    var pad = Tok.space(Sections);
+    var gap = Tok.space(GroupPad);
+    var rh = Tok.line(TrLabel) + Tok.space(Within) * 2;
+    var pitch = rh + Tok.space(Between);
+    var mid = Std.int(rh / 2);
+
+    var vwid = 0;
+    for (h in f.vals) {
+      var w = m(h.name, TrLabel) + Tok.space(Between) + m(h.v, TrMono);
+      if (w > vwid) vwid = w;
+    }
+    vwid += gap * 2;
+    var pwid = 0;
+    for (n in f.parts) {
+      var w = m(Say.kind(n), TrLabel);
+      if (w > pwid) pwid = w;
+    }
+    pwid += gap * 2;
+
+    var vx = pad;
+    var px = vx + vwid + Tok.space(Page) * 2;   // the span the wires cross
+
+    // Wires first: they run under the boxes they join, so a box is never cut.
+    for (w in f.wires) {
+      var y1 = pad + w.v * pitch + mid;
+      var y2 = pad + w.p * pitch + mid;
+      cmds.push(DLine(vx + vwid, y1, px, y2, CHair));
+      // the end that receives carries the mark, so direction is read from the
+      // geometry rather than from a second colour
+      var d = Tok.space(Micro) * 2;
+      var ex = w.into ? px : vx + vwid;
+      var ey = w.into ? y2 : y1;
+      cmds.push(DRect(ex - Std.int(d / 2), ey - Std.int(d / 2), d, d, CTextDim, null, RFull));
+    }
+
+    for (i in 0...f.vals.length) {
+      var y = pad + i * pitch;
+      var t = f.vals[i].v;
+      cmds.push(DRect(vx, y, vwid, rh, CRaised, CHair, RS));
+      cmds.push(DText(vx + gap, base(y + Tok.space(Within), TrLabel),
+        f.vals[i].name, TrLabel, CText));
+      cmds.push(DText(vx + vwid - gap - m(t, TrMono),
+        base(y + Tok.space(Within), TrMono), t, TrMono, CTextDim));
+    }
+    for (j in 0...f.parts.length) {
+      var y = pad + j * pitch;
+      cmds.push(DRect(px, y, pwid, rh, CRaised, CHair, RS));
+      cmds.push(DText(px + gap, base(y + Tok.space(Within), TrLabel),
+        Say.kind(f.parts[j]), TrLabel, CText));
+    }
+    return {w: vw, h: vh, cmds: cmds};
   }
 
   // --- geometry -----------------------------------------------------------
@@ -312,7 +444,7 @@ class Say {
   }
 
   // A value by its type, never by its identifier.
-  static function thing(rt: Rt, c: CellId): String {
+  public static function thing(rt: Rt, c: CellId): String {
     var ty = rt.cellTy.get(c);
     if (ty == null) return "Value";
     return switch ty {
@@ -322,7 +454,7 @@ class Say {
     }
   }
 
-  static function show(v: Val): String {
+  public static function show(v: Val): String {
     return switch v {
       case VInt(i): Std.string(i);
       case VStr(s): clip(s);

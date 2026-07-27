@@ -29,6 +29,7 @@ class TestProject {
     integers();
     counts();
     plain();
+    logic();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -182,6 +183,8 @@ class TestProject {
       strings.push(Say.val(rt, n));
       for (r in Say.rows(rt, n)) { strings.push(r[0]); strings.push(r[1]); }
     }
+    // the graph's words are the same vocabulary, walked by the same law
+    for (h in Project.flow(rt).vals) { strings.push(h.name); strings.push(h.v); }
 
     for (s in strings) {
       assert(s.length <= 32, 'surface string "$s" is over the 32-character ceiling');
@@ -197,5 +200,52 @@ class TestProject {
     assert(all.indexOf("Button") >= 0, "the parts are named by what they are");
     assert(all.indexOf("Number") >= 0, "a value is named by its type");
     assert(all.indexOf("Number + 1") >= 0, "the button's action is stated as a value");
+  }
+
+  // The logic page's scene is the document read a second way: the values the
+  // inspector names, the parts that touch them, and the relations between the
+  // two. A document that carries nothing draws its lattice and no word — the
+  // region's structure with zero rows.
+  static function logic() {
+    var m = Project.stub();
+    var a = Frame.ser(Project.graph(run(), VW, VH, m));
+    assert(a == Frame.ser(Project.graph(run(), VW, VH, m)), "same document, same graph bytes");
+
+    var d = doc();
+    var before = Ser.serializeApp(d);
+    Project.graph(Eval.init(d), VW, VH, m);
+    assert(Ser.serializeApp(d) == before, "drawing the logic is not an edit");
+
+    var rt = run();
+    var f = Project.flow(rt);
+    assert(f.vals.length == rt.app.cells.length, "every value the document carries stands in the graph");
+    assert(f.parts.length > 0 && f.wires.length >= 2, "the document's relations are drawn");
+    var ids = [for (n in Project.order(rt.app)) (n.id : String)];
+    for (w in f.wires) {
+      assert(w.v >= 0 && w.v < f.vals.length, "a wire ends at a value the document carries");
+      assert(w.p >= 0 && w.p < f.parts.length, "a wire ends at a part the document holds");
+    }
+    for (n in f.parts)
+      assert(ids.indexOf((n.id : String)) >= 0, 'the graph drew a part the document does not hold: ${(n.id : String)}');
+
+    // both directions come off the grammar: the counter is written by the
+    // button that increments it and read by the label that shows it
+    var read = 0, writ = 0;
+    for (w in f.wires) if (w.into) read++ else writ++;
+    assert(read > 0 && writ > 0, "a value is both written and read");
+
+    // the empty document: the lattice stands, and nothing states it in words
+    var bare = Eval.init(({v: 0, cells: [], edges: [],
+      root: ({id: "root", k: NStack(DV, Between, [])} : Node)} : App));
+    var g = Project.graph(bare, VW, VH, m);
+    var words = 0, lattice = 0;
+    for (c in g.cmds) switch c {
+      case DText(_, _, _, _, _): words++;
+      case DRect(_, _, _, _, fill, _, _): if (fill == CDot) lattice++;
+      case DLine(_, _, _, _, _):
+    }
+    assert(words == 0, "an empty document draws no word in the graph");
+    assert(lattice > 0, "an empty document draws the lattice it is built on");
+    assert(g.w == VW && g.h == VH, "the graph is the viewport it was given");
   }
 }

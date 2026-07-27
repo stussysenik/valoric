@@ -401,3 +401,42 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   — workspace 1562/0, tokens 80/0, projection 248/0, first render 20.2 ms, lint
   clean over `ui/`. `openspec validate workspace --strict` valid. Next unit:
   4.2, the Logic node graph.
+
+### workspace 4.2 — Logic node graph (2026-07-27)
+
+- The seam 4.1 left by name: the Logic centre was a `.graph` div whose lattice
+  was a CSS `radial-gradient`. Chrome was drawing content, and the lattice under
+  the logic and the lattice under the app were two derivations of one picture.
+- The region is now a canvas submitted to the same backend the artboard uses.
+  `Project.flow(rt)` reads the logic as data — the values the document carries
+  (named by `Say.thing`, read by `Eval.cellVal`), the parts that touch them, and
+  one wire per relation whose direction comes off the grammar: an edge feeds a
+  part, a press or a field writes a value. `Project.graph()` draws that on
+  `Project.dots()`: values in the near column, parts in the far one, wires under
+  the boxes with a mark at the receiving end, so direction is read from geometry
+  rather than from a second colour.
+- The empty state is structural by construction: with nothing to draw the scene
+  is the lattice, and the region holds no word to remove.
+- `Say.thing` and `Say.show` are public — the graph speaks the inspector's
+  vocabulary, so the two surfaces cannot name one value two ways.
+- `Golden.hx` emits the graph frame: the scene is byte-identical on eval, JS and
+  C++ like the artboard's. The fixture was regenerated after reading the diff —
+  additive only, zero lines removed.
+- Proof, unit: `TestProject.logic()` — same document same bytes; drawing is not
+  an edit; every value the document carries stands in the graph; every wire ends
+  at a value and a part the document holds; a value is both written and read; an
+  empty document draws zero words and a non-zero lattice. `plain()` now walks
+  the graph's own words under the Face Law. Projection 248/0 → 284/0.
+- Proof, served: a twelfth verdict, `wire` — one `canvas.gv` at the region's own
+  box, named by the page it stands on, the largest region on the page, no word
+  and no control inside it; gone on Design, back on return.
+- `audit.py` gained two CSS checks (the dump is Design, where the graph does not
+  stand): the `.graph` rule paints no surface of its own, and a drawn surface
+  exists. Both failed by name on a mutated dump; the empty-state assert was
+  proven failable by pushing a word into the scene.
+- The fix is load-bearing: with the canvas taken back out of the region the gate
+  exits non-zero with `selftest wire: no` while `cat`, `prop` and `part` stay
+  `ok`. Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines — projection
+  284/0, workspace 1562/0, tokens 80/0, first render 22.5 ms, golden frame
+  identical on three targets. `openspec validate workspace --strict` valid. Next
+  unit: 4.3, the Logic device preview frame.

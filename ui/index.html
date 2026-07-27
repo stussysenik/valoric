@@ -216,15 +216,17 @@
     position: relative;
     background: var(--semantic-surface-desk);
   }
-  .cv { display: block; width: 100%; height: 100%; cursor: default; }
+  .cv, .gv { display: block; width: 100%; height: 100%; cursor: default; }
 
   /* Node Graph & Timeline */
+  /* The lattice and the boxes are drawn by the projection, so this region
+     carries geometry only — chrome that painted its own grid would be a
+     second derivation of the same surface. */
   .graph {
     flex: 1;
     width: 100%;
     height: 100%;
-    background-image: radial-gradient(var(--grid-dot) 1px, transparent 0);
-    background-size: var(--space-between-groups) var(--space-between-groups);
+    overflow: hidden;
   }
   .timeline {
     height: var(--wb-timeline-min);
@@ -343,5 +345,6 @@
   <span hidden id="part"></span>
   <span hidden id="prop"></span>
   <span hidden id="cat"></span>
+  <span hidden id="wire"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

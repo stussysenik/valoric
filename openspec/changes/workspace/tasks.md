@@ -255,9 +255,41 @@
 
 - [x] 4.1 Palette panel (left): named node-category rows (nouns only),
       read-only v0
-- [ ] 4.2 Node graph (center, dominant region): read-only node positions
+- [x] 4.2 Node graph (center, dominant region): read-only node positions
       and wires; empty document shows structured grid (grid dots or guides);
-      no sentence on empty state
+      no sentence on empty state — the region had stood as a `.graph` div whose
+      lattice was a CSS `radial-gradient`, so chrome was drawing content and the
+      same lattice existed twice, once in the stylesheet and once in
+      `Project.dots()`. It is now a canvas submitted to the backend the artboard
+      uses: `Project.flow(rt)` reads the logic as data — the values the document
+      carries (named by `Say.thing`, read by `Eval.cellVal`), the parts that
+      touch them, and one wire per relation, its direction taken from the
+      grammar (an edge feeds a part, a press or a field writes a value) — and
+      `Project.graph()` draws it on the artboard's lattice: values in the near
+      column, parts in the far one, wires under the boxes with the receiving end
+      marked. Nothing is written: a document that carries nothing draws the
+      lattice alone, which is the region's structure, not a sentence about it.
+      The graph frame joined `Golden`, so the scene is byte-identical across
+      eval, JS and C++ like the artboard's. Proof: `TestProject.logic()` — same
+      document, same bytes; drawing is not an edit; every value and every wire
+      endpoint belongs to the document; a value is both written and read; the
+      empty document draws zero words and a non-zero lattice. `plain()` now
+      walks the graph's own words under the Face Law. A twelfth served verdict,
+      `wire`, measures the region: one `canvas.gv` at the region's own box,
+      named by the page it stands on, the largest region on the page (`big()`
+      generalised to a selector), no word and no control inside it, gone on
+      Design, back on return. `audit.py` gained two static CSS checks — the
+      `.graph` rule paints no surface of its own and a drawn surface exists —
+      both failed by name on a mutated dump (`the logic region paints itself in
+      chrome: background`; `the logic region holds no drawn surface`), and the
+      empty-state assert was proven failable by drawing a word into the scene.
+      The fix was shown load-bearing: with the canvas taken back out of the
+      region the gate exits non-zero with `selftest wire: no` while `cat`,
+      `prop` and `part` stay ok. Gate 2026-07-27: `ui/verify_canvas.sh` exit 0,
+      zero FAIL, ALL GATES PASSED — projection 284/0 (248/0 before this unit's
+      36 asserts), workspace 1562/0, tokens 80/0, first render 22.5 ms, golden
+      frame identical on three targets; `openspec validate workspace --strict`
+      valid
 - [ ] 4.3 Device preview frame (collapsible): small device frame showing
       running app, live update, collapsible via toolbar toggle or half-height
       button

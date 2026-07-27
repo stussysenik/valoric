@@ -64,6 +64,8 @@ VERDICTS = [
     ("prop", "the inspector is the selection's values, the creation when there "
              "is none, and the same rows on every page"),
     ("cat", "the palette names the grammar's parts, on the logic page only"),
+    ("wire", "the logic is one drawn region, the largest on its page, "
+             "carrying no word of chrome"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -420,6 +422,19 @@ def main(path):
         fail("no rule sets the palette rows")
     elif ".node" not in row.group(1) or "--wb-row" not in row.group(2):
         fail("the palette rows do not stand at the row height the panels share")
+
+    # the logic region carries geometry and nothing else: the lattice it
+    # stands on is drawn by the projection, so chrome that paints a surface of
+    # its own is a second derivation of the same picture
+    graph = re.search(r"[^{}]*\.graph[\s,{][^{}]*\{([^}]*)\}", styles(dom))
+    if not graph:
+        fail("no rule sets the logic region")
+    else:
+        for prop in ("background", "border", "box-shadow"):
+            if prop in graph.group(1):
+                fail("the logic region paints itself in chrome: %s" % prop)
+    if not re.search(r"\.gv[\s,{]", styles(dom)):
+        fail("the logic region holds no drawn surface")
 
     # both rail heights and every page's toolbar height come from tokens,
     # never a literal — the measured heights are the verdicts below
