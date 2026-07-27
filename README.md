@@ -30,7 +30,7 @@ Everything below the status line is derived from disk on every regeneration — 
 <!-- /gen:pulse -->
 
 <!-- gen:repo -->
-**34 commits** on `night/2026-07-27` · HEAD `330fedb refactor: tooling law - sh orchestrates, Haxe computes; layout gate in verify.sh` · 2026-07-27 14:32
+**35 commits** on `night/2026-07-27` · HEAD `ca6ec87 fix: rundown gate was unsatisfiable - git-derived block split out and left ungated` · 2026-07-27 14:35
 <!-- /gen:repo -->
 
 ### Progress by wave
@@ -154,6 +154,7 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 <!-- gen:log -->
 | When | Role | Unit |
 |---|---|---|
+| 2026-07-27 14:52 | Factory | README + tooling law — README.md written for four readers (developer/designer/product/investor) with eight live regions… |
 | 2026-07-27 14:35 | Teacher | data spec written — data-collections delta spec (10 requirements, 30 scenarios) + 29 tasks |
 | 2026-07-27 13:51 | Student | workspace 4.3 logic device preview: one frame builder at two sizes, the artboard's own canvas, scene laid out at the de… |
 | 2026-07-27 05:40 | Student | workspace 4.2 logic node graph: .graph becomes a canvas submitted to the backend, Project.flow/graph read the document'… |
@@ -163,7 +164,6 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 | 2026-07-27 04:54 | Student | workspace 3.3 device preset: swap is Shell.dev() on the copy path and three named commands |
 | 2026-07-27 04:46 | Student | workspace 3.2 device frame: label moved above the frame so the boundary holds the running app alone at its token size |
 | 2026-07-27 04:39 | Student | workspace 3.1 layers panel: selection mark survives rebuild (mark folded into fill) |
-| 2026-07-27 04:33 | Student | workspace 2.4 panel half-height closed |
 <!-- /gen:log -->
 
 ---
