@@ -19,6 +19,7 @@ class TestShell {
   static function main() {
     switching();
     carry();
+    rail();
     sizes();
     modes();
     press();
@@ -54,6 +55,7 @@ class TestShell {
     s.leftOpen = false;
     s.rightOpen = false;
     s.frame = "phone";
+    s = Shell.label(s, false);
 
     for (p in [PLogic, PMotion, PDesign]) {
       var g = Shell.go(s, p);
@@ -65,9 +67,36 @@ class TestShell {
       assert(!g.leftOpen, '$w reopened the left panel');
       assert(!g.rightOpen, '$w reopened the right panel');
       assert(g.frame == "phone", '$w lost the device frame preset');
+      assert(!g.words, '$w brought the rail labels back');
       s = g;
     }
     assert(s.page == PDesign, "the round trip returns to Design");
+  }
+
+  // The rail is a labelled icon per control, and two heights from one token
+  // pair. The DOM audit measures the served rail against the same pair; this
+  // covers the values and the toggle on every target.
+  static function rail() {
+    var s = Shell.start();
+    assert(s.words, "the rail opens with its labels beside the icons");
+    assert(!Shell.label(s, false).words, "right-click drops the labels");
+    assert(Shell.label(Shell.label(s, false), true).words, "a second right-click brings them back");
+    assert(Shell.label(s, false).page == s.page, "collapsing the rail is not a page switch");
+
+    for (name in ["Design", "Logic", "Motion", "Publish"]) {
+      var g = Shell.glyph(name);
+      assert(g.indexOf("<svg") == 0, 'the $name control has no icon');
+      assert(g.indexOf("fill=") < 0 && g.indexOf("#") < 0,
+        'the $name icon carries a colour of its own');
+      assert(Shell.chrome.indexOf(name) >= 0, '$name is not in the chrome string set');
+    }
+    assert(Shell.glyph("Layers") == "", "only the rail's own controls carry rail icons");
+
+    var u = Tok.unit();
+    assert(Tok.rail("icon-only") < Tok.rail("default"), "icons alone stand shorter than icons and words");
+    assert(Tok.rail("default") % u == 0 && Tok.rail("icon-only") % u == 0,
+      "both rail heights sit on the lattice");
+    assert(Tok.rail("icon-only") > Tok.wb("ctl"), "the collapsed rail still clears its controls");
   }
 
   static function sizes() {

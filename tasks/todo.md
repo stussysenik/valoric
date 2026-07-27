@@ -106,3 +106,34 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   since the baseline commit — so `1774` was never reproducible here. The
   coverage the gate described is real and still green; only the number was
   wrong. Carried forward: re-measure any count before citing it.
+- **workspace 2.2 (rail icons, icons-only mode) closed.** `PageKind` was
+  already the page type, so this unit was the face of the rail and the token
+  binding under it. `Shell.glyph()` returns one stroke-only SVG per rail
+  control, keyed by that control's own label so the mark and the word can
+  never name different things — no fill, no colour of its own, size from
+  `--space-between-groups` and stroke from `--hairline-w`, so each icon
+  inherits its control's four states instead of carrying a second palette.
+  `ctl()` now builds every rail control as icon + `.word`. `words: Bool`
+  joins the session state (carried by `go`/`select`/`resize`/`resizeR`,
+  toggled by `label()`); a `contextmenu` listener flips it and `syncRail()`
+  swaps the class on the *same node*, so collapsing the rail is never a
+  rebuild — the 2.1 invariant survives. Heights come from the token pair:
+  `.rail` → `var(--wb-rail)` (56), `.rail.icons` → `var(--wb-rail-icon-only)`
+  (40).
+  Proof: a fifth self-test verdict, `dense`, dispatches the right-click on the
+  served page and *measures* both heights against `Tok.rail()`, so a
+  stylesheet that drifts from the token set fails the gate rather than a
+  screen. `audit.py` gained two structural checks — an icon inside every rail
+  control, and both heights bound to the token vars — and both were run
+  against a deliberately mutated DOM and failed by name, since a check that
+  cannot fail proves nothing. `TestShell.rail()` covers the toggle, the glyph
+  set, and the lattice/ordering of the two heights on every target.
+  `ui/verify_canvas.sh` ALL GATES PASSED: workspace 1330/0, tokens 80/0,
+  projection 248/0, first render 13.7 ms, lint clean over `ui/`.
+  Face verdict remains the user's: the loop marks no visual gate passed.
+- **Audit fragility found and fixed.** The 2.1 rail assertion read each
+  button's first text run, which an icon silently emptied; the mode check
+  counted every `.word` on the page, which the rail's fourth label would have
+  broken. Both were rewritten to read the `.word` span per button and to scope
+  the mode check to `nav.seg` — the assertions are unchanged in strength and
+  no longer depend on a control having no icon.

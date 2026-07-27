@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "workspace 2.1 (bottom-rail page switcher) closed 2026-07-27T04:05 — rail structure had shipped in baseline 3942d66; the unit closed the missing gate rather than re-authoring. ui/verify_canvas.sh ALL GATES PASSED, workspace 1307/0. Next unit: workspace task 2.2 (PageKind rail buttons as labelled icons, right-click icons-only, rail height from workbench.rail tokens).",
+  "task": "workspace 2.2 (rail icons + icons-only mode) closed 2026-07-27T05:10 — one stroke-only SVG per rail control, seventh session field `words`, right-click collapses the rail on the same node, both heights from workbench.rail. ui/verify_canvas.sh ALL GATES PASSED, workspace 1330/0, tokens 80/0, first render 13.7ms. Next unit: workspace task 2.3 (per-page toolbars, panel toggles as labelled icons, collapse/show with no animation, toggle state preserved per page).",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -34,19 +34,20 @@
     "canvas_frame": "passed — eval == js == cpp byte-identical vs committed golden frame",
     "canvas_extension": "passed — a dummy BackendKind compiles with Shell.hx/Project.hx untouched",
     "canvas_render": "passed — cold load fixed: golden document ships as a compile-time resource (XHR round-trip was the gap); 13.2ms under gate load, 11-13ms idle (was 102.4ms), bound 100ms",
-    "canvas_usability": "passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar words, zero prose, <=32 chars). field() regex fixed: data-id no longer shadows id. User verdict still required.",
+    "canvas_usability": "passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar words, zero prose, <=32 chars). field() regex fixed: data-id no longer shadows id. Rail-label extraction rewritten in task 2.2 to read the .word span per button (icon-tolerant) and the mode check scoped to nav.seg. User verdict still required.",
     "canvas_live": "passed — counter reaches 3 through Eval.press with document bytes unchanged (51/0)",
     "workspace_tokens": "passed 2026-07-27T03:59 — task 1.1 verified, not re-authored: rail.{default,icon-only}, page.{design,logic,motion}.{toolbar,panel1,panel2}, frame.{phone,tablet,desktop}, timeline.{min,max} all present in ds/tokens.json and emitted to valoric.css; modes kept, pages absent. verify_ds.sh green (canonical, deterministic emission, lint), emission left valoric.css byte-unchanged. Token set had shipped in baseline 3942d66 ahead of its checkbox.",
-    "workspace_shell": "CORRECTED 2026-07-27T04:05 — measured 1307/0 this iteration (1285/0 before this unit's 22 new asserts). The prior text claimed 1774/0; that number is NOT reproducible from this tree — `git diff 3942d66 HEAD -- ui/ ds/` is empty and TestShell.hx has not been touched since the baseline commit, so the suite has produced 1285/0 all along. The listed coverage itself is real and still green: page swap preserves session, three resize clamps on the lattice, artboard-largest at 1440x900 in every page, press-in-every-page with document bytes unchanged, logic/motion slot projections deterministic, Face Law over all chrome. ADDED by task 2.1: carry() proves go() carries all six session fields at non-default values; the live swap verdict proves the rail is the same node with four controls while the region above it changes; audit.py asserts the rail's four labels in order.",
+    "workspace_shell": "passed 2026-07-27T05:10 — measured 1330/0 this iteration (1307/0 before task 2.2's 23 new asserts). Coverage: page swap preserves all seven session fields incl. the rail's label mode; three resize clamps on the lattice; artboard-largest at 1440x900 in every page; press-in-every-page with document bytes unchanged; logic/motion slot projections deterministic; Face Law over all chrome; rail glyph set is one colourless SVG per control, none for a non-rail label, and the two rail heights are lattice-aligned with icon-only above the control height.",
     "workspace_dom": "passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slowrender rejected, review-port guard live",
     "scale_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user",
     "ship_retarget": "CORRECTED 2026-07-27T04:40 — the prior text claimed \"openspec validate --strict green\"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy/spec.md). Repaired and re-run: validate ship --strict now OK. The Nim->Haxe retarget content itself was never in doubt.",
     "golem_proposal": "drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation green requires the delta spec, which is the next unit.",
-    "openspec_validate": "passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, which is correct for proposal-only. Five were repaired this pass (first-line SHALL quirk). NOTE: verify.sh does NOT run this; it is a separate record."
+    "openspec_validate": "passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, which is correct for proposal-only. Five were repaired this pass (first-line SHALL quirk). NOTE: verify.sh does NOT run this; it is a separate record.",
+    "workspace_rail": "passed 2026-07-27T05:10 — task 2.2. Served-page proof: the `dense` self-test verdict dispatches contextmenu on the rail and measures it, asserting 56px with labels and 40px without against Tok.rail() (token pair, not literals), that the words leave the box model and come back, that the height returns, and that four .ico svg marks stand. audit.py adds: an icon inside every rail control (named on failure) and .rail/.rail.icons bound to --wb-rail/--wb-rail-icon-only. Both new audit checks were run against a mutated DOM and failed as intended. Gate: ui/verify_canvas.sh ALL GATES PASSED, tokens 80/0, projection 248/0, workspace 1330/0, first render 13.7ms, lint clean over ui/."
   },
   "blocked": false,
   "next": [
-    "0 STUDENT — workspace/tasks.md: 28 open Haxe tasks, D24 agreed 2026-07-27 (task 0.1 gate SATISFIED, 1.1 tokens and 2.1 rail closed). Resume at 2.2, one task per unit, in file order.",
+    "0 STUDENT — workspace/tasks.md: 27 open Haxe tasks, D24 agreed 2026-07-27 (0.1 gate SATISFIED; 1.1 tokens, 2.1 rail, 2.2 rail icons closed). Resume at 2.3, one task per unit, in file order.",
     "1 TEACHER — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)",
     "2 STUDENT — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.",
     "3 STUDENT — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green",
@@ -57,7 +58,7 @@
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T04:05+0200 (earlier than the 04:40 arm stamp: `date` reports 04:05 local; file order is authoritative, not the clock)",
+  "updated": "2026-07-27T05:10+0200",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow). REFERENCE 2026-07-27 (user): 2001: A Space Odyssey added to the D24 reference set as a fidelity/restraint register — achromatic instrument panels, one colour for state, typography as chrome, zero decoration. Fidelity reference only; those were non-interactive film props, so take the register and density, never the staticness.",
   "branch": "night/2026-07-27",
   "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required",
@@ -75,25 +76,26 @@
     "openspec/specs/ is EMPTY — no living specs synced yet; only typed-scale archived. Every capability still lives in changes/.",
     "openspec binary is ~/.bun/bin/openspec v1.2.0, NOT npx.",
     "Recorded test COUNTS in this file are not trustworthy as history: workspace_shell carried 1774/0 against a tree that produces 1285/0, with ui/ and ds/ byte-identical to baseline. Re-measure before citing any count; never carry one forward unread.",
-    "workspace 2.1 shipped the rail STRUCTURE only. Rail buttons are text, not icons, and rail height is not yet bound to the workbench.rail tokens — both are task 2.2. A reader of the closed 2.1 box must not assume the rail is finished.",
-    "Baseline 3942d66 carries artifacts ahead of their checkboxes (workspace 1.1 tokens were already complete and gate-green). Every unit inspects the live artifact before authoring; a stale unchecked box is not evidence of missing work."
+    "Baseline 3942d66 carries artifacts ahead of their checkboxes (workspace 1.1 tokens were already complete and gate-green). Every unit inspects the live artifact before authoring; a stale unchecked box is not evidence of missing work.",
+    "Rail controls are icon + .word; icons-only is a class on the same node (never a rebuild). Any regex over rail buttons must read the .word span, not the button's first text run — audit.py was already broken by icons once.",
+    "St carries eight session fields (page, sel, left, right, leftOpen, rightOpen, frame, words). Every new field must be added to go/select/resize/resizeR AND to TestShell.carry(), which is the gate that catches a dropped one."
   ],
   "accounting": {
-    "measured": "2026-07-27T04:05 — workspace 2.1 closed; counts decremented from the 04:40 file measurement, not re-measured from files",
-    "implementable_open": 75,
+    "measured": "2026-07-27T05:10 — workspace 2.2 closed; counts decremented from the 04:05 measurement, not re-measured from files",
+    "implementable_open": 74,
     "by_change": {
-      "workspace": 28,
+      "workspace": 27,
       "editor": 33,
       "ship": 8,
       "scale": 6
     },
-    "done": 34,
+    "done": 35,
     "user_owned_open": {
       "canvas": 1
     },
     "dead_do_not_implement": {
       "edit": 9
     },
-    "note": "prior claim of 78 implementable was off by one: workspace 0.1 is a user gate, now satisfied and checked, so 30 remain not 31."
+    "note": "workspace 2.2 closed this iteration; the rail is now finished as specified (structure 2.1, icons and heights 2.2)."
   }
 }

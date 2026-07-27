@@ -297,6 +297,13 @@ class Tok {
     return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "side-dock"), key);
   }
 
+  // "default" and "icon-only": the two rail heights. The CSS carries the same
+  // two values as emitted variables, so the shell measures the served rail
+  // against this lookup rather than trusting the stylesheet.
+  public static function rail(key: String): Int {
+    return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "rail"), key);
+  }
+
   // Every key this module can ask for, so a test can prove the whole role set
   // resolves rather than spot-checking the roles a fixture happens to use.
   public static final colors: Array<ColorRole> = [

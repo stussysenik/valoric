@@ -50,6 +50,7 @@ VERDICTS = [
     ("press", "presses run the app, never the document"),
     ("pop", "the publish popover carries its three rows"),
     ("act", "the copy act lands in the status strip"),
+    ("dense", "right-click collapses the rail to its icons, at token heights"),
 ]
 
 
@@ -135,20 +136,40 @@ def main(path):
         fail("the app has no visible name")
 
     # WHAT CAN I DO — modes are labelled words, and commands are offered
-    words = re.findall(r'<span class="word">([^<]+)</span>', dom)
+    seg = re.search(r'<nav class="seg"[^>]*>(.*?)</nav>', dom, re.S)
+    words = re.findall(r'<span class="word">([^<]+)</span>', seg.group(1) if seg else "")
     print("      modes: %s" % (", ".join(words) if words else "none"))
     if words != ["Design", "Logic", "Motion"]:
         fail("the mode switcher is not the three labelled modes")
-    # the bottom rail carries exactly the four labelled controls, in order
+    # the bottom rail carries exactly the four controls, in order, each one an
+    # icon and its word — the icon alone is what the collapsed rail keeps
     rail = re.search(r'<footer class="rail">(.*?)</footer>', dom, re.S)
     if not rail:
         fail("the bottom rail is not in the page")
     else:
-        rlabels = [c.strip() for c in re.findall(
-            r'<button class="ctl[^"]*"[^>]*>(?:<span class="word">)?([^<]*)', rail.group(1))]
+        btns = re.findall(r'<button class="ctl[^"]*"[^>]*>(.*?)</button>',
+                          rail.group(1), re.S)
+        rlabels, iconless = [], []
+        for b in btns:
+            w = re.search(r'<span class="word">([^<]*)</span>', b)
+            label = (w.group(1) if w else re.sub(r"<[^>]+>", "", b)).strip()
+            rlabels.append(label)
+            if not re.search(r'<span class="ico">\s*<svg', b):
+                iconless.append(label or "unnamed")
         print("      rail: %s" % (", ".join(rlabels) or "none"))
         if rlabels != ["Design", "Logic", "Motion", "Publish"]:
             fail("the bottom rail is not the four labelled controls")
+        if iconless:
+            fail("rail controls carry no icon: %s" % ", ".join(iconless))
+
+    # both rail heights come from the workbench.rail token pair, never a
+    # literal — the measured heights themselves are the dense verdict below
+    css = styles(dom)
+    for sel, var in ((r"\.rail\s*\{", "--wb-rail"),
+                     (r"\.rail\.icons\s*\{", "--wb-rail-icon-only")):
+        m = re.search(r"%s([^}]*)\}" % sel, css)
+        if not m or "var(%s)" % var not in m.group(1):
+            fail("the rail height is not bound to %s" % var)
 
     cmds = re.findall(r'<button class="ctl cmd[^"]*"[^>]*>([^<]*)', dom)
     print("      commands: %s" % (", ".join(c.strip() for c in cmds) or "none"))

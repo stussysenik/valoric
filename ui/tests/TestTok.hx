@@ -77,6 +77,11 @@ class TestTok {
       assert(v > 0, 'workbench token $k resolves');
       assert(v % Tok.unit() == 0, 'workbench token $k is on the lattice');
     }
+    for (k in ["default", "icon-only"]) {
+      var v = Tok.rail(k);
+      assert(v > 0, 'rail token $k resolves');
+      assert(v % Tok.unit() == 0, 'rail token $k is on the lattice');
+    }
     assert(Tok.dock("min") < Tok.dock("default"), "dock default is above its floor");
     assert(Tok.dock("default") < Tok.dock("max"), "dock default is below its ceiling");
   }

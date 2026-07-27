@@ -54,6 +54,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: var(--space-inline);
   }
   .cmd:hover { background: var(--semantic-surface-desk); }
   .cmd:active { background: var(--semantic-hairline); }
@@ -245,6 +246,17 @@
     background: var(--semantic-surface-raised);
     border-top: var(--hairline-w) solid var(--semantic-hairline);
   }
+  .rail.icons { height: var(--wb-rail-icon-only); }
+  .rail.icons .word { display: none; }
+  .ico { display: flex; align-items: center; }
+  .ico svg {
+    width: var(--space-between-groups);
+    height: var(--space-between-groups);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--hairline-w);
+    stroke-linecap: square;
+  }
   .rail .seg {
     margin: 0 auto;
     display: flex;
@@ -305,5 +317,6 @@
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
   <span hidden id="act"></span>
+  <span hidden id="dense"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

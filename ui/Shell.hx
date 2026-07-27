@@ -23,6 +23,7 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var leftOpen: Bool;
   public var rightOpen: Bool;
   public var frame: String; // "desktop", "tablet", "phone"
+  public var words: Bool;   // rail labels beside the icons, off = icons alone
 }
 
 class Shell {
@@ -39,16 +40,20 @@ class Shell {
       page: PDesign, sel: null,
       left: Tok.dock("default"), right: Tok.dock("default"),
       leftOpen: true, rightOpen: true,
-      frame: "desktop"
+      frame: "desktop", words: true
     };
   }
 
   public static function go(s: St, p: PageKind): St {
-    return {page: p, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+    return {page: p, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
   }
 
   public static function select(s: St, id: Null<NodeId>): St {
-    return {page: s.page, sel: id, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+    return {page: s.page, sel: id, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
+  }
+
+  public static function label(s: St, on: Bool): St {
+    return {page: s.page, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: on};
   }
 
   static function fit(w: Int, lo: Int, hi: Int): Int {
@@ -58,11 +63,11 @@ class Shell {
   }
 
   public static function resize(s: St, w: Int): St {
-    return {page: s.page, sel: s.sel, left: fit(w, Tok.dock("min"), Tok.dock("max")), right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+    return {page: s.page, sel: s.sel, left: fit(w, Tok.dock("min"), Tok.dock("max")), right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
   }
 
   public static function resizeR(s: St, w: Int): St {
-    return {page: s.page, sel: s.sel, left: s.left, right: fit(w, Tok.dock("min"), Tok.dock("max")), leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+    return {page: s.page, sel: s.sel, left: s.left, right: fit(w, Tok.dock("min"), Tok.dock("max")), leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
   }
 
   public static function pageName(p: PageKind): String {
@@ -74,6 +79,21 @@ class Shell {
   }
 
   public static final pages: Array<PageKind> = [PDesign, PLogic, PMotion];
+
+  // One mark per rail control, keyed by the control's own label so the icon
+  // and the word can never name different things. Geometry only: no fill, no
+  // colour of its own — stroke and size come from the stylesheet, so an icon
+  // inherits the control's four states instead of carrying a second palette.
+  public static function glyph(name: String): String {
+    var body = switch name {
+      case "Design": '<rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M2.5 6.5h11"/>';
+      case "Logic": '<rect x="1.5" y="3.5" width="5" height="4" rx="1"/><rect x="9.5" y="8.5" width="5" height="4" rx="1"/><path d="M6.5 5.5h1.5v5h1.5"/>';
+      case "Motion": '<path d="M2 13c4 0 6-10 12-10"/><circle cx="2" cy="13" r="1"/><circle cx="14" cy="3" r="1"/>';
+      case "Publish": '<path d="M8 10.5V3"/><path d="M4.5 6.5L8 3l3.5 3.5"/><path d="M2.5 13.5h11"/>';
+      case _: "";
+    }
+    return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
+  }
 
   static var tk: Dynamic = null;
 
@@ -200,27 +220,44 @@ class Shell {
     for (c in commands()) if (c.name == cmd) c.run();
   }
 
+  // A rail control is its icon and its word. The word is the element the
+  // icons-only mode hides, so both modes are the same node with the same
+  // handler — collapsing the rail never rebuilds it.
+  static function ctl(cls: String, name: String): Element {
+    var b = el("button", cls);
+    b.setAttribute("aria-label", name);
+    var i = el("span", "ico");
+    i.innerHTML = glyph(name);
+    b.appendChild(i);
+    var w = el("span", "word");
+    w.textContent = name;
+    b.appendChild(w);
+    return b;
+  }
+
   static function rail(): Element {
     var r = el("footer", "rail");
     var seg = el("nav", "seg");
     seg.setAttribute("aria-label", pageName(PDesign));
     for (p in pages) {
-      var b = el("button", "ctl tab");
-      b.setAttribute("aria-label", pageName(p));
-      var w = el("span", "word");
-      w.textContent = pageName(p);
-      b.appendChild(w);
+      var b = ctl("ctl tab", pageName(p));
       b.onclick = function(_) run(pageName(p));
       seg.appendChild(b);
     }
     r.appendChild(seg);
-    
-    var pub = el("button", "ctl cmd pub");
-    pub.textContent = "Publish";
+
+    var pub = ctl("ctl cmd pub", "Publish");
     pub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
     pub.style.marginLeft = "auto";
     r.appendChild(pub);
-    
+
+    r.addEventListener("contextmenu", function(e: js.html.Event) {
+      e.preventDefault();
+      st = label(st, !st.words);
+      syncRail();
+      dirty = true;
+    });
+
     return r;
   }
 
@@ -345,6 +382,8 @@ class Shell {
   }
 
   static function syncRail(): Void {
+    var r = Browser.document.querySelector(".rail");
+    if (r != null) r.className = st.words ? "rail" : "rail icons";
     var seg = Browser.document.querySelector(".rail .seg");
     if (seg != null)
       for (i in 0...seg.children.length) {
@@ -618,6 +657,21 @@ class Shell {
         && railNode.querySelectorAll(".ctl").length == 4
         && workspace.innerHTML != above;
     }
+    // Right-click collapses the rail to its icons. Both heights are measured
+    // off the served page and compared to the workbench.rail tokens, so a
+    // stylesheet that drifts from the token set fails here rather than on
+    // someone's screen.
+    var tall = Math.round(railNode.getBoundingClientRect().height);
+    var hidden = word(railNode);
+    poke(railNode);
+    var short = Math.round(railNode.getBoundingClientRect().height);
+    var gone = word(railNode);
+    poke(railNode);
+    var dense = tall == Tok.rail("default") && short == Tok.rail("icon-only")
+      && hidden && !gone && word(railNode)
+      && Math.round(railNode.getBoundingClientRect().height) == tall
+      && railNode.querySelectorAll(".ico svg").length == 4;
+
     var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
@@ -628,6 +682,18 @@ class Shell {
     put("press", press);
     put("pop", okPop);
     put("act", act);
+    put("dense", dense);
+  }
+
+  // True while the rail's first word is laid out; icons-only takes it out of
+  // the box model, which is what a measured height depends on.
+  static function word(r: Element): Bool {
+    var w = r.querySelector(".word");
+    return w != null && Browser.window.getComputedStyle(w).display != "none";
+  }
+
+  static function poke(r: Element): Void {
+    r.dispatchEvent(new js.html.MouseEvent("contextmenu", cast {bubbles: true, cancelable: true}));
   }
 
   static function live(): String {

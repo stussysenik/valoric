@@ -38,9 +38,24 @@
       audit asserts the rail's four labels in order. Icon glyphs and the
       `workbench.rail` height binding are 2.2, not here. Gate 2026-07-27T04:05:
       `ui/verify_canvas.sh` ALL GATES PASSED, workspace 1307/0
-- [ ] 2.2 `PageKind` enum (`PDesign`, `PLogic`, `PMotion`); rail buttons
+- [x] 2.2 `PageKind` enum (`PDesign`, `PLogic`, `PMotion`); rail buttons
       as labelled icons (icons+labels default, right-click → icons-only);
-      rail height via `workbench.rail` tokens
+      rail height via `workbench.rail` tokens — enum was already the page
+      type from 2.1. Added: `Shell.glyph()` returns one stroke-only SVG per
+      rail control keyed by the control's own label (no fill, no colour of
+      its own, size and stroke from `--space-between-groups` /
+      `--hairline-w`), `ctl()` builds every rail control as icon + `.word`;
+      `words: Bool` joins the session state (seventh field, carried by
+      `go`/`select`/`resize`/`resizeR`, toggled by `label()`); a
+      `contextmenu` listener on the rail flips it and `syncRail()` swaps the
+      class on the same node, so collapsing never rebuilds the rail.
+      Heights: `.rail` → `var(--wb-rail)`, `.rail.icons` →
+      `var(--wb-rail-icon-only)`. Gate 2026-07-27: `ui/verify_canvas.sh`
+      ALL GATES PASSED — workspace 1330/0, tokens 80/0, first render 13.7ms;
+      new `dense` self-test verdict measures both served rail heights
+      against `Tok.rail()`; `audit.py` asserts an icon per rail control and
+      both heights bound to the token vars, and both new checks were shown
+      to fail on a mutated DOM
 - [ ] 2.3 Each page's toolbar with page-specific controls; panel toggles
       as labeled icons in the toolbar (e.g. `[]layers`, `[]inspect`);
       panels collapse/show without animation, toggle state preserved per page
