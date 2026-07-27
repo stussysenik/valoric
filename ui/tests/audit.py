@@ -63,6 +63,7 @@ VERDICTS = [
     ("part", "the insert list is the grammar's parts, and closes with the verb"),
     ("prop", "the inspector is the selection's values, the creation when there "
              "is none, and the same rows on every page"),
+    ("cat", "the palette names the grammar's parts, on the logic page only"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -410,6 +411,15 @@ def main(path):
         fail("no rule takes a panel to half height")
     elif ".grip.half" not in half.group(1) or "height" not in half.group(2):
         fail("the half-height rule does not take the separator with the panel")
+
+    # the palette's rows are rows of the same tool: one rule sets the box for
+    # the layers, the inspector and the palette, so the panel that names the
+    # parts cannot drift to metrics of its own
+    row = re.search(r"([^{}]*\.cat[^{}]*)\{([^}]*)\}", styles(dom))
+    if not row:
+        fail("no rule sets the palette rows")
+    elif ".node" not in row.group(1) or "--wb-row" not in row.group(2):
+        fail("the palette rows do not stand at the row height the panels share")
 
     # both rail heights and every page's toolbar height come from tokens,
     # never a literal — the measured heights are the verdicts below

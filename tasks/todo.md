@@ -369,3 +369,35 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   1562/0, tokens 80/0, projection 248/0, first render 21.6 ms, lint clean over
   `ui/`. `openspec validate workspace --strict` valid. Next unit: 4.1, the
   Logic page's Palette rows.
+
+### workspace 4.1 — Logic Palette rows (2026-07-27)
+
+- The Logic page's left panel had been named, toggleable, resizable and empty
+  since 2.3, which left that unit's seam standing: `buildPage()` bound the rows
+  block only when the left panel was `Layers`, so `Palette` stated nothing.
+- Its rows are now `Shell.parts()` — the same derivation the Insert verb reads,
+  so the two surfaces cannot name different vocabularies and a sample added to
+  `Shell.samples` lands in both. Written once at build time by `cats(rows)`,
+  never by `fill()`: the list is the algebra, and a refresh would pretend it
+  varies with the selection.
+- A row is a noun and nothing else (`div.cat` holding one `span.pk`), read-only
+  by construction. Placing a part belongs to the editor change, through a named
+  command — a row that acted here would be a second way to do it.
+- `quiet()` and `pt()` now take the panel's side letter, so the left panel is
+  measured by the two helpers the inspector is already measured by.
+- New served verdict `cat`: on Logic the rows equal `parts()` in order and by
+  count, the panel names itself from `panes(st.page)[0]`, no control stands
+  among the rows; the toolbar toggle closes the panel and reopens it with the
+  same rows; Design carries zero `.cat` anywhere; Logic carries them again on
+  return, and the run ends on Design so the static audit reads the page it
+  always has.
+- `audit.py` gained a CSS check rather than a DOM one — the dump is the Design
+  page, where the palette does not stand: the first rule naming `.cat` must
+  also name `.node` and set `--wb-row`, so the palette cannot drift to metrics
+  of its own. It failed by name on a mutated dump.
+- The fix is load-bearing: with the `Palette` binding taken back out of
+  `buildPage()` the gate exits non-zero with `selftest cat: no` while `part` and
+  `prop` stay `ok`. Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines
+  — workspace 1562/0, tokens 80/0, projection 248/0, first render 20.2 ms, lint
+  clean over `ui/`. `openspec validate workspace --strict` valid. Next unit:
+  4.2, the Logic node graph.

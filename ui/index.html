@@ -130,7 +130,7 @@
   .pane.half, .grip.half { height: 50%; align-self: flex-start; }
   .rows { padding: var(--space-inline) 0; overflow-y: auto; }
 
-  .node, .prop {
+  .node, .prop, .cat {
     height: var(--wb-row);
     display: flex;
     align-items: center;
@@ -160,6 +160,9 @@
     overflow: hidden;
     white-space: nowrap;
   }
+  /* A palette row is a name and nothing else, so the name is the subject and
+     reads at the weight the layers rows give theirs. */
+  .cat { color: var(--semantic-text-primary); font: var(--type-_1); }
   .prop .pk { color: var(--semantic-text-secondary); }
   .prop .pv {
     margin-left: auto;
@@ -339,5 +342,6 @@
   <span hidden id="dev"></span>
   <span hidden id="part"></span>
   <span hidden id="prop"></span>
+  <span hidden id="cat"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

@@ -471,9 +471,11 @@ class Shell {
         pl.style.width = st.left + "px";
         var rows = el("div", "rows");
         pl.appendChild(rows);
-        // The node list is the Layers panel's content. The Palette's rows are
-        // its own task (4.1); until then it stands with zero rows.
+        // The left panel holds what its name says: the document's node list
+        // under Layers, the grammar's parts under Palette. The palette is
+        // written once — its rows are the algebra, which no refresh changes.
         if (side[0] == "Layers") layers = rows;
+        if (side[0] == "Palette") cats(rows);
         body.appendChild(pl);
         body.appendChild(gripV(pl, false, side[0]));
     }
@@ -622,6 +624,20 @@ class Shell {
         pop.appendChild(row);
       }
     });
+  }
+
+  // The palette names what the grammar can hold, off the same derivation the
+  // Insert verb reads, so the two surfaces cannot name different vocabularies.
+  // v0 states the parts; placing one belongs to the editor change, and a row
+  // that acted here would be a second way to do it.
+  static function cats(into: Element): Void {
+    for (p in parts()) {
+      var row = el("div", "cat");
+      var k = el("span", "pk");
+      k.textContent = p;
+      row.appendChild(k);
+      into.appendChild(row);
+    }
   }
 
   static function grade(g: String, v: String, act: Bool): Void {
@@ -984,24 +1000,41 @@ class Shell {
     // holds no control, keeps its own name through both, and shows the same
     // rows on another page — the selection is one session value, and the
     // panel is one of its renderings.
-    var prop = clear() && st.sel == null && shows(Say.app(rt)) && quiet()
-      && pt() == panes(st.page)[1];
+    var prop = clear() && st.sel == null && shows(Say.app(rt)) && quiet("r")
+      && pt("r") == panes(st.page)[1];
     var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.l .node");
     if (lrow == null) prop = false;
     else {
       lrow.click();
       var n = picked();
-      prop = prop && n != null && shows(Say.rows(rt, n)) && quiet()
-        && pt() == panes(st.page)[1];
+      prop = prop && n != null && shows(Say.rows(rt, n)) && quiet("r")
+        && pt("r") == panes(st.page)[1];
       hit('.top .pin[aria-label="Inspector"]');
       prop = prop && Browser.document.querySelector(".pane.r") == null;
       hit('.top .pin[aria-label="Inspector"]');
       prop = prop && shows(Say.rows(rt, n));
       run(pageName(PLogic));
-      prop = prop && shows(Say.rows(rt, n)) && pt() == panes(st.page)[1];
+      prop = prop && shows(Say.rows(rt, n)) && pt("r") == panes(st.page)[1];
       run(pageName(PDesign));
-      prop = prop && shows(Say.rows(rt, n)) && quiet();
+      prop = prop && shows(Say.rows(rt, n)) && quiet("r");
     }
+
+    // The palette is the grammar read back as names: the parts Insert offers,
+    // in that order, under the word the page gives the left panel. It stands
+    // on Logic and nowhere else, holds no control, and comes back the same
+    // through the two rebuilds that discard it — the panel closed and
+    // reopened, and the page left and returned to.
+    run(pageName(PLogic));
+    var cat = lists() && quiet("l") && pt("l") == panes(st.page)[0];
+    hit('.top .pin[aria-label="Palette"]');
+    cat = cat && Browser.document.querySelector(".pane.l") == null;
+    hit('.top .pin[aria-label="Palette"]');
+    cat = cat && lists();
+    run(pageName(PDesign));
+    cat = cat && Browser.document.querySelectorAll(".cat").length == 0;
+    run(pageName(PLogic));
+    cat = cat && lists();
+    run(pageName(PDesign));
 
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
@@ -1039,6 +1072,7 @@ class Shell {
     put("dev", devd);
     put("part", part);
     put("prop", prop);
+    put("cat", cat);
   }
 
   // Nothing selected is a state the surface can reach: a press on the artboard
@@ -1068,17 +1102,27 @@ class Shell {
     return true;
   }
 
+  // The panel reports the grammar rather than holding a list of its own: its
+  // rows are Shell.parts(), in that order and no others.
+  static function lists(): Bool {
+    var ks = Browser.document.querySelectorAll(".pane.l .rows .cat .pk");
+    var got: Array<String> = [];
+    for (i in 0...ks.length) got.push(ks.item(i).textContent);
+    return got.length > 0 && got.join(",") == parts().join(",")
+      && Browser.document.querySelectorAll(".pane.l .rows .cat").length == parts().length;
+  }
+
   // Read-only is measured, not asserted: a control standing among the values
   // is what this refuses. Acting on a part goes through a named command.
-  static function quiet(): Bool {
-    var p = Browser.document.querySelector(".pane.r .rows");
+  static function quiet(side: String): Bool {
+    var p = Browser.document.querySelector('.pane.$side .rows');
     return p != null
       && p.querySelectorAll("button, input, select, a, [role=button]").length == 0;
   }
 
-  // The word in the inspector's title row.
-  static function pt(): String {
-    var t = Browser.document.querySelector(".pane.r .ptitle .pt");
+  // The word in a panel's title row.
+  static function pt(side: String): String {
+    var t = Browser.document.querySelector('.pane.$side .ptitle .pt');
     return t == null ? "" : t.textContent;
   }
 

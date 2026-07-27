@@ -253,7 +253,7 @@
 
 ## 4. Logic page
 
-- [ ] 4.1 Palette panel (left): named node-category rows (nouns only),
+- [x] 4.1 Palette panel (left): named node-category rows (nouns only),
       read-only v0
 - [ ] 4.2 Node graph (center, dominant region): read-only node positions
       and wires; empty document shows structured grid (grid dots or guides);
