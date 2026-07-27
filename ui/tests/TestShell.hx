@@ -19,6 +19,7 @@ class TestShell {
   static function main() {
     switching();
     carry();
+    panels();
     rail();
     sizes();
     modes();
@@ -52,8 +53,8 @@ class TestShell {
     var s = Shell.select(Shell.start(), "inc");
     s = Shell.resize(s, Tok.dock("min"));
     s = Shell.resizeR(s, Tok.dock("max"));
-    s.leftOpen = false;
-    s.rightOpen = false;
+    s = Shell.show(s, false, false);
+    s = Shell.show(s, true, false);
     s.frame = "phone";
     s = Shell.label(s, false);
 
@@ -64,13 +65,61 @@ class TestShell {
       assert((g.sel : String) == "inc", '$w lost the selection');
       assert(g.left == Tok.dock("min"), '$w lost the left dock width');
       assert(g.right == Tok.dock("max"), '$w lost the right dock width');
-      assert(!g.leftOpen, '$w reopened the left panel');
-      assert(!g.rightOpen, '$w reopened the right panel');
       assert(g.frame == "phone", '$w lost the device frame preset');
       assert(!g.words, '$w brought the rail labels back');
+      // Panel state is per page: Design was closed, the others were not
+      // touched, and Design is still closed when the round trip returns.
+      assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
+      assert(Shell.shown(g, true) == (p != PDesign), '$w did not carry its own right panel state');
       s = g;
     }
     assert(s.page == PDesign, "the round trip returns to Design");
+  }
+
+  // Every page owns its two panels and their visibility. A toggle on one page
+  // that reaches another is the failure this covers; the served page proves
+  // the same law through the `keep` verdict.
+  static function panels() {
+    var s = Shell.start();
+    for (p in Shell.pages) {
+      var w = Shell.pageName(p);
+      assert(Shell.shown(Shell.go(s, p), false), '$w opens without its left panel');
+      assert(Shell.shown(Shell.go(s, p), true), '$w opens without its right panel');
+    }
+
+    var d = Shell.show(s, false, false);
+    assert(!Shell.shown(d, false), "the toggle did not close the page's own panel");
+    assert(Shell.shown(s, false), "closing a panel wrote back into the previous state");
+    assert(Shell.shown(Shell.go(d, PLogic), false), "closing Design's panel reached Logic");
+    assert(Shell.shown(Shell.go(d, PMotion), false), "closing Design's panel reached Motion");
+    var l = Shell.show(Shell.go(d, PLogic), false, false);
+    assert(!Shell.shown(Shell.go(l, PDesign), false), "Design lost its own closed panel");
+    assert(Shell.shown(Shell.go(l, PMotion), false), "closing Logic's panel reached Motion");
+    assert(Shell.shown(Shell.show(d, true, false), false) == false,
+      "the right toggle moved the left panel");
+
+    var u = Tok.unit();
+    for (p in Shell.pages) {
+      var w = Shell.pageName(p);
+      var pair = Shell.panes(p);
+      assert(pair.length == 2, '$w does not carry exactly two side panels');
+      for (n in pair) {
+        assert(Shell.chrome.indexOf(n) >= 0, '"$n" is not in the chrome string set');
+        assert(Shell.glyph(n).indexOf("<svg") == 0, 'the $n toggle has no icon');
+        assert(Shell.glyph(n).indexOf("fill=") < 0 && Shell.glyph(n).indexOf("#") < 0,
+          'the $n icon carries a colour of its own');
+      }
+      var key = w.toLowerCase();
+      assert(Tok.page(key, "toolbar") % u == 0, '$w\'s toolbar height is off the lattice');
+      assert(Tok.page(key, "toolbar") >= Tok.wb("ctl"), '$w\'s toolbar is shorter than its controls');
+      for (k in ["panel1", "panel2"])
+        assert(Tok.page(key, k) >= Tok.dock("min") && Tok.page(key, k) <= Tok.dock("max"),
+          '$w\'s $k is outside the dock bounds');
+    }
+    assert(Shell.panes(PLogic)[0] != Shell.panes(PDesign)[0],
+      "the Logic page carries the Design page's left panel");
+    assert(Shell.panes(PMotion)[0] == Shell.panes(PDesign)[0],
+      "Layers is one panel, rendered on two pages");
   }
 
   // The rail is a labelled icon per control, and two heights from one token
@@ -90,7 +139,7 @@ class TestShell {
         'the $name icon carries a colour of its own');
       assert(Shell.chrome.indexOf(name) >= 0, '$name is not in the chrome string set');
     }
-    assert(Shell.glyph("Layers") == "", "only the rail's own controls carry rail icons");
+    assert(Shell.glyph("Trigger") == "", "a chrome word that is not a control carries an icon");
 
     var u = Tok.unit();
     assert(Tok.rail("icon-only") < Tok.rail("default"), "icons alone stand shorter than icons and words");

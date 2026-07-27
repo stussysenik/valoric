@@ -137,3 +137,40 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   broken. Both were rewritten to read the `.word` span per button and to scope
   the mode check to `nav.seg` — the assertions are unchanged in strength and
   no longer depend on a control having no icon.
+
+### workspace 2.3 — per-page toolbars, panel toggles as labelled icons (2026-07-27T04:22)
+
+- **The toolbar became the page's own.** `Shell.panes(p)` is the single table
+  of the two side panels a page carries — Design and Motion `Layers` /
+  `Inspector`, Logic `Palette` / `Inspector` — and the toolbar toggle, the
+  panel title and the resize separator are three renderings of that one pair,
+  so a page can never offer a toggle for a panel it does not have. Each
+  toolbar binds its own height: `.top.design` → `var(--wb-page-design-toolbar)`
+  and likewise logic and motion, which is what makes the `workbench.page`
+  tokens real rather than merely emitted.
+- **Toggles are the rail's control, not a second kind.** They are built by the
+  same `ctl()` as the rail's buttons — icon plus `.word` — with `aria-pressed`
+  carrying the panel's state, so the toolbar reads as one register with the
+  rail instead of a row of text buttons.
+- **Panel visibility moved into the page.** `St.leftOpen`/`rightOpen` became
+  `lopen`/`ropen`, one entry per page, read through `shown()` and written
+  through `show()`. Closing Layers on Design no longer reaches Logic. The five
+  mutators collapsed onto one `dup()` literal, so a field added to `St` that a
+  mutator would have dropped now fails to compile — the class of bug the
+  seventh field (`words`) had to be tested for is gone by construction.
+  Proof: a sixth self-test verdict, `keep`, drives the toggle on the served
+  page across a Design → Logic → Design round trip and reads the computed
+  transition and animation on `.pane` and `.top`, so the no-animation law is
+  measured rather than asserted. `audit.py` gained the toolbar block (two
+  labelled-icon toggles in order, an icon per control, an `aria-pressed` per
+  toggle, `Publish` present), the three per-page height bindings and a `STILL`
+  walk over `.top`/`.pane`/`.body`/`.rows`; all four new checks were run
+  against a mutated DOM and failed by name. `ui/verify_canvas.sh` exit 0, zero
+  FAIL lines, ALL GATES PASSED: workspace 1414/0, tokens 80/0, projection
+  248/0, first render 14.6 ms, lint clean over `ui/`.
+  Face verdict remains the user's: the loop marks no visual gate passed.
+- **Two seams left open on purpose.** The Logic page's `Palette` stands with
+  zero rows until task 4.1 fills it — a node list under a Palette title would
+  be a lie, and an empty surface showing its real structure is the law. The
+  frame preset stands only where a device frame is drawn; Logic gets it with
+  its preview in section 4 rather than as a control that changes nothing.

@@ -23,7 +23,6 @@
   /* Toolbar */
   .top {
     position: relative;
-    height: var(--wb-toolbar);
     flex: none;
     display: flex;
     align-items: center;
@@ -32,6 +31,9 @@
     background: var(--semantic-surface-raised);
     border-bottom: var(--hairline-w) solid var(--semantic-hairline);
   }
+  .top.design { height: var(--wb-page-design-toolbar); }
+  .top.logic { height: var(--wb-page-logic-toolbar); }
+  .top.motion { height: var(--wb-page-motion-toolbar); }
   .live {
     width: var(--space-within-group);
     height: var(--space-within-group);
@@ -318,5 +320,6 @@
   <span hidden id="pop"></span>
   <span hidden id="act"></span>
   <span hidden id="dense"></span>
+  <span hidden id="keep"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

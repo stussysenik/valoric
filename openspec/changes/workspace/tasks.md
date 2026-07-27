@@ -56,9 +56,35 @@
       against `Tok.rail()`; `audit.py` asserts an icon per rail control and
       both heights bound to the token vars, and both new checks were shown
       to fail on a mutated DOM
-- [ ] 2.3 Each page's toolbar with page-specific controls; panel toggles
+- [x] 2.3 Each page's toolbar with page-specific controls; panel toggles
       as labeled icons in the toolbar (e.g. `[]layers`, `[]inspect`);
       panels collapse/show without animation, toggle state preserved per page
+      — `Shell.panes(p)` names the two side panels a page carries (Design and
+      Motion: `Layers` / `Inspector`; Logic: `Palette` / `Inspector`), and the
+      toolbar toggle, the panel title and the resize separator are three
+      renderings of that one pair. Toggles are built by `ctl()`, so a toolbar
+      control is the same labelled icon as a rail control, with `aria-pressed`
+      carrying the panel's state. `St.leftOpen`/`rightOpen` became
+      `lopen`/`ropen`, one entry per page, read through `shown()` and written
+      through `show()`; all five mutators now amend a copy from one `dup()`
+      literal, so a field added to `St` fails to compile rather than resetting
+      on a page switch. Each toolbar binds its own height: `.top.design` →
+      `var(--wb-page-design-toolbar)`, and likewise logic and motion.
+      Proof: a sixth self-test verdict, `keep`, closes Layers on Design on the
+      served page, proves Logic still stands with its own left panel, returns
+      to Design to find it closed with the toggle reading `false`, and checks
+      the computed transition/animation on `.pane` and `.top` — the no-animation
+      law measured, not asserted. `audit.py` gained the toolbar block (two
+      labelled-icon toggles in order, an icon per control, an `aria-pressed`
+      per toggle, `Publish` present), the three per-page height bindings and a
+      `STILL` walk over `.top`/`.pane`/`.body`/`.rows`; all four new checks
+      were run against a mutated DOM and failed by name. `ui/verify_canvas.sh`
+      exit 0, zero FAIL lines, ALL GATES PASSED — workspace 1414/0, tokens
+      80/0, projection 248/0, first render 14.6 ms.
+      Two deliberate seams: the Logic page's `Palette` stands with zero rows
+      until 4.1 fills it (a node list under a Palette title would be a lie),
+      and the frame preset stands only where a device frame is drawn — Logic
+      gets it with its preview in section 4, never as a dead control
 - [ ] 2.4 Panel half-height toggle at top-right of each panel (Resolve
       model); toggling switches panel between its configured height and
       half that height; adjacent regions reflow within one frame

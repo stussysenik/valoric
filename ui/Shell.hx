@@ -20,8 +20,8 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var sel: Null<NodeId>;
   public var left: Int;
   public var right: Int;
-  public var leftOpen: Bool;
-  public var rightOpen: Bool;
+  public var lopen: Array<Bool>; // left panel shown, one entry per page
+  public var ropen: Array<Bool>; // right panel shown, one entry per page
   public var frame: String; // "desktop", "tablet", "phone"
   public var words: Bool;   // rail labels beside the icons, off = icons alone
 }
@@ -30,7 +30,8 @@ class Shell {
   public static final chrome: Array<String> = [
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
     "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
-    "Run", "Play", "Insert", "Desktop", "Tablet", "Phone"
+    "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
+    "Inspector", "Palette"
   ];
 
   static final MAX = 32;
@@ -39,21 +40,50 @@ class Shell {
     return {
       page: PDesign, sel: null,
       left: Tok.dock("default"), right: Tok.dock("default"),
-      leftOpen: true, rightOpen: true,
+      lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       frame: "desktop", words: true
     };
   }
 
+  // Session state is copied whole and then amended. One literal names every
+  // field, so a field added to St that a mutator would have dropped fails to
+  // compile instead of resetting on the next page switch. The per-page arrays
+  // are copied too: a returned state is never a view onto the previous one.
+  static function dup(s: St): St {
+    return {
+      page: s.page, sel: s.sel, left: s.left, right: s.right,
+      lopen: s.lopen.copy(), ropen: s.ropen.copy(), frame: s.frame, words: s.words
+    };
+  }
+
   public static function go(s: St, p: PageKind): St {
-    return {page: p, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
+    var n = dup(s);
+    n.page = p;
+    return n;
   }
 
   public static function select(s: St, id: Null<NodeId>): St {
-    return {page: s.page, sel: id, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
+    var n = dup(s);
+    n.sel = id;
+    return n;
   }
 
   public static function label(s: St, on: Bool): St {
-    return {page: s.page, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: on};
+    var n = dup(s);
+    n.words = on;
+    return n;
+  }
+
+  // Panel visibility belongs to the page, not to the workspace: closing
+  // Layers on Design leaves the other pages' panels as they were found.
+  public static function shown(s: St, right: Bool): Bool {
+    return (right ? s.ropen : s.lopen)[pages.indexOf(s.page)];
+  }
+
+  public static function show(s: St, right: Bool, on: Bool): St {
+    var n = dup(s);
+    (right ? n.ropen : n.lopen)[pages.indexOf(s.page)] = on;
+    return n;
   }
 
   static function fit(w: Int, lo: Int, hi: Int): Int {
@@ -63,11 +93,15 @@ class Shell {
   }
 
   public static function resize(s: St, w: Int): St {
-    return {page: s.page, sel: s.sel, left: fit(w, Tok.dock("min"), Tok.dock("max")), right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
+    var n = dup(s);
+    n.left = fit(w, Tok.dock("min"), Tok.dock("max"));
+    return n;
   }
 
   public static function resizeR(s: St, w: Int): St {
-    return {page: s.page, sel: s.sel, left: s.left, right: fit(w, Tok.dock("min"), Tok.dock("max")), leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame, words: s.words};
+    var n = dup(s);
+    n.right = fit(w, Tok.dock("min"), Tok.dock("max"));
+    return n;
   }
 
   public static function pageName(p: PageKind): String {
@@ -80,16 +114,31 @@ class Shell {
 
   public static final pages: Array<PageKind> = [PDesign, PLogic, PMotion];
 
-  // One mark per rail control, keyed by the control's own label so the icon
-  // and the word can never name different things. Geometry only: no fill, no
-  // colour of its own — stroke and size come from the stylesheet, so an icon
-  // inherits the control's four states instead of carrying a second palette.
+  // The two side panels a page carries, left then right. The toolbar toggle,
+  // the panel title and the resize separator are three renderings of this one
+  // pair, so a page can never offer a toggle for a panel it does not have.
+  public static function panes(p: PageKind): Array<String> {
+    return switch p {
+      case PDesign: ["Layers", "Inspector"];
+      case PLogic: ["Palette", "Inspector"];
+      case PMotion: ["Layers", "Inspector"];
+    }
+  }
+
+  // One mark per rail or toolbar control, keyed by the control's own label so
+  // the icon and the word can never name different things. Geometry only: no
+  // fill, no colour of its own — stroke and size come from the stylesheet, so
+  // an icon inherits the control's four states instead of carrying a second
+  // palette. A name that is not a control has no mark.
   public static function glyph(name: String): String {
     var body = switch name {
       case "Design": '<rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M2.5 6.5h11"/>';
       case "Logic": '<rect x="1.5" y="3.5" width="5" height="4" rx="1"/><rect x="9.5" y="8.5" width="5" height="4" rx="1"/><path d="M6.5 5.5h1.5v5h1.5"/>';
       case "Motion": '<path d="M2 13c4 0 6-10 12-10"/><circle cx="2" cy="13" r="1"/><circle cx="14" cy="3" r="1"/>';
       case "Publish": '<path d="M8 10.5V3"/><path d="M4.5 6.5L8 3l3.5 3.5"/><path d="M2.5 13.5h11"/>';
+      case "Layers": '<path d="M8 2.5l5.5 3-5.5 3-5.5-3z"/><path d="M2.5 8.5l5.5 3 5.5-3"/>';
+      case "Inspector": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M9.5 2.5v11"/>';
+      case "Palette": '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -261,70 +310,83 @@ class Shell {
     return r;
   }
 
+  // A panel toggle is the toolbar's rendering of one panel's visibility:
+  // labelled icon, pressed state, and a rebuild with no animation in between.
+  static function pin(name: String, right: Bool): Element {
+    var b = ctl("ctl cmd pin", name);
+    b.setAttribute("aria-pressed", shown(st, right) ? "true" : "false");
+    b.onclick = function(_) {
+      st = show(st, right, !shown(st, right));
+      buildPage();
+    };
+    return b;
+  }
+
+  // The frame preset stands on the pages that draw a device frame. The Logic
+  // page gets it with its preview (task 4), never as a control that does
+  // nothing where it stands.
+  static function preset(): Element {
+    var s = el("select", "ctl cmd");
+    s.setAttribute("tabindex", "0");
+    s.setAttribute("aria-label", cap(st.frame));
+    for (o in ["desktop", "tablet", "phone"]) {
+      var op = Browser.document.createElement("option");
+      op.setAttribute("value", o);
+      op.textContent = cap(o);
+      if (st.frame == o) op.setAttribute("selected", "true");
+      s.appendChild(op);
+    }
+    s.onchange = function(e: Dynamic) {
+      st.frame = e.target.value;
+      buildPage();
+    };
+    return s;
+  }
+
+  static function cap(s: String): String {
+    return s.charAt(0).toUpperCase() + s.substr(1);
+  }
+
   static function buildPage(): Void {
     workspace.innerHTML = "";
     layers = null;
     props = null;
-    
-    var t = el("header", "top");
-    
+
+    // The page names its own toolbar, its own two panels and its own toolbar
+    // height token; nothing from another page reaches this build.
+    var side = panes(st.page);
+    var key = pageName(st.page).toLowerCase();
+    var t = el("header", "top " + key);
+
     var brand = el("div", "appname");
     brand.textContent = name;
     t.appendChild(brand);
-    
-    var tleft = el("button", "ctl cmd");
-    tleft.textContent = "Layers";
-    tleft.setAttribute("aria-pressed", st.leftOpen ? "true" : "false");
-    tleft.onclick = function(_) {
-        st.leftOpen = !st.leftOpen;
-        buildPage();
-    };
-    t.appendChild(tleft);
-    
-    var tright = el("button", "ctl cmd");
-    tright.textContent = "Inspector";
-    tright.setAttribute("aria-pressed", st.rightOpen ? "true" : "false");
-    tright.onclick = function(_) {
-        st.rightOpen = !st.rightOpen;
-        buildPage();
-    };
-    tright.style.marginLeft = "auto";
-    
-    var tpub = el("button", "ctl cmd pub");
-    tpub.textContent = "Publish";
-    tpub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
-    
-    if (st.page == PDesign) {
-        var frameSel = el("select", "ctl cmd");
-        frameSel.setAttribute("tabindex", "0");
-        var opts = ["desktop", "tablet", "phone"];
-        for(o in opts) {
-            var op = Browser.document.createElement("option");
-            op.setAttribute("value", o);
-            op.textContent = o.charAt(0).toUpperCase() + o.substr(1);
-            if(st.frame == o) op.setAttribute("selected", "true");
-            frameSel.appendChild(op);
-        }
-        frameSel.onchange = function(e:Dynamic) {
-            st.frame = e.target.value;
-            buildPage();
-        };
-        t.appendChild(frameSel);
-    }
 
+    if (st.page != PLogic) t.appendChild(preset());
+
+    t.appendChild(pin(side[0], false));
+
+    var tright = pin(side[1], true);
+    tright.style.marginLeft = "auto";
     t.appendChild(tright);
+
+    var tpub = ctl("ctl cmd pub", "Publish");
+    tpub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
     t.appendChild(tpub);
     workspace.appendChild(t);
 
     body = el("div", "body");
-    
-    if (st.leftOpen) {
-        var pl = pane("l", "Layers");
+
+    if (shown(st, false)) {
+        var pl = pane("l", side[0]);
         pl.style.width = st.left + "px";
-        layers = el("div", "rows");
-        pl.appendChild(layers);
+        var rows = el("div", "rows");
+        pl.appendChild(rows);
+        // The node list is the Layers panel's content. The Palette's rows are
+        // its own task (4.1); until then it stands with zero rows.
+        if (side[0] == "Layers") layers = rows;
         body.appendChild(pl);
-        body.appendChild(gripV(pl, false));
+        body.appendChild(gripV(pl, false, side[0]));
     }
 
     center = el("div", "center");
@@ -360,8 +422,8 @@ class Shell {
     }
     body.appendChild(center);
 
-    if (st.rightOpen) {
-        body.appendChild(gripV(null, true));
+    if (shown(st, true)) {
+        body.appendChild(gripV(null, true, side[1]));
         var pr = pane("r", name);
         pr.style.width = st.right + "px";
         props = el("div", "rows");
@@ -436,7 +498,9 @@ class Shell {
   static function away(e: js.html.PointerEvent): Void {
     if (pop == null) return;
     var t: Element = cast e.target;
-    if (!pop.contains(t) && t.className != "ctl cmd pub") close();
+    // The verb's own icon and word are inside the button, so the test is the
+    // control the click landed in, never the element it landed on.
+    if (!pop.contains(t) && t.closest(".pub") == null) close();
   }
 
   static function copy(): Void {
@@ -472,10 +536,10 @@ class Shell {
     if (bar != null) bar.textContent = msg;
   }
 
-  static function gripV(dock: Element, mirror: Bool): Element {
+  static function gripV(dock: Element, mirror: Bool, side: String): Element {
     var g = el("div", "ctl grip");
     g.setAttribute("role", "separator");
-    g.setAttribute("aria-label", mirror ? name : "Layers");
+    g.setAttribute("aria-label", side);
     g.setAttribute("aria-orientation", "vertical");
     g.setAttribute("tabindex", "0");
     var set = function(w: Int) {
@@ -672,6 +736,21 @@ class Shell {
       && Math.round(railNode.getBoundingClientRect().height) == tall
       && railNode.querySelectorAll(".ico svg").length == 4;
 
+    // Panel visibility belongs to the page. Closing Layers on Design must not
+    // reach Logic, must still be closed on the way back, and must cross
+    // between the two states with no animation in the served stylesheet.
+    run(pageName(PDesign));
+    var keep = flat(".pane.l") && flat(".top");
+    hit(".top .pin");
+    keep = keep && Browser.document.querySelector(".pane.l") == null;
+    run(pageName(PLogic));
+    keep = keep && Browser.document.querySelector(".pane.l") != null;
+    run(pageName(PDesign));
+    keep = keep && Browser.document.querySelector(".pane.l") == null
+      && Browser.document.querySelector(".top .pin").getAttribute("aria-pressed") == "false";
+    hit(".top .pin");
+    keep = keep && Browser.document.querySelector(".pane.l") != null;
+
     var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
@@ -683,6 +762,21 @@ class Shell {
     put("pop", okPop);
     put("act", act);
     put("dense", dense);
+    put("keep", keep);
+  }
+
+  static function hit(sel: String): Void {
+    var b: js.html.ButtonElement = cast Browser.document.querySelector(sel);
+    if (b != null) b.click();
+  }
+
+  // A panel appears and disappears as a value, not as a motion: a transition
+  // or an animation on the region is what this refuses.
+  static function flat(sel: String): Bool {
+    var e = Browser.document.querySelector(sel);
+    if (e == null) return false;
+    var s = Browser.window.getComputedStyle(e);
+    return s.transitionDuration == "0s" && s.animationName == "none";
   }
 
   // True while the rail's first word is laid out; icons-only takes it out of

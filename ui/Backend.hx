@@ -304,6 +304,14 @@ class Tok {
     return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "rail"), key);
   }
 
+  // workbench.page.{design,logic,motion}.{toolbar,panel1,panel2}: the chrome
+  // sizes a page owns. The page key is the page's own lowercased name, so a
+  // page added to the enum carries no second naming table.
+  public static function page(name: String, key: String): Int {
+    var p = Reflect.field(Reflect.field(data(), "workbench"), "page");
+    return Reflect.field(Reflect.field(p, name), key);
+  }
+
   // Every key this module can ask for, so a test can prove the whole role set
   // resolves rather than spot-checking the roles a fixture happens to use.
   public static final colors: Array<ColorRole> = [

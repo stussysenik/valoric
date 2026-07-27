@@ -36,7 +36,7 @@ PROSE = [
 
 # The six regions of the one workspace, as DOM anchors.
 REGIONS = [
-    ("toolbar", r'class="top"'),
+    ("toolbar", r'class="top [a-z]+"'),
     ("structure", r'class="pane l"'),
     ("artboard", r'class="cvwrap"'),
     ("rail", r'class="rail"'),
@@ -51,13 +51,34 @@ VERDICTS = [
     ("pop", "the publish popover carries its three rows"),
     ("act", "the copy act lands in the status strip"),
     ("dense", "right-click collapses the rail to its icons, at token heights"),
+    ("keep", "each page keeps its own panel state, with no animation"),
 ]
+
+# Regions that appear and disappear as values. A transition or an animation
+# here would make a panel toggle a motion instead of a state change.
+STILL = ["top", "pane", "body", "rows"]
 
 
 def field(dom, ident):
     # (?<!-) keeps data-id="x" from shadowing id="x"
     m = re.search(r'(?<!-)id="%s"[^>]*>([^<]*)<' % ident, dom)
     return m.group(1).strip() if m else None
+
+
+def marks(html):
+    """Labels of every button in a region, and those standing without an icon.
+
+    A control is its icon and its word, so the label is read from the .word
+    span — the button's first text run is the icon's markup, not its name.
+    """
+    labels, iconless = [], []
+    for b in re.findall(r'<button class="ctl[^"]*"[^>]*>(.*?)</button>', html, re.S):
+        w = re.search(r'<span class="word">([^<]*)</span>', b)
+        label = (w.group(1) if w else re.sub(r"<[^>]+>", "", b)).strip()
+        labels.append(label)
+        if not re.search(r'<span class="ico">\s*<svg', b):
+            iconless.append(label or "unnamed")
+    return labels, iconless
 
 
 def text_nodes(dom):
@@ -147,36 +168,49 @@ def main(path):
     if not rail:
         fail("the bottom rail is not in the page")
     else:
-        btns = re.findall(r'<button class="ctl[^"]*"[^>]*>(.*?)</button>',
-                          rail.group(1), re.S)
-        rlabels, iconless = [], []
-        for b in btns:
-            w = re.search(r'<span class="word">([^<]*)</span>', b)
-            label = (w.group(1) if w else re.sub(r"<[^>]+>", "", b)).strip()
-            rlabels.append(label)
-            if not re.search(r'<span class="ico">\s*<svg', b):
-                iconless.append(label or "unnamed")
+        rlabels, iconless = marks(rail.group(1))
         print("      rail: %s" % (", ".join(rlabels) or "none"))
         if rlabels != ["Design", "Logic", "Motion", "Publish"]:
             fail("the bottom rail is not the four labelled controls")
         if iconless:
             fail("rail controls carry no icon: %s" % ", ".join(iconless))
 
-    # both rail heights come from the workbench.rail token pair, never a
-    # literal — the measured heights themselves are the dense verdict below
+    # the toolbar is the page's own: a toggle per side panel, each a labelled
+    # icon like the rail's controls, plus the Publish verb
+    top = re.search(r'<header class="top ([a-z]+)">(.*?)</header>', dom, re.S)
+    if not top:
+        fail("the toolbar is not in the page")
+    else:
+        tlabels, ticonless = marks(top.group(2))
+        pins = re.findall(r'<button class="ctl cmd pin"[^>]*>.*?'
+                          r'<span class="word">([^<]*)</span>', top.group(2), re.S)
+        print("      toolbar (%s): %s" % (top.group(1), ", ".join(tlabels) or "none"))
+        if pins != ["Layers", "Inspector"]:
+            fail("the Design toolbar is not its two panel toggles")
+        if ticonless:
+            fail("toolbar controls carry no icon: %s" % ", ".join(ticonless))
+        if "Publish" not in tlabels:
+            fail("the Publish verb is not on the toolbar")
+        if len(re.findall(r'aria-pressed=', top.group(2))) != len(pins):
+            fail("a panel toggle does not report whether its panel is shown")
+
+    # both rail heights and every page's toolbar height come from tokens,
+    # never a literal — the measured heights are the verdicts below
     css = styles(dom)
-    for sel, var in ((r"\.rail\s*\{", "--wb-rail"),
-                     (r"\.rail\.icons\s*\{", "--wb-rail-icon-only")):
+    binds = [(r"\.rail\s*\{", "--wb-rail"),
+             (r"\.rail\.icons\s*\{", "--wb-rail-icon-only")]
+    binds += [(r"\.top\.%s\s*\{" % p, "--wb-page-%s-toolbar" % p)
+              for p in ("design", "logic", "motion")]
+    for sel, var in binds:
         m = re.search(r"%s([^}]*)\}" % sel, css)
         if not m or "var(%s)" % var not in m.group(1):
-            fail("the rail height is not bound to %s" % var)
+            fail("a chrome height is not bound to %s" % var)
 
-    cmds = re.findall(r'<button class="ctl cmd[^"]*"[^>]*>([^<]*)', dom)
-    print("      commands: %s" % (", ".join(c.strip() for c in cmds) or "none"))
-    if "Publish" not in [c.strip() for c in cmds]:
-        fail("the Publish verb is not on the toolbar")
-    if not cmds:
-        fail("the page offers no labelled command")
+    # panels appear and disappear as values: nothing animates them
+    for cls in STILL:
+        for rule in re.findall(r"\.%s[\s.,:{][^{}]*\{([^}]*)\}" % cls, css):
+            if "transition" in rule or "animation" in rule:
+                fail("the .%s region animates between states" % cls)
 
     # the parts are listed, named by what they are, and selectable
     parts = re.findall(r'data-id="([^"]+)"', dom)
