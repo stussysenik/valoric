@@ -131,7 +131,7 @@ A "continue" instruction means: read state, check gates, dispatch the next eligi
 
 ## Versioning
 
-semver, determined by commit type (convention only — no pre-commit hook is installed; `.git/hooks` holds samples alone):
+semver, determined by commit type. The global pre-commit hook (`core.hooksPath` → `~/.config/git/hooks`) validates message format, secrets, debug code, file size and line endings — it does not bump versions; the bump is convention:
 - `fix:` → patch (1.0.0 → 1.0.1)
 - `feat:` → minor (1.0.0 → 1.1.0)
 - `fix!:` / `feat!:`, `refactor!:` → major (1.0.0 → 2.0.0)

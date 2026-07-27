@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "OVERNIGHT LOOP (D26 greenlight) — teacher phase: T1 scale retarget DONE, T2 ship retarget DONE, T3 edit superseded DONE. Next T4 golem change draft, T5 data spec, then student phase S1 workspace (D24).",
+  "task": "OVERNIGHT LOOP (D26) — loop harness hardened: tasks/loop.md contract, night branch, 200k budget. Teacher phase T1-T3 done. Next T4 golem change draft, T5 data spec, then student S1 workspace (D24, gated on user).",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -44,6 +44,7 @@
   },
   "blocked": false,
   "next": [
+    "0 SCHOLAR — watch the CG-pioneers series (all eps) + Honeypot documentaries, rewrite the corpus entry at READINGS.md tail; no spec may cite it until then",
     "1 USER — visual gate for D24 workspace shape: review design.md wireframe, workspace-shell spec, and canvas-projection delta; promote or veto D24 in DOCS/DECISIONS.md",
     "2 STUDENT — D24 workspace implementation (if D24 promoted): bottom rail, three purpose-built pages, collapsible panels, device frames, node-graph logic page, scan-test, publish popover",
     "3 USER — D20 escalation decision if second face failure: keep hand-rolled chrome or re-open the library fork",
@@ -55,6 +56,7 @@
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T23:40+0200",
-  "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend)."
+  "updated": "2026-07-27T03:38+0200",
+  "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow).",
+  "branch": "night/2026-07-27"
 }
