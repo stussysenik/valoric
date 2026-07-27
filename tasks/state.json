@@ -84,6 +84,8 @@
     "SCHOLAR — CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do this. No spec may cite it until done."
   ],
   "carry": [
+    "PORT ui/tests/audit.py to Haxe (D31). 549 lines, 3 call sites in ui/verify_canvas.sh. It is the ONLY python admitted by tasks/verify_layout.sh, named there as an exception; adding a second one requires a decision, not a commit. Until the port lands the stack is two languages plus one recorded debt.",
+    "The rundown is generated: never hand-edit a <!-- gen: --> region in README.md. Run `haxe -cp tasks --run Readme` after updating state.json; verify.sh gates staleness and will fail the unit otherwise.",
     "FALSIFIER #5 p95 harness — lives only in the superseded edit change (tasks 35/41-42, specs/direct-edit/spec.md:151). Prints canonical JSON n/p50/p95/max/per-kind-p95; trips thesis-rework at p95 >= 100ms. MUST land in editor before edit is archived.",
     "openspec/specs/ is EMPTY — no living specs synced yet; only typed-scale archived. Every capability still lives in changes/.",
     "openspec binary is ~/.bun/bin/openspec v1.2.0, NOT npx.",

@@ -92,6 +92,27 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - Minimal ≠ small scope; it means the *right enough* steps: the fewest correct lines that fully solve the exact problem (Determinism Principle: specificity is law).
 - **MATLAB feel**: code grows in small, interactively verified increments — write a step, run it, inspect the state, then take the next; every structural claim checked in a test/REPL before it hardens. No accelerated risky decisions; deliberate beats fast.
 
+## Tooling & Layout (build law)
+
+Two languages, split by category. D1 ("Haxe for everything") binds the tooling as well as the product — a third language reaching for a familiar library is how a stack silently becomes four.
+
+- **`sh` orchestrates**: run a thing, check its exit code, sequence gates. No data structures. Anything that must run when the build is broken stays here.
+- **Haxe computes**: anything reading the project's own data — state, tokens, specs, records. Same compiler as the product, so a tool is typechecked, not trusted. `haxe -cp tasks --run <Tool>` needs no build step (~0.1s).
+- **No third language.** Not Python, not Lua, not Node. Reaching for one means the job was miscategorised. `ui/tests/audit.py` is the single recorded exception, named and dated in `tasks/verify_layout.sh`, with its Haxe port an open task; adding to that list requires a decision, not a commit.
+
+Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
+
+| Place | Holds |
+|---|---|
+| root | two entry points — `verify.sh`, `status.sh` — and the files that must sit beside them |
+| `<subsystem>/` | product code; **one `verify_*.sh` per subsystem**, beside what it proves, plus its `tests/` |
+| `tasks/` | the factory: state, contract, runner, records, and its Haxe tools (PascalCase) |
+| `bin/` | build output only — generated, gitignored, never authored, never a source of truth |
+| `openspec/` · `DOCS/` · `reference/` | specs · records · pinned read-only |
+
+- **Script names are short, imperative, and on a fixed registry**: `verify_*.sh` proves, `lint.sh` refuses, `serve.sh` runs. A new name is added to the gate's registry deliberately — the registry is the review.
+- **One derivation, many renderings.** A number the tree already records is never re-typed: `README.md`'s live regions, `status.sh`'s board, and the rundown check are three renderings of `tasks/Readme.hx`. A list written twice is a list that drifts — which is what `status.sh` was before it was collapsed.
+
 ## Communication Format
 
 - **Default reply: ~5 sentences**, each one clear, inferred, and deeply thought out (reason deeply, surface only the distilled conclusion per sentence).

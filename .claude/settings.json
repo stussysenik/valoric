@@ -2,6 +2,35 @@
   "permissions": {
     "ask": [
       "mcp__plugin_chrome-devtools-mcp_chrome-devtools"
+    ],
+    "allow": [
+      "Bash(./verify.sh)",
+      "Bash(./status.sh)",
+      "Bash(sh tasks/verify_layout.sh)",
+      "Bash(bash tasks/timeline.sh)",
+      "Bash(sh tasks/dispatcher.sh)",
+      "Bash(haxe -cp tasks --run Readme)",
+      "Bash(haxe -cp tasks --run Readme --check)",
+      "Bash(haxe -cp tasks --run Readme board)",
+      "Bash(haxe --version)",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git show:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git rev-list:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git branch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(openspec validate:*)",
+      "Bash(openspec list:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(ls:*)",
+      "Bash(wc:*)",
+      "Bash(sed -n:*)"
     ]
   },
   "hooks": {

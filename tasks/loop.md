@@ -15,7 +15,7 @@ One iteration does exactly one unit of work, then ends. A unit is one of: one sp
 2. Pick the single next unit from `state.json.next`, honouring wave order and the `blocked` flag.
 3. Do the work.
 4. Verify it — the unit's own gate, not the whole suite.
-5. Record: `state.json` updated, one line appended to `tasks/session.log`, `tasks/todo.md` §Review appended.
+5. Record: `state.json` updated, one line appended to `tasks/session.log`, `tasks/todo.md` §Review appended, then `haxe -cp tasks --run Readme` so the committed unit carries a rundown that matches it (`verify.sh` gates this; never hand-edit a `<!-- gen: -->` region).
 6. Commit (see Git).
 7. End the iteration. Do not start the next unit.
 

@@ -8,6 +8,21 @@ echo
 
 PASS=1
 
+# Repository shape — one language set, one place per category, short names.
+# Runs first: a misfiled script is cheaper to find than a failing subsystem.
+if [ -f tasks/verify_layout.sh ]; then
+  (cd "$(dirname "$0")" && sh tasks/verify_layout.sh) || PASS=0
+  echo
+fi
+
+# Record integrity — the README's derived regions against the records they
+# read. A rundown that disagrees with state.json is a false report.
+if [ -f tasks/Readme.hx ]; then
+  echo "=== Rundown Gate ==="
+  (cd "$(dirname "$0")" && haxe -cp tasks --run Readme --check) || PASS=0
+  echo
+fi
+
 # Face subsystem gate
 if [ -f ds/verify_ds.sh ]; then
   echo "=== Face Gate ==="
