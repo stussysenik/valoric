@@ -440,3 +440,36 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   284/0, workspace 1562/0, tokens 80/0, first render 22.5 ms, golden frame
   identical on three targets. `openspec validate workspace --strict` valid. Next
   unit: 4.3, the Logic device preview frame.
+
+## Review — workspace 4.3 (Logic device preview frame), 2026-07-27T13:51
+
+- The Logic page now stands the running app under the logic it runs on. One
+  builder, `screen(cls, w, h)`, makes the artboard and the preview: label above
+  the boundary, `.device-frame`, `.cvwrap`, and **the same canvas node** in both.
+  The app is one scene with one submit; a copy would be a second drawing that
+  can disagree with the first.
+- The frame loop lays the scene out at `frameSize(st.frame)` rather than at the
+  box the canvas occupies. That is what makes a 307×192 frame *that device*
+  instead of a second layout of the app: `Backend.resize` sets the backing store
+  and CSS sizes the element, so the small box scales the raster. The artboard's
+  numbers are unchanged — its box is the device. Hit-testing now reads a press in
+  scene coordinates, so the preview is live and pressable too.
+- Size is `peekSize()`: the new `workbench.preview` token (192, on the lattice)
+  at the device's own proportion, which is what keeps the graph the page's
+  dominant region — measured, not asserted.
+- Collapse is the toolbar toggle: `Preview` is a named command, `eye()` its
+  rendering, `peek` an eleventh session field on the `dup()` copy path. The
+  task's alternative half-height button was deliberately not built and the
+  choice is recorded in the task text, not silently narrowed. The frame preset
+  now stands on Logic exactly when the preview does — the seam 2.3 left.
+- Proof: served verdict `peek` (frame box, label, canvas identity, one canvas on
+  the page, area under the graph's, preset reading the session, toggle away and
+  back, device swap, and `framed()` on Design so the canvas came home);
+  `TestShell.previews()` plus `carry()` for the field; two static checks in
+  `audit.py`, all three failure modes named on a mutated dump.
+- The fix is load-bearing: with the preview taken back out of `buildPage()` the
+  gate exits non-zero with `selftest peek: no` while `wire`, `frame` and `cat`
+  stay `ok`. Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL — workspace
+  1598/0, tokens 82/0, projection 284/0, first render 21.3 ms; `ds/verify_ds.sh`
+  ALL GATES PASSED; `openspec validate workspace --strict` valid. Next unit: 4.4,
+  the Run verb in the Logic toolbar.

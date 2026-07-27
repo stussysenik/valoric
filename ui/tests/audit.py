@@ -66,6 +66,8 @@ VERDICTS = [
     ("cat", "the palette names the grammar's parts, on the logic page only"),
     ("wire", "the logic is one drawn region, the largest on its page, "
              "carrying no word of chrome"),
+    ("peek", "the logic page previews the running app in the device's own "
+             "proportion, smaller than the graph, and its toggle takes it away"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -73,6 +75,10 @@ VERDICTS = [
 TOKENS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "ds", "tokens.json")
+
+# The emitted stylesheet, linked rather than inlined: a token the shell reads
+# in Haxe is proven to have reached the face here.
+SHEET = os.path.join(os.path.dirname(TOKENS), "valoric.css")
 
 # The grammar's own node kinds, read from the IR. The insert list owes one
 # name per constructor at least, so a kind added to the algebra and left out
@@ -435,6 +441,23 @@ def main(path):
                 fail("the logic region paints itself in chrome: %s" % prop)
     if not re.search(r"\.gv[\s,{]", styles(dom)):
         fail("the logic region holds no drawn surface")
+
+    # the preview is the device frame at another size, so its rule carries the
+    # gap above it and nothing else: a paint of its own would be a second
+    # device frame, and a height of its own would leave the token behind
+    peek = re.search(r"[^{}]*\.stage\.peek[\s,{][^{}]*\{([^}]*)\}", styles(dom))
+    if not peek:
+        fail("no rule places the device preview")
+    else:
+        for prop in ("background", "border", "box-shadow", "height"):
+            if prop in peek.group(1):
+                fail("the device preview stands apart from the device frame: %s"
+                     % prop)
+    want = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["preview"]
+    got = re.search(r"--wb-preview:\s*(\d+)px",
+                    open(SHEET, encoding="utf-8").read())
+    if not got or int(got.group(1)) != want:
+        fail("the preview height is not the %dpx the tokens name" % want)
 
     # both rail heights and every page's toolbar height come from tokens,
     # never a literal — the measured heights are the verdicts below

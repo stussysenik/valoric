@@ -290,9 +290,50 @@
       36 asserts), workspace 1562/0, tokens 80/0, first render 22.5 ms, golden
       frame identical on three targets; `openspec validate workspace --strict`
       valid
-- [ ] 4.3 Device preview frame (collapsible): small device frame showing
+- [x] 4.3 Device preview frame (collapsible): small device frame showing
       running app, live update, collapsible via toolbar toggle or half-height
-      button
+      button — the Logic page now stands the running app under the logic it runs
+      on. One frame builder, `screen(cls, w, h)`, serves the artboard and the
+      preview: label above the boundary, device frame, `.cvwrap`, and *the same
+      canvas node* in both, so the app is one scene with one submit rather than
+      a second drawing of it. The scene is laid out at the device the preset
+      names instead of at the box the canvas occupies, which is what makes the
+      small frame that device rather than a second layout of the app — the
+      artboard's numbers are unchanged (its box is the device) and hit-testing
+      now reads a press in the scene's coordinates, so the preview is live and
+      pressable at any box size. The frame's size is `peekSize()`: the new
+      `workbench.preview` height token with the device's own proportion, so the
+      graph keeps the page's area. Collapse is the toolbar toggle — `Preview` is
+      a named command in `commands()` and the toggle is its rendering, `peek` an
+      eleventh session field on the `dup()` copy path; the task's alternative
+      half-height button is deliberately not built, the toggle being the one that
+      is reachable from every harness. The frame preset now stands on Logic
+      exactly when the preview does, closing the seam 2.3 left. Proof:
+      `TestShell.previews()` — one height for every preset, the device's
+      proportion within a hundredth, an area under the device's own, the value
+      the workspace opens at, the value taken away, and the word inside the
+      chrome the Face Law walks; `carry()` gained the field. A thirteenth served
+      verdict, `peek`, measures the region on Logic: the frame at
+      `peekSize(st.frame)`, the label carrying the device's name, the canvas
+      inside it *identical to* the artboard's node with exactly one on the page,
+      its area under the graph's, the graph still the page's largest region, and
+      the preset reading the session's device. It then takes the preview away
+      with `run("Preview")` (frame and preset both gone), brings it back, swaps
+      the device to Phone and back, and crosses to Design where no preview
+      stands and `framed()` holds — the canvas came home. `audit.py` gained two
+      static checks: the `.stage.peek` rule carries the gap above the preview and
+      no paint or height of its own (its paint is the device frame's), and the
+      emitted stylesheet carries `--wb-preview` at the value `ds/tokens.json`
+      names. All three failure modes were proven by name on a mutated dump (`the
+      device preview stands apart from the device frame: background` / `: height`;
+      `no rule places the device preview`; `the preview height is not the 192px
+      the tokens name`). The fix was shown load-bearing: with the preview taken
+      back out of `buildPage()` the gate exits non-zero with `selftest peek: no`
+      while `wire`, `frame` and `cat` stay ok. Gate 2026-07-27: `ui/verify_canvas.sh`
+      exit 0, zero FAIL, ALL GATES PASSED — workspace 1598/0 (1562/0 before this
+      unit's 36 asserts), tokens 82/0, projection 284/0, first render 21.3 ms;
+      `ds/verify_ds.sh` ALL GATES PASSED (canonical tokens, deterministic
+      emission, lint); `openspec validate workspace --strict` valid
 - [ ] 4.4 Run ▶ button in toolbar: re-evaluates from genesis (v0: re-evaluates
       the projection)
 - [ ] 4.5 Inspector panel (right): read-only properties, same component as

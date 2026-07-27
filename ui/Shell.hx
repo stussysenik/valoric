@@ -26,6 +26,7 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var rhalf: Array<Bool>; // right panel at half height, one entry per page
   public var frame: String; // "desktop", "tablet", "phone"
   public var words: Bool;   // rail labels beside the icons, off = icons alone
+  public var peek: Bool;    // the device preview stands on the Logic page
 }
 
 class Shell {
@@ -33,7 +34,7 @@ class Shell {
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
     "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
-    "Inspector", "Palette", "Half"
+    "Inspector", "Palette", "Half", "Preview"
   ];
 
   static final MAX = 32;
@@ -44,7 +45,7 @@ class Shell {
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
-      frame: "desktop", words: true
+      frame: "desktop", words: true, peek: true
     };
   }
 
@@ -57,7 +58,7 @@ class Shell {
       page: s.page, sel: s.sel, left: s.left, right: s.right,
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
-      frame: s.frame, words: s.words
+      frame: s.frame, words: s.words, peek: s.peek
     };
   }
 
@@ -76,6 +77,14 @@ class Shell {
   public static function label(s: St, on: Bool): St {
     var n = dup(s);
     n.words = on;
+    return n;
+  }
+
+  // The preview is one region of one page, so its visibility is one value —
+  // the toolbar toggle beside it is that value's rendering.
+  public static function peek(s: St, on: Bool): St {
+    var n = dup(s);
+    n.peek = on;
     return n;
   }
 
@@ -166,6 +175,7 @@ class Shell {
       case "Palette": '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>';
       case "Half": '<rect x="2.5" y="2.5" width="11" height="5.5" rx="1"/><path d="M2.5 13.5h11"/>';
       case "Insert": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M8 5.5v5"/><path d="M5.5 8h5"/>';
+      case "Preview": '<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M6.5 6.5l4 1.5-4 1.5z"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -182,6 +192,14 @@ class Shell {
     if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
     var f = Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "frame"), key);
     return {w: Reflect.field(f, "w"), h: Reflect.field(f, "h")};
+  }
+
+  // The preview is the same device at reading height: the proportion is the
+  // token pair's, so a small frame is that device and never a second shape.
+  public static function peekSize(key: String): {w:Int, h:Int} {
+    var f = frameSize(key);
+    var h = Tok.wb("preview");
+    return {w: Math.round(f.w * h / f.h), h: h};
   }
 
   // The presets are the devices the token file carries, ordered by the width
@@ -319,6 +337,14 @@ class Shell {
           buildPage();
         }
       });
+    out.push({
+      name: "Preview",
+      key: "",
+      run: function() {
+        st = peek(st, !st.peek);
+        buildPage();
+      }
+    });
     out.push({name: "Insert", key: "", run: insert});
     out.push({name: "Publish", key: "", run: toggle});
     return out;
@@ -406,8 +432,17 @@ class Shell {
     return b;
   }
 
-  // The frame preset stands on the pages that draw a device frame. The Logic
-  // page gets it with its preview (task 4), never as a control that does
+  // The preview's toggle is the toolbar's rendering of the session value, the
+  // same shape a panel's toggle has: labelled icon, pressed state, rebuild.
+  static function eye(): Element {
+    var b = ctl("ctl cmd see", "Preview");
+    b.setAttribute("aria-pressed", st.peek ? "true" : "false");
+    b.onclick = function(_) run("Preview");
+    return b;
+  }
+
+  // The frame preset stands on the pages that draw a device frame — on Logic
+  // that is the pages the preview stands on, never a control that changes
   // nothing where it stands.
   static function preset(): Element {
     var s = el("select", "ctl cmd dev");
@@ -428,6 +463,43 @@ class Shell {
     return s.charAt(0).toUpperCase() + s.substr(1);
   }
 
+  // One device frame, two sizes. The label is chrome and stands above the
+  // frame; inside its boundary there is the running app and nothing else. The
+  // canvas is the same node on every page it stands on — the artboard and the
+  // Logic preview are one scene at two box sizes, never two drawings of it.
+  static function screen(cls: String, w: Int, h: Int): Element {
+    var s = el("div", cls);
+    var fl = el("div", "frame-label");
+    fl.textContent = clip(cap(st.frame));
+    s.appendChild(fl);
+
+    var df = el("div", "device-frame");
+    df.style.width = w + "px";
+    df.style.height = h + "px";
+
+    cvwrap = el("div", "cvwrap");
+    if (cv == null) {
+      cv = cast el("canvas", "cv");
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", name);
+      back = Backend.make(BkCanvas2d, cv);
+      cv.onpointerdown = function(e) {
+        // The scene is in the device's coordinates, so a press is read there:
+        // the canvas stands at the device's box on the artboard and at the
+        // preview's box on Logic, and one hit path serves both.
+        var r = cv.getBoundingClientRect();
+        var fs = frameSize(st.frame);
+        var x = Std.int((e.clientX - r.left) * fs.w / r.width);
+        var y = Std.int((e.clientY - r.top) * fs.h / r.height);
+        tap(Project.at(hits, x, y));
+      };
+    }
+    cvwrap.appendChild(cv);
+    df.appendChild(cvwrap);
+    s.appendChild(df);
+    return s;
+  }
+
   static function buildPage(): Void {
     // A popover is anchored to the toolbar, so the toolbar's rebuild takes it
     // with it — closed here, never left standing as a node off the page.
@@ -446,7 +518,9 @@ class Shell {
     brand.textContent = name;
     t.appendChild(brand);
 
-    if (st.page != PLogic) t.appendChild(preset());
+    if (st.page != PLogic || st.peek) t.appendChild(preset());
+
+    if (st.page == PLogic) t.appendChild(eye());
 
     // Insert offers what the artboard can hold, so it stands on the page that
     // draws the artboard. Logic gets Run and Motion gets Play (section 4/5).
@@ -485,34 +559,8 @@ class Shell {
 
     center = el("div", "center");
     if (st.page == PDesign || st.page == PMotion) {
-        // The label is chrome and stands above the frame; inside the frame's
-        // boundary there is the running app and nothing else, so the frame's
-        // box is the device size the token names.
-        stage = el("div", "stage");
-        var fl = el("div", "frame-label");
-        fl.textContent = clip(cap(st.frame));
-        stage.appendChild(fl);
-
-        var df = el("div", "device-frame");
         var fs = frameSize(st.frame);
-        df.style.width = fs.w + "px";
-        df.style.height = fs.h + "px";
-
-        cvwrap = el("div", "cvwrap");
-        if (cv == null) {
-            cv = cast el("canvas", "cv");
-            cv.setAttribute("role", "img");
-            cv.setAttribute("aria-label", name);
-            back = Backend.make(BkCanvas2d, cv);
-            cv.onpointerdown = function(e) {
-                var r = cv.getBoundingClientRect();
-                var id = Project.at(hits, Std.int(e.clientX - r.left), Std.int(e.clientY - r.top));
-                tap(id);
-            };
-        }
-        cvwrap.appendChild(cv);
-        df.appendChild(cvwrap);
-        stage.appendChild(df);
+        stage = screen("stage", fs.w, fs.h);
         center.appendChild(stage);
     } else {
         // The logic stands in the scene, never in chrome: one canvas submitted
@@ -528,6 +576,13 @@ class Shell {
         }
         gwrap.appendChild(gcv);
         center.appendChild(gwrap);
+        // The running app stands under the logic it runs on, at reading size:
+        // the same canvas, the same scene, one submit. The graph keeps the
+        // page's area, which is what the preview's height token holds it to.
+        if (st.peek) {
+            var pk = peekSize(st.frame);
+            center.appendChild(screen("stage peek", pk.w, pk.h));
+        }
     }
     body.appendChild(center);
 
@@ -881,10 +936,14 @@ class Shell {
     Browser.window.requestAnimationFrame(function(_) {
       if (dirty) {
         dirty = false;
-        if (cv != null && cvwrap != null) {
-          var r = cvwrap.getBoundingClientRect();
-          var w = Std.int(r.width);
-          var h = Std.int(r.height);
+        // The app is laid out at the device the preset names, never at the box
+        // the canvas happens to occupy: the artboard's box is that device and
+        // the preview's is smaller, so one scene serves both and the small
+        // frame shows the device rather than a second layout of the app.
+        if (cv != null && cvwrap != null && (st.page != PLogic || st.peek)) {
+          var d = frameSize(st.frame);
+          var w = d.w;
+          var h = d.h;
           back.resize(w, h);
           var out = Project.project(rt, st.sel, w, h, back.measure);
           hits = out.hits;
@@ -1073,6 +1132,25 @@ class Shell {
     wire = wire && drawn();
     run(pageName(PDesign));
 
+    // The preview is the running app beside the logic it runs on: the same
+    // canvas the artboard draws, in a frame that keeps the device's proportion
+    // at the preview height, under the device's own name — and small enough
+    // that the graph is still the region the page is about. The toolbar toggle
+    // takes it away with the preset that drives it, and brings both back.
+    run(pageName(PLogic));
+    var peek = peeked() && big(".graph") && reads(st.frame);
+    run("Preview");
+    peek = peek && Browser.document.querySelector(".stage.peek") == null
+      && Browser.document.querySelector(".top .dev") == null;
+    run("Preview");
+    peek = peek && peeked();
+    run("Phone");
+    peek = peek && peeked();
+    run("Desktop");
+    run(pageName(PDesign));
+    peek = peek && Browser.document.querySelectorAll(".stage.peek").length == 0
+      && framed();
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -1111,6 +1189,26 @@ class Shell {
     put("prop", prop);
     put("cat", cat);
     put("wire", wire);
+    put("peek", peek);
+  }
+
+  // The preview is one frame at the preview height, keeping the device's
+  // proportion, under the device's name, holding the artboard's own canvas —
+  // one canvas on the page — and covering less than the graph beside it.
+  static function peeked(): Bool {
+    var s = Browser.document.querySelector(".stage.peek");
+    if (s == null) return false;
+    var f = s.querySelector(".device-frame");
+    var l = s.querySelector(".frame-label");
+    var c = s.querySelector("canvas.cv");
+    if (f == null || l == null || c == null) return false;
+    var pk = peekSize(st.frame);
+    var fr = f.getBoundingClientRect();
+    return Math.round(fr.width) == pk.w && Math.round(fr.height) == pk.h
+      && l.textContent == cap(st.frame)
+      && c == (cv : Element)
+      && Browser.document.querySelectorAll("canvas.cv").length == 1
+      && area(".stage.peek") < area(".graph");
   }
 
   // The graph is one canvas at the region's own box, named by the page it

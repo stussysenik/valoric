@@ -62,7 +62,7 @@ class Emit {
 			lines.push('  --semantic-$k: var(--${Reflect.field(semantic, k)});');
 
 		var wb = Reflect.field(data, "workbench");
-		for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "popover"])
+		for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "popover", "preview"])
 			lines.push('  --wb-$k: ${Reflect.field(wb, k)}px;');
 
 		for (b in ["side-dock", "slot"]) {

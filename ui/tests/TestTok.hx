@@ -72,7 +72,7 @@ class TestTok {
   }
 
   static function workbench() {
-    for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar"]) {
+    for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "preview"]) {
       var v = Tok.wb(k);
       assert(v > 0, 'workbench token $k resolves');
       assert(v % Tok.unit() == 0, 'workbench token $k is on the lattice');

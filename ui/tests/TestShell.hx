@@ -23,6 +23,7 @@ class TestShell {
     heights();
     rail();
     sizes();
+    previews();
     modes();
     press();
     slots();
@@ -60,6 +61,7 @@ class TestShell {
     s = Shell.halve(s, false, true);
     s.frame = "phone";
     s = Shell.label(s, false);
+    s = Shell.peek(s, false);
 
     for (p in [PLogic, PMotion, PDesign]) {
       var g = Shell.go(s, p);
@@ -70,6 +72,7 @@ class TestShell {
       assert(g.right == Tok.dock("max"), '$w lost the right dock width');
       assert(g.frame == "phone", '$w lost the device frame preset');
       assert(!g.words, '$w brought the rail labels back');
+      assert(!g.peek, '$w brought the device preview back');
       // Panel state is per page: Design was closed, the others were not
       // touched, and Design is still closed when the round trip returns.
       assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
@@ -181,6 +184,26 @@ class TestShell {
     assert(Tok.rail("default") % u == 0 && Tok.rail("icon-only") % u == 0,
       "both rail heights sit on the lattice");
     assert(Tok.rail("icon-only") > Tok.wb("ctl"), "the collapsed rail still clears its controls");
+  }
+
+  // The preview is the device at reading height: one height for every preset,
+  // the proportion the token pair gives that device, and a box the graph beside
+  // it can dominate. The served `peek` verdict measures the frame it produces.
+  static function previews() {
+    var h = Tok.wb("preview");
+    for (d in Shell.devs()) {
+      var f = Shell.frameSize(d);
+      var p = Shell.peekSize(d);
+      assert(p.h == h, '$d previews at ${p.h}, not the preview height $h');
+      assert(p.w > 0, '$d previews at no width');
+      assert(Math.abs(p.w / p.h - f.w / f.h) < 0.01,
+        '$d previews at ${p.w}x${p.h}, which is not the device\'s proportion');
+      assert(p.w * p.h < f.w * f.h, '$d previews at the device\'s own area');
+    }
+    assert(Shell.start().peek, "the workspace opens with the preview standing");
+    assert(!Shell.peek(Shell.start(), false).peek, "the preview can be taken away");
+    assert(Shell.chrome.indexOf("Preview") >= 0,
+      "the preview's toggle is not named in the chrome the Face Law walks");
   }
 
   static function sizes() {
