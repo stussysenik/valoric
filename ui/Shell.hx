@@ -1,0 +1,645 @@
+package ui;
+
+import kernel.ir.Ir;
+import kernel.ir.Ser;
+import kernel.eval.Eval;
+import ui.Backend;
+import ui.Project;
+
+#if js
+import js.Browser;
+import js.html.Element;
+import js.html.CanvasElement;
+#end
+
+// One workspace, switched by the bottom rail.
+enum PageKind { PDesign; PLogic; PMotion; }
+
+@:structInit class St {
+  public var page: PageKind;
+  public var sel: Null<NodeId>;
+  public var left: Int;
+  public var right: Int;
+  public var leftOpen: Bool;
+  public var rightOpen: Bool;
+  public var frame: String; // "desktop", "tablet", "phone"
+}
+
+class Shell {
+  public static final chrome: Array<String> = [
+    "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
+    "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
+    "Run", "Play", "Insert", "Desktop", "Tablet", "Phone"
+  ];
+
+  static final MAX = 32;
+
+  public static function start(): St {
+    return {
+      page: PDesign, sel: null,
+      left: Tok.dock("default"), right: Tok.dock("default"),
+      leftOpen: true, rightOpen: true,
+      frame: "desktop"
+    };
+  }
+
+  public static function go(s: St, p: PageKind): St {
+    return {page: p, sel: s.sel, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+  }
+
+  public static function select(s: St, id: Null<NodeId>): St {
+    return {page: s.page, sel: id, left: s.left, right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+  }
+
+  static function fit(w: Int, lo: Int, hi: Int): Int {
+    var u = Tok.unit();
+    var snapped = Math.round(w / u) * u;
+    return Std.int(Math.min(hi, Math.max(lo, snapped)));
+  }
+
+  public static function resize(s: St, w: Int): St {
+    return {page: s.page, sel: s.sel, left: fit(w, Tok.dock("min"), Tok.dock("max")), right: s.right, leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+  }
+
+  public static function resizeR(s: St, w: Int): St {
+    return {page: s.page, sel: s.sel, left: s.left, right: fit(w, Tok.dock("min"), Tok.dock("max")), leftOpen: s.leftOpen, rightOpen: s.rightOpen, frame: s.frame};
+  }
+
+  public static function pageName(p: PageKind): String {
+    return switch p {
+      case PDesign: "Design";
+      case PLogic: "Logic";
+      case PMotion: "Motion";
+    }
+  }
+
+  public static final pages: Array<PageKind> = [PDesign, PLogic, PMotion];
+
+  static var tk: Dynamic = null;
+
+  public static function slotTok(key: String): Int {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    return Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "slot"), key);
+  }
+  
+  public static function frameSize(key: String): {w:Int, h:Int} {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    var f = Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "frame"), key);
+    return {w: Reflect.field(f, "w"), h: Reflect.field(f, "h")};
+  }
+
+  public static function logic(rt: Rt): Array<Array<String>> {
+    var out: Array<Array<String>> = [];
+    for (n in Project.order(rt.app)) switch n.k {
+      case NButton(label, _):
+        for (r in Say.rows(rt, n)) if (r[0] == "Press") out.push([label, r[1]]);
+      case _: {}
+    }
+    return out;
+  }
+
+  public static function tracks(rt: Rt): Array<String> {
+    return [];
+  }
+
+  public static function ruler(): Array<String> {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    var slow: String = Reflect.field(Reflect.field(tk, "motion"), "slow");
+    var ms = Std.parseInt(slow);
+    return [for (i in 0...5) '${i * ms} ms'];
+  }
+
+  static function clip(s: String): String {
+    return s.length <= MAX ? s : s.substr(0, MAX - 1) + "…";
+  }
+
+  #if js
+  static var st: St;
+  static var rt: Rt;
+  static var name: String;
+  static var back: Backend;
+  static var hits: Array<Hit> = [];
+  static var dirty = true;
+  
+  static var root: Element;
+  static var workspace: Element;
+  static var body: Element;
+  static var center: Element;
+  static var stage: Element;
+  static var cvwrap: Element;
+  static var cv: CanvasElement;
+  static var layers: Element;
+  static var props: Element;
+  static var pop: Element;
+  
+  static var t0: Float = 0;
+  static var first = true;
+
+  public static function mount(d: App, appName: String, started: Float): Void {
+    rt = Eval.init(d);
+    name = appName;
+    t0 = started;
+    st = start();
+    
+    root = Browser.document.getElementById("wb");
+    root.innerHTML = "";
+    
+    workspace = el("div", "page");
+    root.appendChild(workspace);
+    root.appendChild(rail());
+    
+    back = null;
+    cv = null;
+    cvwrap = null;
+    
+    buildPage();
+    
+    Browser.window.addEventListener("resize", function(_) dirty = true);
+    Browser.window.addEventListener("keydown", key);
+    Browser.window.addEventListener("pointerdown", away);
+    loop();
+    if (Browser.window.location.search.indexOf("selftest") >= 0) selfTest();
+  }
+
+  static function commands(): Array<{name: String, key: String, run: Void->Void}> {
+    var out = [];
+    for (p in pages)
+      out.push({
+        name: pageName(p),
+        key: Std.string(pages.indexOf(p) + 1),
+        run: function() {
+          st = go(st, p);
+          buildPage();
+        }
+      });
+    out.push({
+      name: "Reset",
+      key: "",
+      run: function() {
+        rt = Eval.init(rt.app);
+        fill();
+        mark();
+      }
+    });
+    out.push({name: "Publish", key: "", run: toggle});
+    return out;
+  }
+
+  static function key(e: js.html.KeyboardEvent): Void {
+    if (e.key == "Escape" && pop != null) { close(); return; }
+    if (!e.metaKey) return;
+    for (c in commands())
+      if (c.key != "" && c.key == e.key) {
+        e.preventDefault();
+        c.run();
+        return;
+      }
+  }
+
+  static function run(cmd: String): Void {
+    for (c in commands()) if (c.name == cmd) c.run();
+  }
+
+  static function rail(): Element {
+    var r = el("footer", "rail");
+    var seg = el("nav", "seg");
+    seg.setAttribute("aria-label", pageName(PDesign));
+    for (p in pages) {
+      var b = el("button", "ctl tab");
+      b.setAttribute("aria-label", pageName(p));
+      var w = el("span", "word");
+      w.textContent = pageName(p);
+      b.appendChild(w);
+      b.onclick = function(_) run(pageName(p));
+      seg.appendChild(b);
+    }
+    r.appendChild(seg);
+    
+    var pub = el("button", "ctl cmd pub");
+    pub.textContent = "Publish";
+    pub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
+    pub.style.marginLeft = "auto";
+    r.appendChild(pub);
+    
+    return r;
+  }
+
+  static function buildPage(): Void {
+    workspace.innerHTML = "";
+    layers = null;
+    props = null;
+    
+    var t = el("header", "top");
+    
+    var brand = el("div", "appname");
+    brand.textContent = name;
+    t.appendChild(brand);
+    
+    var tleft = el("button", "ctl cmd");
+    tleft.textContent = "Layers";
+    tleft.setAttribute("aria-pressed", st.leftOpen ? "true" : "false");
+    tleft.onclick = function(_) {
+        st.leftOpen = !st.leftOpen;
+        buildPage();
+    };
+    t.appendChild(tleft);
+    
+    var tright = el("button", "ctl cmd");
+    tright.textContent = "Inspector";
+    tright.setAttribute("aria-pressed", st.rightOpen ? "true" : "false");
+    tright.onclick = function(_) {
+        st.rightOpen = !st.rightOpen;
+        buildPage();
+    };
+    tright.style.marginLeft = "auto";
+    
+    var tpub = el("button", "ctl cmd pub");
+    tpub.textContent = "Publish";
+    tpub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
+    
+    if (st.page == PDesign) {
+        var frameSel = el("select", "ctl cmd");
+        frameSel.setAttribute("tabindex", "0");
+        var opts = ["desktop", "tablet", "phone"];
+        for(o in opts) {
+            var op = Browser.document.createElement("option");
+            op.setAttribute("value", o);
+            op.textContent = o.charAt(0).toUpperCase() + o.substr(1);
+            if(st.frame == o) op.setAttribute("selected", "true");
+            frameSel.appendChild(op);
+        }
+        frameSel.onchange = function(e:Dynamic) {
+            st.frame = e.target.value;
+            buildPage();
+        };
+        t.appendChild(frameSel);
+    }
+
+    t.appendChild(tright);
+    t.appendChild(tpub);
+    workspace.appendChild(t);
+
+    body = el("div", "body");
+    
+    if (st.leftOpen) {
+        var pl = pane("l", "Layers");
+        pl.style.width = st.left + "px";
+        layers = el("div", "rows");
+        pl.appendChild(layers);
+        body.appendChild(pl);
+        body.appendChild(gripV(pl, false));
+    }
+
+    center = el("div", "center");
+    if (st.page == PDesign || st.page == PMotion) {
+        var df = el("div", "device-frame");
+        var fs = frameSize(st.frame);
+        df.style.width = fs.w + "px";
+        df.style.height = fs.h + "px";
+        
+        var fl = el("div", "frame-label");
+        fl.textContent = st.frame.charAt(0).toUpperCase() + st.frame.substr(1);
+        df.appendChild(fl);
+        
+        cvwrap = el("div", "cvwrap");
+        if (cv == null) {
+            cv = cast el("canvas", "cv");
+            cv.setAttribute("role", "img");
+            cv.setAttribute("aria-label", name);
+            back = Backend.make(BkCanvas2d, cv);
+            cv.onpointerdown = function(e) {
+                var r = cv.getBoundingClientRect();
+                var id = Project.at(hits, Std.int(e.clientX - r.left), Std.int(e.clientY - r.top));
+                tap(id);
+            };
+        }
+        cvwrap.appendChild(cv);
+        df.appendChild(cvwrap);
+        center.appendChild(df);
+    } else {
+        // Logic
+        var g = el("div", "graph");
+        center.appendChild(g);
+    }
+    body.appendChild(center);
+
+    if (st.rightOpen) {
+        body.appendChild(gripV(null, true));
+        var pr = pane("r", name);
+        pr.style.width = st.right + "px";
+        props = el("div", "rows");
+        pr.appendChild(props);
+        body.appendChild(pr);
+    }
+
+    workspace.appendChild(body);
+    
+    if (st.page == PMotion) {
+        var tl = el("div", "timeline");
+        center.appendChild(tl);
+    }
+    
+    fill();
+    syncRail();
+    dirty = true;
+  }
+
+  static function syncRail(): Void {
+    var seg = Browser.document.querySelector(".rail .seg");
+    if (seg != null)
+      for (i in 0...seg.children.length) {
+        var b = seg.children.item(i);
+        var on = b.getAttribute("aria-label") == pageName(st.page);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      }
+  }
+
+  static function url(): String {
+    var l = Browser.window.location;
+    return l.protocol + "//" + l.host + l.pathname;
+  }
+
+  static function toggle(): Void {
+    if (pop != null) { close(); return; }
+    pop = el("div", "pop");
+    pop.onpointerdown = function(e) e.stopPropagation();
+    grade("View", clip(url()), true);
+    grade("Remix", "—", false);
+    grade("App", "—", false);
+    
+    var t = Browser.document.querySelector(".top");
+    if (t != null) t.appendChild(pop);
+  }
+
+  static function grade(g: String, v: String, act: Bool): Void {
+    var row = el("div", "prow");
+    var k = el("span", "pk");
+    k.textContent = g;
+    row.appendChild(k);
+    var val = el("span", "pv");
+    val.textContent = v;
+    row.appendChild(val);
+    if (act) {
+      var b = el("button", "ctl cmd");
+      b.textContent = "Copy link";
+      b.onclick = function(_) copy();
+      row.appendChild(b);
+    }
+    pop.appendChild(row);
+  }
+
+  static function close(): Void {
+    if (pop == null) return;
+    pop.remove();
+    pop = null;
+  }
+
+  static function away(e: js.html.PointerEvent): Void {
+    if (pop == null) return;
+    var t: Element = cast e.target;
+    if (!pop.contains(t) && t.className != "ctl cmd pub") close();
+  }
+
+  static function copy(): Void {
+    var u = url();
+    try js.Syntax.code("navigator.clipboard.writeText({0})", u) catch (_: Dynamic) {}
+    var s = Browser.document.getElementById("url");
+    if (s != null) s.textContent = clip(u);
+  }
+
+  static function pane(side: String, title: String): Element {
+    var a = el("aside", "pane " + side);
+    var t = el("div", "ptitle");
+    t.textContent = title;
+    a.appendChild(t);
+    return a;
+  }
+
+  static function tap(id: Null<NodeId>): Void {
+    st = select(st, id);
+    if (id != null)
+      for (n in Project.order(rt.app))
+        if ((n.id : String) == (id : String) && Project.pressable(n))
+          switch Eval.press(rt, id) {
+            case SOk(next): rt = next;
+            case SRefusal(r): say(r.render());
+          }
+    fill();
+    mark();
+  }
+
+  static function say(msg: String): Void {
+    var bar = Browser.document.getElementById("note");
+    if (bar != null) bar.textContent = msg;
+  }
+
+  static function gripV(dock: Element, mirror: Bool): Element {
+    var g = el("div", "ctl grip");
+    g.setAttribute("role", "separator");
+    g.setAttribute("aria-label", mirror ? name : "Layers");
+    g.setAttribute("aria-orientation", "vertical");
+    g.setAttribute("tabindex", "0");
+    var set = function(w: Int) {
+      st = mirror ? resizeR(st, w) : resize(st, w);
+      if (dock != null) dock.style.width = (mirror ? st.right : st.left) + "px";
+      dirty = true;
+    };
+    var cur = function() return mirror ? st.right : st.left;
+    var pos = function(e: js.html.PointerEvent)
+      return mirror ? Std.int(Browser.window.innerWidth - e.clientX) : Std.int(e.clientX);
+    drag(g, set, cur, pos);
+    return g;
+  }
+
+  static function gripH(): Element {
+    var g = el("div", "ctl grip h");
+    g.setAttribute("role", "separator");
+    g.setAttribute("aria-orientation", "horizontal");
+    g.setAttribute("tabindex", "0");
+    var set = function(h: Int) {};
+    var cur = function() return 0;
+    var pos = function(e: js.html.PointerEvent) return 0;
+    drag(g, set, cur, pos);
+    return g;
+  }
+
+  static function drag(g: Element, set: Int->Void, cur: Void->Int,
+      pos: js.html.PointerEvent->Int): Void {
+    var on = false;
+    g.onpointerdown = function(e) {
+      on = true;
+      g.setPointerCapture(e.pointerId);
+    };
+    g.onpointermove = function(e) if (on) set(pos(e));
+    g.onpointerup = function(e) {
+      on = false;
+      g.releasePointerCapture(e.pointerId);
+    };
+    g.onkeydown = function(e) {
+      var u = Tok.unit();
+      var d = switch e.key {
+        case "ArrowLeft" | "ArrowDown": -u;
+        case "ArrowRight" | "ArrowUp": u;
+        case _: 0;
+      }
+      if (d == 0) return;
+      e.preventDefault();
+      set(cur() + d);
+    };
+  }
+
+  static function fill(): Void {
+    tree();
+    inspect();
+  }
+
+  static function tree(): Void {
+    if (layers == null) return;
+    layers.innerHTML = "";
+    var flat: Array<{n: Node, d: Int}> = [];
+    depth(rt.app.root, 0, flat);
+    for (r in flat) {
+      var b = el("button", "ctl node");
+      b.setAttribute("data-id", (r.n.id : String));
+      b.style.paddingLeft = (Tok.space(Within) + r.d * Tok.space(GroupPad)) + "px";
+      var k = el("span", "k");
+      k.textContent = Say.kind(r.n);
+      var v = el("span", "v");
+      v.textContent = Say.val(rt, r.n);
+      b.appendChild(k);
+      b.appendChild(v);
+      b.onfocus = function(_) {
+        st = select(st, r.n.id);
+        inspect();
+        mark();
+      };
+      b.onclick = function(_) tap(r.n.id);
+      layers.appendChild(b);
+    }
+  }
+
+  static function depth(n: Node, d: Int, out: Array<{n: Node, d: Int}>): Void {
+    out.push({n: n, d: d});
+    switch n.k {
+      case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
+      case _: {}
+    }
+  }
+
+  static function depthEntry(e: ChildEntry, d: Int, out: Array<{n: Node, d: Int}>): Void {
+    out.push({n: {id: e.id, k: e.k}, d: d});
+    switch e.k {
+      case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
+      case _: {}
+    }
+  }
+
+  static function inspect(): Void {
+    if (props == null) return;
+    props.innerHTML = "";
+    var title = Browser.document.querySelector(".pane.r .ptitle");
+    var sel = picked();
+    var rows = sel == null ? Say.app(rt) : Say.rows(rt, sel);
+    if (title != null) title.textContent = sel == null ? name : Say.kind(sel);
+    for (r in rows) {
+      var row = el("div", "prop");
+      var k = el("span", "pk");
+      k.textContent = r[0];
+      var v = el("span", "pv");
+      v.textContent = r[1];
+      row.appendChild(k);
+      row.appendChild(v);
+      props.appendChild(row);
+    }
+  }
+
+  static function picked(): Null<Node> {
+    if (st.sel == null) return null;
+    for (n in Project.order(rt.app))
+      if ((n.id : String) == (st.sel : String)) return n;
+    return null;
+  }
+
+  static function mark(): Void {
+    dirty = true;
+    if (layers != null) {
+      var bs = layers.querySelectorAll("button");
+      for (i in 0...bs.length) {
+        var b: Element = cast bs.item(i);
+        if (st.sel != null && b.getAttribute("data-id") == (st.sel : String))
+          b.setAttribute("aria-current", "true");
+        else
+          b.removeAttribute("aria-current");
+      }
+    }
+    var sel = Browser.document.getElementById("sel");
+    var n = picked();
+    if (sel != null) sel.textContent = n == null ? "—" : Say.kind(n);
+    var cnt = Browser.document.getElementById("cnt");
+    if (cnt != null) cnt.textContent = Std.string(Project.order(rt.app).length);
+  }
+
+  static function loop(): Void {
+    Browser.window.requestAnimationFrame(function(_) {
+      if (dirty && cv != null && cvwrap != null) {
+        dirty = false;
+        var r = cvwrap.getBoundingClientRect();
+        var w = Std.int(r.width);
+        var h = Std.int(r.height);
+        back.resize(w, h);
+        var out = Project.project(rt, st.sel, w, h, back.measure);
+        hits = out.hits;
+        back.submit(out.frame);
+        if (first) {
+          first = false;
+          var ms = Browser.window.performance.now() - t0;
+          var fr = Browser.document.getElementById("fr");
+          if (fr != null) fr.textContent = Std.string(Math.round(ms * 10) / 10);
+        }
+      }
+      loop();
+    });
+  }
+
+  static function selfTest(): Void {
+    var doc0 = Ser.serializeApp(rt.app);
+    tap("inc");
+    tap("inc");
+    var swap = true;
+    for (m in [PLogic, PMotion, PDesign]) {
+      run(pageName(m));
+      swap = swap
+        && st.sel != null && (st.sel : String) == "inc";
+    }
+    var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
+    run("Publish");
+    var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
+    close();
+    copy();
+    var act = Browser.document.getElementById("url").textContent != "";
+    put("swap", swap);
+    put("press", press);
+    put("pop", okPop);
+    put("act", act);
+  }
+
+  static function live(): String {
+    for (n in Project.order(rt.app)) switch n.k {
+      case NText(_): return Project.textOf(rt, n);
+      case _: {}
+    }
+    return "";
+  }
+
+  static function put(id: String, ok: Bool): Void {
+    var s = Browser.document.getElementById(id);
+    if (s != null) s.textContent = ok ? "ok" : "no";
+  }
+
+  static function el(tag: String, cls: String): Element {
+    var e = Browser.document.createElement(tag);
+    if (cls != "") e.className = cls;
+    return e;
+  }
+  #end
+}

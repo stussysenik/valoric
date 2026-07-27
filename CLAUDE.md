@@ -9,9 +9,10 @@
 
 One project = many specs. Each subsystem gets exactly one spec. Specs are the source of truth — the codebase is a projection of them.
 
-Two roles, never mixed in one session:
+Three roles, never mixed in one session:
 
-- **Teacher session** — brainstorm → converge → write ONE spec. Zero implementation code.
+- **Scholar session** — study literature and reference tools → write entries in `DOCS/READINGS.md` (source, mechanism-level takeaway, spec-impact line). No opinions without a source; no spec text. Dispatched whenever a spec would otherwise rest on confident vibes — frontend direction especially.
+- **Teacher session** — brainstorm → converge → write ONE spec. Zero implementation code. Every non-obvious claim cites a READINGS entry.
 - **Student session** — implement exactly one `approved` spec. If the spec is ambiguous, stop and flag it; never improvise around it.
 
 A spec must be self-contained: implementable by a model that never saw the originating conversation. Ambiguity in a spec is a bug in the spec — fix it there, never patch around it in code.
@@ -27,6 +28,46 @@ A spec must be self-contained: implementable by a model that never saw the origi
 - **Claude decides, user vetoes — for process only** (tooling, sequencing, stack mechanics). Every decision stated in one line with a one-line why.
 - **Creative outcomes always gate on user review**: GUI look/feel, mockups, product shape — shown visually and approved BEFORE specs harden.
 - Before any multi-artifact flow, show the pipeline with its gates so the user knows what happens and where they can say no.
+
+## Browser Review Is the User's Instrument
+
+- **Claude never drives chrome-devtools MCP** — no navigate, click, key press, snapshot or screenshot loop. Enforced by `permissions.ask` in `.claude/settings.json`; if the prompt appears, the answer is to stop and hand over, not to ask for approval.
+- When a page needs looking at: build it, start `ui/serve.sh`, hand the user the URL, and **stop**. The live review is theirs.
+- One headless shot inside a gate script (measure, dump, exit) is allowed — an interactive driving session is not.
+
+## Face Law — the design does the talking
+
+Target class: Figma, Framer, Webflow, Linear, Blender, DaVinci Resolve, Xcode, Logic Pro. macOS-first fidelity; the web build is the same face, never a lesser one. Held beside those, a screenshot that reads as a web page, a demo, or a template has failed — regardless of green gates.
+
+**Valoric is the professional tool, not the toy people outgrow.** The failure mode to design against is a surface someone plays with for an afternoon before gravitating to the real tool. Every artifact is judged as the destination, never the on-ramp: no training wheels, no simplified mode that a serious user must abandon, no capability ceiling that forces an export to somewhere else. "It's early" is not a defense — the bar applies to whatever exists today.
+
+**Neutral voice.** A chrome string is exactly one of three kinds, or it is illegal:
+
+1. **Noun** — what a thing is: `Button`, `Layers`, `History`.
+2. **Value** — what is true right now: `0`, `100%`, `3 layers`, `1.4 ms`.
+3. **Command** — an imperative of ≤2 words on a control: `Reset`, `Share`.
+
+Forbidden in any surface string: second person and instruction (`press the buttons`, `your app`); explanation of what a panel is for; roadmap state (`yet`, `not built`, `next wave`); apology, encouragement, exclamation; IR vocabulary (`cell`, `edge`, `node`, `slot`, `stack`); any chrome string over 32 characters. Kernel refusal text is the sole exemption and lives in the status strip.
+
+**The three questions are answered structurally, never in prose.** *What is this* = the name in its title row. *What can I do* = a visible control carrying a command label. *What just happened* = the value that changed, changing on screen. An empty surface shows its real structure with zero rows — column headers, an empty artboard — never a sentence about the future.
+
+**Density is the signal of a tool.** Chrome type 11/12/14px; rows 24px; controls 24px; panel gutter 8px; hairlines 1px; radii 2/4/6. Editorial sizes (18px+) and generous padding belong to documents.
+
+**Palette.** Achromatic surfaces and text carry the entire interface; the four crayons (grammar / golem / alive / refusal) only ever mark state. Tinted or "designed" neutrals read as a template — the chrome is neutral so the artboard is the only colour on screen.
+
+**Programmed like a tool, not like a page.**
+
+- DOM is chrome only; the artboard is a retained scene graph submitted to a backend (canon 19 / D7). Chrome never draws content; content never draws chrome.
+- Every action is a **named command** in one registry — that single entry yields the shortcut, the menu item, the palette entry, and the undo record without a second implementation.
+- Selection is one value; layers, artboard, and inspector are three renderings of it, never three copies.
+- Frame loop: state changes mark dirty, one frame per rAF, first frame measured and printed.
+- macOS conventions: ⌘ shortcuts, native scroll, no invented window chrome.
+
+**Gates must not require prose.** A gate that passes only because a sentence exists is itself the defect — fix the gate, then the face.
+
+**Code voice is neutral.** Comments state mechanism and constraint. No rhetoric, no first person, no selling the decision, no restating a law the reader can read here. A comment that argues gets deleted.
+
+**Study before asserting** (grounding canon extension): Norman *The Design of Everyday Things*; Cooper *About Face*; Tidwell *Designing Interfaces*; Apple *Human Interface Guidelines*; Tufte on density and data-ink; Nystrom *Game Programming Patterns* and Gregory *Game Engine Architecture* for frame loop and scene graph; Figma's engineering writing on its scene graph, tiled renderer, and multiplayer; tldraw's engineering writing (reactive store, shapes as records, canvas performance) as the open-source counter-reference. Norman's criteria (discoverability, signifiers, feedback, conceptual model, constraints) stay acceptance criteria in the spec, written as scenarios a person can fail.
 
 ## Naming Convention
 
@@ -52,9 +93,10 @@ Names are law. Every name must be as short as possible without losing meaning. T
 
 ## Communication Format
 
-- **Default reply: ~5 sentences**, each one clear, inferred, and deeply thought out (DeepSeek-mechanism style: reason deeply, surface only the distilled conclusion per sentence).
+- **Default reply: ~5 sentences**, each one clear, inferred, and deeply thought out (reason deeply, surface only the distilled conclusion per sentence).
 - **Structure for clarity**: bullet points and short paragraphs — never walls of prose; each bullet carries one load-bearing conclusion.
 - Full picture per reply: what happened, why, what's open. Expand only on explicit request for depth or a document; contract to one line for pure confirmations.
+- **Answer first, act second**: every response begins with a text answer stating what will be done. Tool calls follow the answer, never precede it.
 
 ## Decision Ledger & Confidence (enforcement)
 
@@ -85,9 +127,11 @@ After any work (teacher or student):
 
 A "continue" instruction means: read state, check gates, dispatch the next eligible task, and record the result. The system self-heals through state.json — no manual hand-holding required between sessions.
 
+**Unattended runs read `tasks/loop.md` first** — it holds the iteration shape, the 200k context budget, the git rules, and the stop conditions. Conversation history is assumed lost between iterations; disk is the only memory.
+
 ## Versioning
 
-semver, determined by commit type (already enforced by pre-commit hook):
+semver, determined by commit type (convention only — no pre-commit hook is installed; `.git/hooks` holds samples alone):
 - `fix:` → patch (1.0.0 → 1.0.1)
 - `feat:` → minor (1.0.0 → 1.1.0)
 - `fix!:` / `feat!:`, `refactor!:` → major (1.0.0 → 2.0.0)
@@ -101,5 +145,6 @@ First release is `1.0.0` — set by git tag when the steel thread is live (M14 s
 - Commit boundaries: gate passed, wave complete, bug fixed. Not every file saved.
 - Commit count is your progress meter: `git rev-list --count HEAD` shows the number.
 - `reference/` is read-only; never modify its contents.
-- Commit at the end of every signal-bearing session.
+- **Claude never commits or stages files in an attended session** — the user reviews and commits. This protects the commit boundary as a user decision.
+- **Unattended loop runs are the sole exception** (user direction 2026-07-27): the loop commits per completed unit on a `night/YYYY-MM-DD` branch cut from `main`, so the morning review is a readable diff instead of a mixed working tree. `main` is never written to by the loop, nothing is pushed, and merging remains the user's act. Rules in `tasks/loop.md`.
 - "If it's not said, it's assumed" — every assumption explicit in a spec or this file, or it does not exist.

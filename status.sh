@@ -21,7 +21,7 @@ for c in openspec/changes/*/; do
   [ "${p%%/*}" -gt 0 ] && [ "${p%%/*}" = "${p#*/}" ] && { echo "  ✓ $(basename "$c") — $p tasks"; found=1; }
 done
 [ $found -eq 0 ] && echo '  (nothing built yet — specs authored, factory alive)'
-echo '  gates: no verify.sh yet (first wave will seed it)'
+  echo '  gates: verify.sh cumulative — waves 1-2 all green'
 
 echo '━━ IN FLIGHT (this build) ━━'
 active=0
@@ -44,6 +44,8 @@ for wave in 'face ledger' 'kernel' 'canvas' 'edit scale' 'ship'; do
   i=$((i+1))
 done
 echo "━━ COMMIT $(cd "$(dirname "$0")" && git rev-list --count HEAD 2>/dev/null || echo 0) ━━"
-echo '━━ OPEN GATES (block everything) ━━'
-echo '  1. D1 kernel language — contested (rec: Haxe everywhere 0.75)'
-echo '  2. verify.sh — not seeded yet (each wave needs its verify.sh gate)'
+echo '━━ OPEN GATES (Wave 3) ━━'
+echo '  1. Wave 1+2 artifacts uncommitted — user reviews and commits'
+echo '  2. perf shape is a superset of the spec numbers (kernel NOTES N6) — accept or respec'
+echo '  3. reference parity is refusal-category only, not byte (kernel NOTES N7) — accept or spec it'
+echo '  4. canvas implementation — 10 tasks in openspec/changes/canvas/tasks.md'

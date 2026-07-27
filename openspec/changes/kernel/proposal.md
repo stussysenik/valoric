@@ -1,8 +1,6 @@
 # Proposal: kernel
 
-> **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.**
-> Executing provisionally per D12 (agreed, user-originated tonight-directive);
-> one user word on D1 ratifies or re-targets every language binding below.
+> **Language: Haxe 4.3.x — D1 promoted.** Laws are language-independent.
 
 ## Why
 
@@ -19,7 +17,7 @@ repair → running state) under Valoric's canon, headless and gate-verified.
 
 ## What Changes
 
-- **`kernel/ir.nim` — the IR as a closed algebra** (canon 1–6): object
+- **`kernel/ir/` — the IR as a closed algebra** (main type `Ir`) (canon 1–6): object
   variants over closed enums; branded ids; minimal v0 node set — an `App`
   root, layout stacks (h/v, gaps as ds space-rank *names*, never numbers),
   primitives `text | button | input`; typed data edges
@@ -30,15 +28,15 @@ repair → running state) under Valoric's canon, headless and gate-verified.
   A **≤2-attempt repair seam as a typed function signature only** — the golem
   plugs in later; this change exercises it with deterministic stubs.
 - **Canonical serialization reused, not re-invented**: all bytes flow through
-  `kernel/canonical.nim` (built by m10-event-ledger); integers-only law
+  `kernel/canonical/` (built by m10-event-ledger); integers-only law
   inherited; round-trip byte identity is a gate.
-- **`kernel/eval.nim` — minimal reactive evaluator** (canon 8): topological
+- **`kernel/eval/` — minimal reactive evaluator** (main type `Eval`) (canon 8): topological
   order fixed at init, glitch-free (each edge at most once per pulse),
   immutable runtime snapshots, **≤5ms/pulse measured** on a specified
   synthetic app. Interactions (`press`, `edit`) are data-driven — actions are
   data, never closures (canon 5).
 - **Headless, dual-target** (canon 9): zero DOM, zero renderer knowledge;
-  `nim c` and `nim js` produce byte-identical canonical output on the golden
+  Haxe C++ and JS produce byte-identical canonical output on the golden
   fixtures.
 - Gates: `kernel/verify_ircore.sh` wired into root `verify.sh`, printing
   explicit `NOT PROVEN:` lines for what it cannot claim.
@@ -47,7 +45,7 @@ repair → running state) under Valoric's canon, headless and gate-verified.
 
 - **D1 (kernel language) — CONTESTED**; executed provisionally in Nim under
   D12 (agreed). A D1 veto re-targets bindings; every law here survives it.
-- **m10-event-ledger**: `kernel/canonical.nim` must exist before task 2 —
+- **m10-event-ledger**: `kernel/canonical/` must exist before task 2 —
   this change owns no serializer of its own.
 - **valoric-ds**: `ds/tokens.json` space-rank names are cross-checked when the
   file exists; when absent the gate prints `NOT PROVEN:` (rank names are also
@@ -77,5 +75,5 @@ repair → running state) under Valoric's canon, headless and gate-verified.
   byte-identical serialization, view render, and pulse trace everywhere.
 - Every malformed input produces exactly one path-qualified plain-language
   refusal — never a crash, never a silent coercion, never a sentinel.
-- p99 pulse latency ≤5ms on the synthetic app, `nim c -d:release`, measured
+- p99 pulse latency ≤5ms on the synthetic app,   `haxe cpp -D release`, measured
   and printed by the gate.

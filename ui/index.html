@@ -1,0 +1,309 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Valoric</title>
+<link rel="stylesheet" href="../ds/valoric.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--semantic-surface-desk);
+    color: var(--semantic-text-primary);
+    font: var(--type-_1);
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #wb { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  
+  .page { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+  /* Toolbar */
+  .top {
+    position: relative;
+    height: var(--wb-toolbar);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-within-group);
+    padding: 0 var(--space-within-group);
+    background: var(--semantic-surface-raised);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  .live {
+    width: var(--space-within-group);
+    height: var(--space-within-group);
+    border-radius: var(--radius-full);
+    background: var(--semantic-alive);
+    flex: none;
+  }
+  .appname { font: var(--type-2); letter-spacing: var(--track-tight); }
+  
+  /* Shared Controls */
+  .cmd {
+    height: var(--wb-ctl);
+    padding: 0 var(--space-group-pad);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    background: var(--semantic-surface-raised);
+    color: var(--semantic-text-primary);
+    font: var(--type-_1);
+    cursor: default;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cmd:hover { background: var(--semantic-surface-desk); }
+  .cmd:active { background: var(--semantic-hairline); }
+  .cmd:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  
+  .cmd[aria-pressed="true"] {
+    background: var(--semantic-hairline);
+    box-shadow: inset var(--elev-1);
+  }
+
+  /* Publish Popover */
+  .pop {
+    position: absolute;
+    bottom: calc(100% + var(--space-inline));
+    right: var(--space-within-group);
+    width: var(--wb-popover);
+    padding: var(--space-inline) 0;
+    background: var(--semantic-surface-raised);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    box-shadow: var(--elev-3);
+    z-index: 100;
+  }
+  .top .pop {
+    bottom: auto;
+    top: calc(100% + var(--space-inline));
+  }
+  .prow {
+    height: var(--wb-row);
+    display: flex;
+    align-items: center;
+    gap: var(--space-within-group);
+    padding: 0 var(--space-within-group);
+  }
+  .prow .pk { color: var(--semantic-text-secondary); }
+  .prow .pv {
+    margin-left: auto;
+    font: var(--type-mono_1);
+    color: var(--semantic-text-muted);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Body & Panes */
+  .body { flex: 1; display: flex; min-height: 0; min-width: 0; }
+  .pane {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: var(--wb-side-dock);
+    background: var(--semantic-surface-raised);
+    overflow: hidden;
+  }
+  .ptitle {
+    height: var(--wb-toolbar);
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    padding: 0 var(--space-within-group) var(--space-within-group);
+    font: var(--type-_2);
+    text-transform: uppercase;
+    letter-spacing: var(--track-wide);
+    color: var(--semantic-text-muted);
+  }
+  .ptitle::before { content: "◆"; margin-right: var(--space-inline); }
+  .rows { padding: var(--space-inline) 0; overflow-y: auto; }
+
+  .node, .prop {
+    height: var(--wb-row);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-within-group);
+  }
+  .node {
+    width: 100%;
+    gap: var(--space-within-group);
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--semantic-text-primary);
+    font: var(--type-_1);
+    cursor: default;
+  }
+  .node:hover { background: var(--semantic-surface-desk); }
+  .node:active { background: var(--semantic-hairline); }
+  .node:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .node[aria-current="true"] {
+    background: var(--semantic-grammar-soft);
+    color: var(--semantic-grammar);
+  }
+  .node .v {
+    margin-left: auto;
+    color: var(--semantic-text-muted);
+    font: var(--type-mono_1);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .prop .pk { color: var(--semantic-text-secondary); }
+  .prop .pv {
+    margin-left: auto;
+    font: var(--type-mono_1);
+    color: var(--semantic-text-primary);
+  }
+
+  /* Center Stage */
+  .center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: var(--wb-stage-min);
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-page);
+    overflow: auto;
+  }
+  
+  .device-frame {
+    background: var(--semantic-surface-raised);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-l);
+    box-shadow: var(--elev-2);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex: none;
+  }
+  
+  .frame-label {
+    height: var(--wb-row);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: var(--type-_2);
+    color: var(--semantic-text-muted);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  
+  .cvwrap {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    background: var(--semantic-surface-desk);
+  }
+  .cv { display: block; width: 100%; height: 100%; cursor: default; }
+
+  /* Node Graph & Timeline */
+  .graph {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 0);
+    background-size: var(--space-between-groups) var(--space-between-groups);
+  }
+  .timeline {
+    height: var(--wb-timeline-min);
+    flex: none;
+    background: var(--semantic-surface-raised);
+    border-top: var(--hairline-w) solid var(--semantic-hairline);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Grips */
+  .grip {
+    width: var(--space-inline);
+    flex: none;
+    border: 0;
+    background: none;
+    cursor: col-resize;
+  }
+  .grip:hover { background: var(--semantic-grammar-border); }
+  .grip:active { background: var(--semantic-grammar); }
+  .grip:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .grip.h {
+    width: 100%;
+    height: var(--space-inline);
+    cursor: row-resize;
+  }
+
+  /* Bottom Rail */
+  .rail {
+    height: var(--wb-rail);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-within-group);
+    padding: 0 var(--space-within-group);
+    background: var(--semantic-surface-raised);
+    border-top: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  .rail .seg {
+    margin: 0 auto;
+    display: flex;
+    gap: var(--space-micro);
+    padding: var(--space-micro);
+    background: var(--semantic-surface-desk);
+    border-radius: var(--radius-m);
+  }
+  .tab {
+    height: var(--wb-ctl);
+    padding: 0 var(--space-group-pad);
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--semantic-text-secondary);
+    font: var(--type-_1);
+    cursor: default;
+    display: flex;
+    align-items: center;
+    gap: var(--space-inline);
+  }
+  .tab:hover { color: var(--semantic-text-primary); }
+  .tab:active { background: var(--semantic-hairline); color: var(--semantic-text-primary); }
+  .tab:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .tab[aria-selected="true"] {
+    background: var(--semantic-surface-raised);
+    color: var(--semantic-text-primary);
+    box-shadow: var(--elev-1);
+  }
+
+  /* Status Bar overlay or bottom */
+  .bar {
+    height: var(--wb-status-bar);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-between-groups);
+    padding: 0 var(--space-within-group);
+    background: var(--semantic-surface-desk);
+    color: var(--semantic-text-muted);
+    font: var(--type-mono_1);
+    border-top: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  #url { font: var(--type-mono_1); }
+  #note { color: var(--semantic-refusal); }
+  :focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+</style>
+
+<div id="wb"></div>
+<footer class="bar">
+  <span id="sel">—</span>
+  <span><b id="cnt">0</b> layers</span>
+  <span><b id="fr">—</b> ms</span>
+  <span><b id="errs">0</b> problems</span>
+  <span id="url"></span>
+  <span id="note"></span>
+  <span hidden id="swap"></span>
+  <span hidden id="press"></span>
+  <span hidden id="pop"></span>
+  <span hidden id="act"></span>
+</footer>
+<script src="../bin/canvas.js"></script>

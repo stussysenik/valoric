@@ -1,12 +1,10 @@
 # Spec: event-ledger (M10)
 
-> **Language: Nim 2.2.x — PROVISIONAL ON D1.** Executing the standing
-> recommendation per the user's 2026-07-26 tonight-directive; D1 remains
-> `contested` in DOCS/DECISIONS.md. A D1 veto re-targets the bindings below;
-> every law in this spec is language-independent and survives the veto.
+> **Language: Haxe 4.3.x — D1 promoted.** The Nim-provisional clause is retracted.
+> Every law in this spec is language-independent.
 
-Module layout: `kernel/canonical.nim`, `kernel/events.nim`, `kernel/ops.nim`,
-`kernel/ledger.nim`, `kernel/tests/`. Headless: zero DOM, zero renderer
+Module layout: `kernel/canonical.hx`, `kernel/events.hx`, `kernel/ops.hx`,
+`kernel/ledger.hx`, `kernel/tests/`. Headless: zero DOM, zero renderer
 knowledge, zero wall-clock reads inside any fold path.
 
 ## ADDED Requirements
@@ -76,7 +74,7 @@ on both compile targets.
 
 #### Scenario: Fold determinism across targets
 - **GIVEN** the committed golden event log
-- **WHEN** folded under `nim c` (native) and `nim js` (node)
+- **WHEN** folded under Haxe C++ (native) and Haxe JS (node)
 - **THEN** the canonical serialized states are byte-identical
 
 ### Requirement: Version DAG with emergent branching
@@ -94,12 +92,12 @@ reads of this structure — no dedicated undo stack exists.
 
 ### Requirement: 60Hz replay capacity
 Appending, coalescing, and folding 36,000 synthetic events (60Hz × 10min of
-pointer+key traffic) SHALL complete in <6s wall on `nim c -d:release` — 10×
+pointer+key traffic) SHALL complete in <6s wall on `haxe cpp -D release` — 10×
 real-time, the game/simulation embryo law (canon 19).
 
 #### Scenario: Ten synthetic minutes replay in six seconds
 - **GIVEN** a generated 36,000-event log of mixed pointer+key traffic
-- **WHEN** append+coalesce+fold runs under `nim c -d:release`
+- **WHEN** append+coalesce+fold runs under `haxe cpp -D release`
 - **THEN** it completes in <6s and the gate prints the measured wall time either way
 
 ### Requirement: Gates print what they did not prove

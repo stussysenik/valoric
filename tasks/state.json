@@ -1,11 +1,60 @@
 {
-  "wave": 0,
-  "change": null,
-  "task": null,
-  "gates": {},
+  "wave": 4,
+  "change": [
+    "scale",
+    "ship",
+    "editor",
+    "workspace"
+  ],
+  "task": "OVERNIGHT LOOP (D26 greenlight) — teacher phase: T1 scale retarget DONE, T2 ship retarget DONE, T3 edit superseded DONE. Next T4 golem change draft, T5 data spec, then student phase S1 workspace (D24).",
+  "gates": {
+    "D1": "agreed — Haxe for everything",
+    "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
+    "ledger_canonical": "passed — 1012/0 round-trip, float refusal, key sorting",
+    "ledger_events": "passed — 20/0 uniform writer path, torn-file skip",
+    "ledger_ops": "passed — 30/0 applyOp, invert, opHash, insert/remove",
+    "ledger_coalesce": "passed — 29/0 boundary rules, determinism",
+    "ledger_fold": "passed — 109/0 determinism, 100 random cases (structural sharing NOT PROVEN)",
+    "ledger_dag": "passed — 20/0 branch emergence, state(v) fold, version round-trip",
+    "ledger_perf": "passed — 36K events in 387ms (bound: 6000ms, C++ release)",
+    "ledger_js": "passed — byte-identical JS+CPP state hash",
+    "ir_types": "passed — 62/0 branding negative-compiles, sig/slotTy totality, deep-copy law, ds rank set equality",
+    "ir_serialize": "passed — 21/0 golden counter+kitchen byte-stable, escaping, copy law in bytes",
+    "ir_parse": "passed — 70/0 gate-1 shape + gate-2 graph, exact path: msg renderings, 1000-app round-trip byte identity",
+    "ir_repair": "passed — 17/0 attempts 0/1/2, identical-bytes early stop, trail of 3 with no third call",
+    "ir_eval": "passed — 35/0 genesis pulse, diamond one-eval-per-edge, snapshot independence, write refusals",
+    "ir_act": "passed — 36/0 counter reads 3, toggle/set/incr, edit-through-input, wrong-kind refusals, render determinism",
+    "ir_parity": "passed — cpp == js == eval byte-identical on serialize, 20 refusals, repair, 20-step trace (golden parity.txt)",
+    "ir_perf": "passed — 256 cells / 2341 nodes / 2048 edges: p50 0.15ms p99 0.41ms (bound 5ms, C++ release); 6ms injection exits non-zero",
+    "canvas_lint": "passed — no raw value in ui/, dirty fixture fails naming hex + off-lattice px",
+    "canvas_neg": "passed — NegDraw/NegColor refused by the type checker",
+    "canvas_tok": "passed — 72/0 every role resolves to a Face Law token",
+    "canvas_project": "passed — 20/0 determinism, never-writes, grammar-only highlight, hit order",
+    "canvas_shell": "passed — 547/0 switch-and-return preserves selection, dock clamps on lattice",
+    "canvas_frame": "passed — eval == js == cpp byte-identical vs committed golden frame",
+    "canvas_extension": "passed — a dummy BackendKind compiles with Shell.hx/Project.hx untouched",
+    "canvas_render": "passed — cold load fixed: golden document ships as a compile-time resource (XHR round-trip was the gap); 13.2ms under gate load, 11-13ms idle (was 102.4ms), bound 100ms",
+    "canvas_usability": "passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar words, zero prose, <=32 chars). field() regex fixed: data-id no longer shadows id. User verdict still required.",
+    "canvas_live": "passed — counter reaches 3 through Eval.press with document bytes unchanged (51/0)",
+    "workspace_tokens": "passed — workbench.pages replaced by modes, slot (default/min/max) and popover added; verify_ds green, emission deterministic",
+    "workspace_shell": "passed — 1774/0: mode swap preserves session, three resize clamps on the lattice, artboard-largest at 1440x900 in every mode, press-in-every-mode with document bytes unchanged, logic/motion slot projections deterministic, Face Law over all chrome",
+    "workspace_dom": "passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slowrender rejected, review-port guard live",
+    "scale_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user",
+    "ship_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, sync/Http.hx specified (Haxe ships no HTTP server), Eval.renderPage seam named and made gate-checkable"
+  },
   "blocked": false,
-  "blocked_reason": null,
-  "archived": ["typed-scale"],
-  "updated": "2026-07-26",
-  "notes": "Ready for wave 1: face + ledger in parallel. D1 must promote to Haxe. All specs authored. ir-experiment pinned at reference/. Naming convention in CLAUDE.md: short names, capitalization encodes category. Samples in samples/. Factory: dispatcher.sh + status.html + state.json."
+  "next": [
+    "1 USER — visual gate for D24 workspace shape: review design.md wireframe, workspace-shell spec, and canvas-projection delta; promote or veto D24 in DOCS/DECISIONS.md",
+    "2 STUDENT — D24 workspace implementation (if D24 promoted): bottom rail, three purpose-built pages, collapsible panels, device frames, node-graph logic page, scan-test, publish popover",
+    "3 USER — D20 escalation decision if second face failure: keep hand-rolled chrome or re-open the library fork",
+    "4 USER — commit review: wave 1-3 artifacts uncommitted",
+    "5 TEACHER — wave-4 edit spec vs READINGS; then golem proposal (D21, Cerebras seam)",
+    "6 SHIP-WAVE — D23 drafts inside the ship/sync spec, never before it (user: product-first)"
+  ],
+  "research": "done 2026-07-27 — DOCS/READINGS.md distilled (3 new entries: Resolve page model, Onlook editor anatomy, Device frames as production-app signifier); evidence in DOCS/STUDY-tldraw.md + DOCS/STUDY-canvas-class.md; scholar role in CLAUDE.md. Key finding: class invariant kills Run-as-page (preview always live). 4 entries still queued in READINGS.md (Cooper, Tidwell, Apple HIG, Tufte + 3 screenshot refs).",
+  "archived": [
+    "typed-scale"
+  ],
+  "updated": "2026-07-27T23:40+0200",
+  "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend)."
 }

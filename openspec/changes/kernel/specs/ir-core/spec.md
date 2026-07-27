@@ -1,98 +1,95 @@
 # Spec: kernel
 
-> **Language: Nim — PROVISIONAL ON D1 (contested); laws are language-independent.**
-> Executing provisionally per D12 (agreed); a D1 veto re-targets the bindings
-> below — every law in this spec survives the veto.
+> **Language: Haxe 4.3.x — D1 promoted.** Laws are language-independent.
 
-Module layout: `kernel/ir.nim` (types, serialization, parser, repair seam),
-`kernel/eval.nim` (reactive evaluator), `kernel/tests/`,
+Module layout: `kernel/ir/` (package with core types, serialization, parser, repair seam),
+`kernel/eval/` (package with reactive evaluator), `kernel/tests/`,
 `kernel/verify_ircore.sh`. Headless: zero DOM, zero renderer knowledge, zero
 wall-clock reads inside parse/serialize/eval paths (the perf harness times
-from outside). All bytes flow through `kernel/canonical.nim`
+from outside). All bytes flow through `kernel/canonical/`
 (m10-event-ledger); integers only — floats are unrepresentable.
 
 ## Public surface (normative)
 
-```nim
-type
-  NodeId* = distinct string   # [a-z][a-z0-9-]{0,63}; unique per tree
-  CellId* = distinct string   # same charset; separate namespace; unique per app
+```haxe
+// [a-z][a-z0-9-]{0,63}; unique per tree
+abstract NodeId(String) from String to String {}
+// same charset; separate namespace; unique per app
+abstract CellId(String) from String to String {}
 
-  Dir* = enum dH = "h", dV = "v"
-  SpaceRank* = enum           # names ARE the ds tokens.json space ranks
-    srMicro = "micro", srInline = "inline", srWithin = "within-group",
-    srGroupPad = "group-pad", srBetween = "between-groups",
-    srSections = "between-sections", srPage = "page"
+enum Dir { DH; DV; }
+enum SpaceRank {         // names ARE the ds tokens.json space ranks
+  Micro; Inline; Within; GroupPad; Between; Sections; Page;
+}
+enum Ty { TInt; TStr; TBool; }
 
-  Ty* = enum tInt = "int", tStr = "str", tBool = "bool"
-  Val* = object
-    case ty*: Ty
-    of tInt:  i*: int64
-    of tStr:  s*: string
-    of tBool: b*: bool
-  Cell* = object
-    id*: CellId; ty*: Ty; init*: Val        # init.ty == ty by construction
+enum Fn { FIdStr; FUpper; FShowInt; FShowBool; }
+enum Slot { SText; SLabel; }
 
-  Fn* = enum fIdStr = "id-str", fUpper = "upper",
-             fShowInt = "show-int", fShowBool = "show-bool"
-  Slot* = enum sText = "text", sLabel = "label"
-  Edge* = object
-    src*: CellId; fn*: Fn; dst*: NodeId; slot*: Slot
+typedef Edge = {
+  src: CellId; fn: Fn; dst: NodeId; slot: Slot;
+}
 
-  ActKind* = enum aSet = "set", aToggle = "toggle", aIncr = "incr"
-  Action* = object
-    cell*: CellId
-    case a*: ActKind
-    of aSet: to*: Val
-    else: discard
+enum ActKind { ASet; AToggle; AIncr; }
+typedef ActionSet = { cell: CellId; to: Val; }
+typedef ActionToggle = { cell: CellId; }
+typedef ActionIncr = { cell: CellId; }
+@:structInit class Val {
+  public var ty: Ty;
+  public function new(ty, ?i, ?s, ?b) { this.ty = ty; ... }
+}
+@:structInit class Cell {
+  public var id: CellId; public var ty: Ty; public var init: Val;
+}
 
-  NodeKind* = enum nStack = "stack", nText = "text",
-                   nButton = "button", nInput = "input"
-  Node* = object              # value object: copy deep by law (canon 5)
-    id*: NodeId
-    case k*: NodeKind
-    of nStack:  dir*: Dir; gap*: SpaceRank; kids*: seq[Node]
-    of nText:   content*: string
-    of nButton: label*: string; act*: Action
-    of nInput:  cell*: CellId; placeholder*: string
+@:structInit class EdgeData {
+  public var src: CellId; public var fn: Fn; public var dst: NodeId; public var slot: Slot;
+}
 
-  App* = object
-    v*: int                   # schema version; exactly 0 in this change
-    cells*: seq[Cell]; edges*: seq[Edge]; root*: Node
+enum NodeKind {
+  NStack(dir: Dir, gap: SpaceRank, kids: Array<Node>);
+  NText(content: String);
+  NButton(label: String, act: ActionData);
+  NInput(cell: CellId, placeholder: String);
+}
+@:structInit class Node {
+  public var id: NodeId; public var k: NodeKind;
+}
 
-  Gate* = enum g1Shape = "shape", g2Graph = "graph"
-  Refusal* = object
-    gate*: Gate; path*: string; msg*: string   # rendered "<path>: <msg>"
-  Parsed* = object
-    case ok*: bool
-    of true:  app*: App
-    of false: refusal*: Refusal
+@:structInit class App {
+  public var v: Int;      // schema version; exactly 0
+  public var cells: Array<Cell>;
+  public var edges: Array<EdgeData>;
+  public var root: Node;
+}
 
-  Proposer* = proc (bytes: string; refusal: Refusal): string {.noSideEffect.}
-  Repaired* = object
-    case ok*: bool
-    of true:  app*: App; attempts*: range[0..2]
-    of false: trail*: seq[Refusal]             # every refusal met, in order
+enum Gate { G1Shape; G2Graph; }
+@:structInit class Refusal {
+  public var gate: Gate; public var path: String; public var msg: String;
+}
+enum Parsed { PApp(app: App); PRefusal(refusal: Refusal); }
 
-  Rt* = object                # opaque immutable runtime snapshot
-  Stepped* = object
-    case ok*: bool
-    of true:  rt*: Rt
-    of false: refusal*: Refusal
+typedef Proposer = String->Refusal->String;
 
-func sig*(f: Fn): tuple[inn, outt: Ty]  # total: id-str str→str · upper str→str
-                                        # show-int int→str · show-bool bool→str
-func slotTy*(s: Slot): Ty               # text→str · label→str (both str in v0)
-func serializeApp*(a: App): string
-func parseApp*(bytes: string): Parsed
-func parseWithRepair*(bytes: string; propose: Proposer): Repaired
-func init*(a: App): Rt                  # includes the genesis pulse
-func cellVal*(rt: Rt; c: CellId): Option[Val]
-func slotVal*(rt: Rt; n: NodeId; s: Slot): Option[string]
-func pulse*(rt: Rt; writes: openArray[(CellId, Val)]): Stepped
-func press*(rt: Rt; id: NodeId): Stepped
-func edit*(rt: Rt; id: NodeId; text: string): Stepped
-func renderView*(rt: Rt): string        # canonical bytes of the resolved tree
+enum Repaired { RApp(app: App, attempts: Int); RTrail(trail: Array<Refusal>); }
+
+// opaque immutable runtime snapshot
+@:structInit class Rt {}
+
+enum Stepped { SOk(rt: Rt); SRefusal(refusal: Refusal); }
+
+function sig(f: Fn): {inn: Ty, outt: Ty}
+function slotTy(s: Slot): Ty
+function serializeApp(a: App): String
+function parseApp(bytes: String): Parsed
+function parseWithRepair(bytes: String, propose: Proposer): Repaired
+function init(a: App): Rt
+function cellVal(rt: Rt, c: CellId): Null<Val>
+function slotVal(rt: Rt, n: NodeId, s: Slot): Null<String>
+function pulse(rt: Rt, writes: Array<{cell: CellId, val: Val}>): Stepped
+function press(rt: Rt, id: NodeId): Stepped
+function edit(rt: Rt, id: NodeId, text: String): Stepped
+function renderView(rt: Rt): String
 ```
 
 ## ADDED Requirements
@@ -108,7 +105,7 @@ branch. `sig` and `slotTy` SHALL be total functions over their enums.
 #### Scenario: Illegal states do not compile
 - **GIVEN** test code constructing `Edge(src: someNodeId, ...)`, a `Val` whose
   payload field mismatches its `ty` branch, or a float literal in any IR field
-- **THEN** compilation fails (asserted via `not compiles(...)` in tests)
+- **THEN** the guarded negative test passes (asserted via runtime type-check or compile-time macro)
 
 #### Scenario: Deep copy by law
 - **GIVEN** an `App` value copied by assignment
@@ -149,7 +146,7 @@ runtime cycle check existing anywhere.
   one incoming edge, so pulse results cannot depend on edge order
 
 ### Requirement: Canonical serialization round-trips byte-stably
-`serializeApp` SHALL emit canonical JSON via `kernel/canonical.nim` (sorted
+`serializeApp` SHALL emit canonical JSON via `kernel.canonical.Canonical` (sorted
 keys, no insignificant whitespace, UTF-8, integers only) with exactly these
 shapes — keys shown pre-sorted:
 - App `{"cells":[…],"edges":[…],"root":…,"v":0}`
@@ -162,7 +159,7 @@ shapes — keys shown pre-sorted:
   input `{"cell":…,"id":…,"k":"input","placeholder":…}`
 - Action set `{"a":"set","cell":…,"to":…}` · toggle/incr `{"a":…,"cell":…}`
 
-`parseApp(serializeApp(a))` SHALL return `a` and
+`parseApp(serializeApp(a))` SHALL return `PApp(a)` and
 `serializeApp(parseApp(b).app)` SHALL return `b` for every valid `b`.
 
 #### Scenario: Round-trip byte identity
@@ -264,8 +261,8 @@ bytes, same `Rt` ⇒ identical bytes on every call and every target.
 ### Requirement: ≤5ms per pulse, measured
 On the committed synthetic app — 256 cells, 1024 nodes in stacks nested ≤8
 deep, 2048 edges — 1000 pulses each writing 32 cells SHALL show p99 latency
-**≤5ms** under `nim c -d:release` (canon 8). The gate prints the measured
-p50/p99. The same harness runs under `nim js` (node) and prints its numbers
+**≤5ms** under `haxe cpp -D release` (canon 8). The gate prints the measured
+p50/p99. The same harness runs under Haxe JS (node) and prints its numbers
 without gating them.
 
 #### Scenario: The gate can fail
@@ -273,9 +270,9 @@ without gating them.
 - **THEN** the perf gate exits non-zero
 
 ### Requirement: Headless, dual-target, byte parity
-`kernel/ir.nim` and `kernel/eval.nim` SHALL import no DOM, renderer, IO, or
-OS module (pure `func` throughout; file IO lives only in tests/harness).
-Under `nim c` and `nim js`, the committed golden fixtures SHALL produce
+`kernel/ir/` and `kernel/eval/` SHALL import no DOM, renderer, IO, or
+OS module (pure functions throughout; file IO lives only in tests/harness).
+Under Haxe C++ and JS, the committed golden fixtures SHALL produce
 byte-identical output for: `serializeApp`, every refusal rendering, and the
 `renderView` trace of a scripted press/edit/pulse sequence.
 

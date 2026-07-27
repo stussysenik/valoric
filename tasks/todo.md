@@ -1,0 +1,81 @@
+# Overnight factory run — 2026-07-27 → 2026-07-28
+
+Authority: D26 (user greenlit the whole spec corpus). Loop mode: `/loop` dynamic,
+self-paced, re-armed per iteration. Terminal condition: queue below is drained or
+fuel is exhausted; either way the morning board is `status.sh` + this file.
+
+Standing laws the greenlight does NOT waive:
+- Claude never commits or stages. The tree waits on the user.
+- Live visual review is the user's instrument. Scan tests and face reviews are
+  parked, never self-certified.
+- A gate that passes only because a sentence exists is a defective gate.
+
+## Phase 1 — Teacher (specs; no implementation code)
+
+- [x] T1. Retarget `scale` from Nim to Haxe: tasks.md and spec bodies
+      (`kernel/scale.nim` → `kernel/scale/Scale.hx`, `nim js` → `haxe` js/cpp
+      targets, `verify_m13.sh` → the project's gate shape). D1 is agreed; the
+      provisional banner comes off.
+- [x] T2. Retarget `ship` from Nim to Haxe: `sync/wire.nim` → `sync/Wire.hx`,
+      `valoricd.nim` → `sync/Valoricd.hx`, client likewise. Loopback-only law
+      and the five NOT PROVEN lines survive verbatim.
+- [x] T3. Supersede `edit` by `editor` (D27). Carry falsifier #5's 500-step p95
+      harness into `editor` tasks — it is the one asset `edit` holds alone.
+- [ ] T4. Draft `golem` change in full (D21 Cerebras seam): proposal, design,
+      specs, tasks. Reconcile against `editor/specs/golem-seam` — one seam, not
+      two.
+- [ ] T5. Draft `data` design + specs + tasks (D18 aggregate type — the todos
+      unlock, the single change that makes the named demo corpus representable).
+
+## Phase 2 — Student (implementation, dependency order)
+
+- [ ] S1. `workspace` (D24) — 31 tasks. Bottom rail, three purpose-built pages,
+      device-frame presets, node-graph logic page, timeline, publish popover.
+      Task 0 is already satisfied (D24 agreed); task 10 parks for the user.
+- [ ] S2. `editor` (D25) — 31 tasks. Fractional indexing, property-grain ops,
+      overlay selection, gesture undo, golem seam.
+- [ ] S3. `scale` — 6 tasks, post-retarget.
+- [ ] S4. `ship` — 8 tasks, post-retarget. Loopback complete; public hosting
+      stays user-gated.
+- [ ] S5. `data` — post-spec, if fuel remains.
+
+## Parked for the user (cannot be closed by the loop)
+
+- P1. `canvas` task 10 — live review of the rebuilt face.
+- P2. D24 scan test — alignment lines, spacing, most-important-action legible in
+      a screenshot without narration.
+- P3. Commit review — waves 1–3 artifacts uncommitted.
+- P4. D20 — chrome library escalation (second face failure already triggered it).
+- P5. **The procedural gap** (user raised Inigo Quilez, "Coding a procedural
+      brick tower"). `VALORIC.mdx` §2 and canon 13/21 claim SDF worlds, procgen
+      and seeded determinism as the medium's payoff; no wave schedules a single
+      line toward it, and `BkCanvas2d` is the only backend that exists. The
+      strongest differentiator in the document is the least built. Decide
+      whether it earns a change or stays a decade claim.
+
+## Review
+
+### Iteration 1 — 2026-07-27 (teacher)
+Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.3.7.
+
+- **T1 `scale` retargeted** to Haxe, `openspec validate --strict` green. Three
+  stale facts corrected against the live `ds/tokens.json`, all recorded in
+  `scale/NOTES.md` N3: radii are 2/4/6 not 4/8/12 (which made the spec's own
+  `radius:6` refusal fixture assert a refusal that must not happen — it is an
+  on-scale value now, changed to 5); colour vars emit `--semantic-<role>` not
+  `--<role>`; type steps emit one `font:` shorthand, not three declarations
+  from custom properties that never existed.
+- **N2 raised for the user**: the type ladder is not monotonic — `larger(0)`
+  returns step `1`, which is 12px against 13px. A derivation named `larger`
+  that shrinks text is a signifier lying about its mechanism. Fork and
+  recommendation in `scale/NOTES.md`; not acted on, it is D16 territory.
+- **T2 `ship` retargeted** to Haxe, validate green. The retarget forced one
+  scope admission the Nim spec hid: Haxe ships no HTTP server, so
+  `sync/Http.hx` is now specified (~150-250 lines the garden math did not
+  count). The "one pure seam" law also became enforceable — `Eval.renderPage`
+  is now named and backed by a compile test, where before it was prose.
+- **T3 `edit` superseded** by `editor` (D27). Falsifier #5's 500-step latency
+  harness carried across as `editor` tasks 10.1-10.2, stop condition intact.
+- Two user-supplied videos logged in `READINGS.md` with an explicit
+  NOT-WATCHED caveat: Quantel/80s-CG confirms D24's page model by lineage;
+  Quilez's procedural work exposes gap P5.

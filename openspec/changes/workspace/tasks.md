@@ -1,0 +1,123 @@
+# Tasks: workspace (D24 Resolve page model)
+
+> **Task 0 is the gate on everything below it: no student session starts
+> until the user approves the D24 shape (design.md wireframe + three specs)
+> and promotes D24. Approval is the user's word in DOCS/DECISIONS.md — a
+> veto reverts this change to contested the same turn.**
+
+## 0. Visual gate (user)
+
+- [ ] 0.1 User reviews the D24 workspace shape (design.md wireframe,
+      workspace-shell spec, canvas-projection delta) and promotes or
+      vetoes D24
+
+## 1. Tokens
+
+- [ ] 1.1 ADD `workbench.rail` (height, default and icon-only) ·
+      `workbench.page.{design,logic,motion}.toolbar` · `workbench.page.{design,logic,motion}.{panel1,panel2}` ·
+      `workbench.frame.{phone,tablet,desktop}` · `workbench.timeline.{min,max}`.
+      `workbench.modes` kept; `workbench.pages` stays removed.
+      `ds/verify_ds.sh` green
+
+## 2. Shell
+
+- [ ] 2.1 Replace `ui/Shell.hx`: bottom rail with four labelled icon
+      buttons, page-switch swaps full layout above the rail, session state
+      preserved per page
+- [ ] 2.2 `PageKind` enum (`PDesign`, `PLogic`, `PMotion`); rail buttons
+      as labelled icons (icons+labels default, right-click → icons-only);
+      rail height via `workbench.rail` tokens
+- [ ] 2.3 Each page's toolbar with page-specific controls; panel toggles
+      as labeled icons in the toolbar (e.g. `[]layers`, `[]inspect`);
+      panels collapse/show without animation, toggle state preserved per page
+- [ ] 2.4 Panel half-height toggle at top-right of each panel (Resolve
+      model); toggling switches panel between its configured height and
+      half that height; adjacent regions reflow within one frame
+
+## 3. Design page
+
+- [ ] 3.1 Layers panel (left): one row per node via `Say`, selection
+      highlight, panel toggle in toolbar
+- [ ] 3.2 Canvas with device frame: frame renders the running app clipped
+      to the frame boundary; frame label as chrome text above frame (noun
+      ≤32 chars); frame is dominant region
+- [ ] 3.3 Device preset dropdown in toolbar: Phone / Tablet / Desktop;
+      selecting a preset swaps the frame size and label; new creation
+      pre-places a Desktop frame (no zero-frame void)
+- [ ] 3.4 Insert button with popover (v0: placeholder list of part types)
+- [ ] 3.5 Inspector panel (right): read-only properties of selected node
+      or creation fallback; panel toggle in toolbar
+
+## 4. Logic page
+
+- [ ] 4.1 Palette panel (left): named node-category rows (nouns only),
+      read-only v0
+- [ ] 4.2 Node graph (center, dominant region): read-only node positions
+      and wires; empty document shows structured grid (grid dots or guides);
+      no sentence on empty state
+- [ ] 4.3 Device preview frame (collapsible): small device frame showing
+      running app, live update, collapsible via toolbar toggle or half-height
+      button
+- [ ] 4.4 Run ▶ button in toolbar: re-evaluates from genesis (v0: re-evaluates
+      the projection)
+- [ ] 4.5 Inspector panel (right): read-only properties, same component as
+      Design page inspector
+
+## 5. Motion page
+
+- [ ] 5.1 Layers panel (left): same component as Design page layers panel
+- [ ] 5.2 Canvas with device frame (center, dominant region): identical
+      rendering to Design page canvas
+- [ ] 5.3 Timeline panel (bottom, resizable): time ruler with real time
+      values; one track row per motion-carrying node; zero motion nodes
+      shows ruler + track column header + zero rows (structure, no sentence);
+      panel resizable between `workbench.timeline.min` and `.max`
+- [ ] 5.4 Play ▶ button in toolbar: advances evaluation time (v0: toggles
+      time advance on each frame; no scrubber interaction beyond start/stop)
+- [ ] 5.5 Inspector panel (right): read-only motion properties, same
+      component pattern
+
+## 6. Publish
+
+- [ ] 6.1 `Publish` verb in every page's toolbar (trailing edge) AND in
+      the bottom rail (trailing edge) — two homes, one command
+- [ ] 6.2 Anchored popover from either home: three URL-grade rows (view,
+      remix, app); v0 offers `Copy link` on view-grade row only; remaining
+      grades show name + em-dash value (structure, no roadmap sentence)
+- [ ] 6.3 Escape/click-away dismissal, no modal
+
+## 7. Selection and affordance
+
+- [ ] 7.1 Selection bound across all pages off the single session value;
+      selecting on any page updates highlights on every page
+- [ ] 7.2 Four interaction states (rest/hover/pressed/focused) for every
+      control class, token-resolved; audit fails naming any control class
+      missing a state
+
+## 8. Scan test
+
+- [ ] 8.1 Mechanical scan test per page at 1440×900: alignment
+      (horizontal/vertical edges align within 1px), spacing (gutters
+      consistent = `unit` token), one dominant region per page (area check),
+      most important action identifiable (Design: frame dropdown or Insert;
+      Logic: node graph or Run; Motion: Play or timeline)
+- [ ] 8.2 Scan test runs as part of the workspace gate; any failure prints
+      `SCAN FAIL` with page and criterion; all pass prints `SCAN OK` per page
+
+## 9. Gate
+
+- [ ] 9.1 Retarget `ui/tests/audit.py` + shell tests: bottom-rail switcher,
+      page-swap layout stability, per-page toolbar controls, panel toggle
+      show/hide, device frame presence, frame label Face Law, node graph
+      empty structure, timeline ruler + zero tracks, publish from toolbar
+      and rail, four-state CSS audit, Face Law string law, <100ms first
+      render, scan test
+- [ ] 9.2 Gate prints `NOT PROVEN:` for visual quality (live review) and
+      the four kid-bar scenarios; never runs while the review port is bound;
+      root `verify.sh` sources it green
+
+## 10. Live review (user)
+
+- [ ] 10.1 Serve, hand the URL over, stop — the user's live review verdict
+      lands in NOTES.md; gate re-runs after the review, results into
+      `tasks/state.json`

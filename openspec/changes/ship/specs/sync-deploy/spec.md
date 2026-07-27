@@ -1,20 +1,26 @@
-# Spec: sync-deploy (M14)
+# Spec: sync-deploy
 
-> **Language: Nim — PROVISIONAL ON D1 (contested). Depends on: ledger,
-> kernel.** A D1 veto re-targets the bindings below; every law in this spec is
-> language-independent and survives the veto.
+> **Language: Haxe (D1 agreed 2026-07-26). Depends on: `ledger`, `kernel`.**
+> Implementation in a fresh student session — never this one.
 
 The ledger format (`openspec/changes/ledger/specs/event-ledger/spec.md`,
 made legible in `kernel/LEDGER-FORMAT.md`) **is** the sync payload — this spec
-defines no new persistent format, only wire envelopes around m10 records. All
-wire bytes obey the m10 canonical law: canonical JSON (RFC 8785 discipline),
+defines no new persistent format, only wire envelopes around ledger records. All
+wire bytes obey the ledger change's canonical law: canonical JSON (RFC 8785 discipline),
 keys sorted by UTF-8 bytes, no insignificant whitespace, **integers only** —
 floats are unrepresentable on the wire. Optional fields are omitted keys,
 never sentinels.
 
-Module layout: `sync/wire.nim`, `sync/store.nim`, `sync/client.nim`,
-`sync/valoricd.nim`, `sync/tests/`. The store and wire modules are headless:
-zero HTTP knowledge in `store.nim`, zero filesystem knowledge in `wire.nim`.
+Module layout (package `sync`, one class per file, matching the kernel's
+convention): `sync/Wire.hx`, `sync/Store.hx`, `sync/Client.hx`,
+`sync/Http.hx`, `sync/Valoricd.hx`, `sync/tests/`. The store and wire modules
+are headless: zero HTTP knowledge in `Store.hx`, zero filesystem knowledge in
+`Wire.hx`. All canonical bytes flow through `kernel/canonical/Canonical.hx` —
+this change adds no serializer.
+
+Targets: `Wire.hx` and `Store.hx` compile and test on `--interp`, `--js` and
+`--cpp` (they are pure); `Valoricd.hx` and `Client.hx` are `--cpp` only, since
+they bind `sys.net` and `sys.io`.
 
 ## ADDED Requirements
 
@@ -26,7 +32,7 @@ the creation's name on every endpoint and in every wire record; no registry,
 no account, no counter assigns it.
 
 #### Scenario: Id derives from content
-- **GIVEN** the golden m10 ledger
+- **GIVEN** the golden ledger
 - **WHEN** the client computes its creation id twice, and the server computes it independently after push
 - **THEN** all three values are the identical hash of the root version
 
@@ -37,8 +43,8 @@ no account, no counter assigns it.
 ### Requirement: Wire records are closed, canonical, integers-only
 The wire vocabulary SHALL be a closed set of exactly five record shapes —
 `Offer {c, leaves}`, `OfferAck {need, have, head?}`, `Send {c, head?, packs}`,
-`SendAck {stored, refused}`, `Pack {v, ops, ev}` — where `v` is an m10
-version record, `ops` a list of m10 op records, `ev` a list of m10 event
+`SendAck {stored, refused}`, `Pack {v, ops, ev}` — where `v` is a ledger
+version record, `ops` a list of ledger op records, `ev` a list of ledger event
 records, `leaves`/`need`/`have`/`stored` lists of version hashes, `head` an
 omitted-or-present version hash, and `refused` a list of `{h, reason}`.
 `parse(serialize(x)) == x` and `serialize(parse(bytes)) == bytes` SHALL hold
@@ -98,7 +104,7 @@ ascending by `i`; the server SHALL append newly stored records in arrival
 order. Storing a record whose hash is already present SHALL be a byte-level
 no-op that still counts the hash in `stored`. Before storing, the server
 SHALL recompute every op id and version hash from canonical bytes per the
-m10 recipe and refuse any mismatch path-qualified — content addressing is
+ledger change's recipe and refuse any mismatch path-qualified — content addressing is
 verified, never trusted.
 
 #### Scenario: Re-push changes zero bytes
@@ -114,7 +120,7 @@ verified, never trusted.
 `POST /v0/send` with body `Send {c, head?, packs}` SHALL verify and store
 packs, then — iff `head` is present and its hash is now stored — set the
 creation's serving head to it. The head is a pointer, not data: it lives in
-the server's per-creation `ledger/HEAD` (m10 file), and updating it is the
+the server's per-creation `ledger/HEAD` (ledger file), and updating it is the
 entire meaning of "deploy". The moment the send returns, `GET /c/<c>` serves
 the pushed state — there is no build step, no artifact, no pipeline between
 the ledger arriving and the URL being live.
@@ -130,7 +136,7 @@ the ledger arriving and the URL being live.
 
 ### Requirement: Divergent heads are branches; no merge is representable
 When two ledgers extend the same version with different children, the server
-SHALL store both children as sibling leaves — the m10 emergent-branch law
+SHALL store both children as sibling leaves — the emergent-branch law
 crossing the wire unchanged. There SHALL be no merge operation, no conflict
 record, no reconciliation state anywhere in the wire grammar or the store:
 the last push that names a stored head moves the serving pointer, and every
@@ -146,7 +152,7 @@ branch remains a readable, foldable, servable line of history.
 `Pack` records in the server's `versions.jsonl` order, exactly
 `reachable(server leaves) − reachable(have)`; empty `have` streams the whole
 creation. `valoric clone` SHALL offer empty leaves (learning `have` and
-`head`), pull with empty `have`, and write a fresh m10 ledger directory:
+`head`), pull with empty `have`, and write a fresh ledger directory:
 `events.jsonl` ascending by `i`, `versions.jsonl` in received order, `HEAD`
 from the ack's `head`. Because transfer preserves append order end-to-end, a
 clone of a single-source creation SHALL be byte-identical to the source
@@ -159,33 +165,40 @@ concurrent push is NOT PROVEN).
 - **THEN** `events.jsonl`, `versions.jsonl`, and `HEAD` are each byte-identical to the source files
 
 ### Requirement: valoricd is a single loopback-bound binary
-`sync/valoricd.nim` SHALL build to one self-contained binary (canon 18) with
-exactly two flags: `--listen` (default `127.0.0.1:4640`) and `--store`
-(default `./store`). It SHALL persist each creation as an unmodified m10
-three-file ledger at `store/<c>/ledger/` — a server ledger is readable by any
-m10 reader with no sync code. Tonight `valoricd` SHALL refuse to start on any
-non-loopback address with the plain-language refusal
-`public hosting is user-gated: see openspec/changes/ship — binding 127.0.0.1 only`.
+
+`sync/Valoricd.hx` SHALL build to one self-contained native binary through hxcpp (`haxe --class-path . --main sync.Valoricd --cpp bin/valoricd`, canon 18) with exactly two flags: `--listen` (default `127.0.0.1:4640`) and `--store` (default `./store`). It SHALL persist each creation as an unmodified three-file ledger at `store/<c>/ledger/` — a server ledger is readable by any ledger reader with no sync code. `valoricd` SHALL refuse to start on any non-loopback address with the plain-language refusal `public hosting is user-gated: see openspec/changes/ship — binding 127.0.0.1 only`.
 
 #### Scenario: Public bind refused, quietly, with the reason
 - **GIVEN** `valoricd --listen 0.0.0.0:4640`
 - **WHEN** it starts
 - **THEN** it exits non-zero printing exactly the user-gate refusal, and no socket is opened
 
-#### Scenario: Store is plain m10
+#### Scenario: Store is a plain ledger
 - **GIVEN** a pushed creation
-- **WHEN** the m10 kernel loads `store/<c>/ledger/` directly
-- **THEN** load succeeds and `fold` reproduces the client's canonical state bytes
+- **WHEN** `kernel.ledger.Ledger.loadVersions` / `loadHead` read
+  `store/<c>/ledger/` directly, with no `sync` module on the classpath
+- **THEN** load succeeds and `Ledger.state(...)` reproduces the client's
+  canonical state bytes
+
+### Requirement: The HTTP surface is the smallest one the gate exercises
+
+`sync/Http.hx` SHALL implement, over `sys.net.Socket`, only the HTTP/1.1 subset this protocol needs: read a request line and headers terminated by CRLFCRLF, read exactly `Content-Length` body bytes, and write a response with `Content-Length` and `Connection: close`. It SHALL NOT implement keep-alive, chunked transfer, compression, HTTP/2, or TLS. A request whose method/path pair is outside the closed set (`POST /v0/offer`, `POST /v0/send`, `GET /v0/pull/<c>`, `GET /v0/boundary`, `GET /c/<c>`) SHALL receive HTTP 404 with a plain-language body naming the closed set. A body exceeding a fixed byte ceiling SHALL be refused with HTTP 413 rather than buffered without bound. Connections are handled one at a time; concurrency is explicitly `NOT PROVEN`.
+
+#### Scenario: Unknown route names the closed set
+- **GIVEN** a running `valoricd`
+- **WHEN** `GET /admin` is fetched
+- **THEN** the response is HTTP 404 and the body lists exactly the five
+  supported method/path pairs and nothing else
+
+#### Scenario: The request reader terminates on a truncated body
+- **GIVEN** a request declaring `Content-Length: 1000` whose peer sends 10
+  bytes and closes
+- **THEN** the server refuses that request without hanging and without
+  storing any record
 
 ### Requirement: Serving is the run projection
-`GET /c/<c>` SHALL: load the creation's ledger, fold to the serving head's
-snapshot (m10 `state(v)`), and render through one pure ir-core seam —
-`render(stateBytes: canonical snapshot bytes): html` — returning HTTP 200
-with the document root carrying `data-valoric-creation="<c>"`. This is
-canon 17 made mechanical: every creation is a live URL because the runtime is
-an interpreter over the IR; no code is generated, emitted, or built to serve.
-An unknown `c` or a creation with no serving head SHALL return HTTP 404 with
-a plain-language body naming which of the two it was.
+
+`GET /c/<c>` SHALL: load the creation's ledger via `kernel.ledger.Ledger`, fold to the serving head's snapshot (`Ledger.state(...)`), and render through exactly one pure kernel seam — `kernel.eval.Eval.renderPage(stateBytes: String): String`, a new thin wrapper over the existing `Eval.init` / `Eval.renderView` path that takes canonical snapshot bytes and returns an HTML document — returning HTTP 200 with the document root carrying `data-valoric-creation="<c>"`. The `sync` package SHALL NOT reach past that seam: no `sync` module imports `kernel.ir` or constructs an `Rt`, proven by a compile test in which `Store.hx` and `Valoricd.hx` build against a kernel façade exposing only `Ledger` and `renderPage`. This is canon 17 made mechanical: every creation is a live URL because the runtime is an interpreter over the IR; no code is generated, emitted, or built to serve. An unknown `c` or a creation with no serving head SHALL return HTTP 404 with a plain-language body naming which of the two it was.
 
 #### Scenario: Golden creation renders
 - **GIVEN** the golden ledger pushed with its head
@@ -233,7 +246,8 @@ future non-loopback bind gates on that change, never on a flag flip here.
 - **THEN** each names the public-hosting user gate, and no artifact contains a domain name, provider name, TLS configuration, or billing mechanism
 
 ### Requirement: Gates print what they did not prove
-`sync/verify_m14.sh` (invoked by root `verify.sh`) SHALL run, in order: wire
+
+`sync/verify_ship.sh` (invoked by root `verify.sh`) SHALL run, in order: wire
 round-trip properties; need-set/closure properties; idempotent re-push
 byte-compare; sibling-branch scenario; **the round-trip gate** — start
 `valoricd` on loopback, `valoric push` the golden ledger, `valoric clone`
@@ -241,7 +255,7 @@ into a fresh directory, byte-compare `events.jsonl`/`versions.jsonl`/`HEAD`,
 fetch `GET /c/<c>` and assert HTTP 200 with `data-valoric-creation="<c>"` —
 and SHALL print explicit `NOT PROVEN:` lines for: **public hosting**
 (loopback only tonight), **auth/accounts** (server trusts its one local
-user), **encryption at rest** (store is plaintext m10 files), **multi-device
+user), **encryption at rest** (store is plaintext ledger files), **multi-device
 concurrent push** (interleaving tested only as the sibling scenario, not
 under concurrency), **payments** (the boundary is declared data, not an
 enforced gate).

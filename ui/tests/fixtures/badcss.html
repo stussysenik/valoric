@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Four-state fixture: .cmd deliberately misses :hover, so the gate can
+     prove the state walk fails and names the class. Token values only. -->
+<style>
+  .tab { background: none; }
+  .tab:hover { color: var(--semantic-text-primary); }
+  .tab:active { background: var(--semantic-hairline); }
+  .tab:focus-visible { box-shadow: var(--focus-ring); }
+  .cmd { background: var(--semantic-surface-raised); }
+  .cmd:active { background: var(--semantic-hairline); }
+  .cmd:focus-visible { box-shadow: var(--focus-ring); }
+  .node { background: none; }
+  .node:hover { background: var(--semantic-surface-desk); }
+  .node:active { background: var(--semantic-hairline); }
+  .node:focus-visible { box-shadow: var(--focus-ring); }
+  .grip { background: none; }
+  .grip:hover { background: var(--semantic-grammar-border); }
+  .grip:active { background: var(--semantic-grammar); }
+  .grip:focus-visible { box-shadow: var(--focus-ring); }
+</style>

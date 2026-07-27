@@ -1,8 +1,7 @@
 # Proposal: canvas
 
-> **Language: Nim — PROVISIONAL ON D1 (contested); laws are
-> language-independent. Depends on: kernel, face (both in flight
-> tonight).**
+> **Language: Haxe — D1 agreed 2026-07-26. Depends on: kernel, face (both
+> built and gate-green).**
 
 ## Why
 
@@ -25,11 +24,11 @@ of the running page — the gate that replaced mockups.
   Resolve page modality), built exclusively from the Face Law `workbench`
   constants and semantic color aliases; no numeric or hex literal appears in
   UI source outside token lookups.
-- **PageModality** — closed page enum `build | run | history`; a page switch
+- **PageModality** — closed page enum `PBuild | PRun | PHist`; a page switch
   replaces the whole workspace; only `build` carries a projection in M11.
 - **Backend interface** — one closed type: a data-only `Frame` of draw
   commands (token-colored, integer geometry) submitted to a `Backend` record;
-  `BackendKind` is a closed enum with `bkCanvas2d` as its only member in v0.
+  `BackendKind` is a closed enum with `BkCanvas2d` as its only member in v0.
   Frame-loop assumed in the interface (canon 19 embryo).
 - **Projection** — `project(doc, selection, viewport, measure) → Frame`, a
   pure deterministic fold over the ir-core document; selection highlighting
@@ -38,18 +37,18 @@ of the running page — the gate that replaced mockups.
 - **Accessibility projection** — render tree and accessibility tree are both
   projections of the same IrDoc: chrome fully keyboard-reachable, stage nodes
   exposed as an accessible DOM list inside the canvas element.
-- **Build & serve** — `nim js` compiles the UI to one static page; a trivial
-  dev server script serves it; `verify_m11.sh` gates lint, first-render
-  <100ms, keyboard reachability, and prints `NOT PROVEN:` lines.
+- **Build & serve** — `haxe --js` compiles the UI to one static page; a
+  trivial dev server script serves it; `verify_canvas.sh` gates lint,
+  first-render <100ms, keyboard reachability, and prints `NOT PROVEN:` lines.
 
 ## Dependencies
 
-- **D1 (kernel language) — CONTESTED.** Executing the standing recommendation
-  (Nim) per the user's tonight-directive, as m10-event-ledger does; a D1 veto
-  re-targets bindings, every law survives.
-- **ir-core** (in flight tonight) — this spec binds to its exported public
+- **D1 (kernel language) — AGREED (Haxe).** The Nim bindings this proposal
+  was drafted against were retargeted to Haxe; every law survived the move,
+  exactly as the provisional clause anticipated (NOTES.md R1–R6).
+- **ir-core** (built, gate-green) — this spec binds to its exported public
   document types and its committed golden document by role.
-- **valoric-ds** (in flight tonight) — the Face Law: `ds/tokens.json`
+- **valoric-ds** (built, gate-green) — the Face Law: `ds/tokens.json`
   workbench constants and semantic aliases are normative for every visual
   decision here; `ds/lint.sh` gates the implementation.
 - No dependency on m10-event-ledger at runtime (the projection reads a
@@ -62,7 +61,7 @@ of the running page — the gate that replaced mockups.
 - **No persistence** — no ledger writes, no saving; the golden document is a
   committed read-only fixture.
 - **No WebGL/WebGPU yet** — the backend *interface* is the deliverable;
-  `bkCanvas2d` is the only implementation (canon 13's "Canvas now").
+  `BkCanvas2d` is the only implementation (canon 13's "Canvas now").
 - No text projection, no run projection (pages exist, projections do not).
 
 ## Success criteria

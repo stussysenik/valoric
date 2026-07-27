@@ -1,0 +1,158 @@
+package ui.tests;
+
+import kernel.ir.Ir;
+import kernel.ir.Parse;
+import kernel.ir.Ser;
+import ui.Backend;
+import ui.Shell;
+import ui.Project;
+import kernel.eval.Eval;
+
+class TestShell {
+  static var passed = 0;
+  static var failed = 0;
+
+  static function assert(cond: Bool, msg: String) {
+    if (cond) passed++ else { Sys.println('FAIL: $msg'); failed++; }
+  }
+
+  static function main() {
+    switching();
+    sizes();
+    modes();
+    press();
+    slots();
+    vocab();
+
+    Sys.println('$passed passed, $failed failed');
+    if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+
+  static function switching() {
+    var s = Shell.start();
+    assert(s.page == PDesign, "the workspace opens on Design");
+    assert(s.sel == null, "nothing is selected at the start");
+
+    s = Shell.select(s, "inc");
+    for (p in [PLogic, PMotion, PDesign]) {
+      s = Shell.go(s, p);
+      assert(s.page == p, 'the switcher reached ${Shell.pageName(p)}');
+      assert((s.sel : String) == "inc", 'selection survives ${Shell.pageName(p)}');
+    }
+
+    s = Shell.select(s, null);
+    assert(s.sel == null, "empty space clears the selection");
+  }
+
+  static function sizes() {
+    var s = Shell.start();
+    var u = Tok.unit();
+    assert(s.left == Tok.dock("default"), "the left dock opens at its token width");
+    assert(s.right == Tok.dock("default"), "the right dock opens at its token width");
+
+    assert(Shell.resize(s, Tok.dock("min") - u * 10).left == Tok.dock("min"), "left clamps at the floor");
+    assert(Shell.resize(s, Tok.dock("max") + u * 10).left == Tok.dock("max"), "left clamps at the ceiling");
+    assert(Shell.resizeR(s, Tok.dock("min") - u * 10).right == Tok.dock("min"), "right clamps at the floor");
+    assert(Shell.resizeR(s, Tok.dock("max") + u * 10).right == Tok.dock("max"), "right clamps at the ceiling");
+
+    var w = Tok.dock("min") - u * 4;
+    while (w < Tok.dock("max") + u * 4) {
+      var got = Shell.resize(s, w).left;
+      assert(got % u == 0, 'width $w snapped to $got, which is off the lattice');
+      assert(got >= Tok.dock("min") && got <= Tok.dock("max"), 'width $w left the token bounds at $got');
+      got = Shell.resizeR(s, w).right;
+      assert(got % u == 0, 'right width $w snapped off the lattice to $got');
+      w++;
+    }
+  }
+
+  static function modes() {
+    assert(Shell.pages.length == 3, "the page set is closed at three");
+    for (p in Shell.pages) {
+      var name = Shell.pageName(p);
+      assert(name.length > 1, 'page "$name" is a word, not an initial');
+      assert(Shell.chrome.indexOf(name) >= 0, 'page "$name" is not in the chrome string set');
+    }
+    assert(Shell.pageName(PDesign) == "Design", "the base mode is Design");
+    assert(Shell.chrome.indexOf("Publish") >= 0, "Publish is a chrome command, never a mode");
+  }
+
+  static function press() {
+    var bytes = haxe.Resource.getString("counter");
+    for (p in Shell.pages) {
+      var rt = Eval.init(Golden.doc());
+      var s = Shell.go(Shell.start(), p);
+      for (i in 0...3) switch Eval.press(rt, "inc") {
+        case SOk(next): rt = next;
+        case SRefusal(r): assert(false, 'press refused in ${Shell.pageName(p)}: ${r.render()}');
+      }
+      var shown = "";
+      for (n in Project.order(rt.app)) switch n.k {
+        case NText(_): shown = Project.textOf(rt, n);
+        case _: {}
+      }
+      assert(shown == "3", '${Shell.pageName(p)}: the counter reads 3, got "$shown"');
+      assert(Ser.serializeApp(rt.app) == bytes,
+        '${Shell.pageName(p)}: the document bytes never move under presses');
+      assert(s.page == p, "the mode is untouched by running the app");
+    }
+  }
+
+  static function slots() {
+    var rt = Eval.init(Golden.doc());
+    var rows = Shell.logic(rt);
+    assert(rows.length == 1, "the golden counter projects one behavior row");
+    assert(rows[0][0] == "+1", 'the trigger is the control\'s label, got "${rows[0][0]}"');
+    assert(rows[0][1] == "Number + 1", 'the effect is plain language, got "${rows[0][1]}"');
+    assert(Std.string(Shell.logic(rt)) == Std.string(rows),
+      "the logic projection is deterministic");
+    for (r in rows) for (c in r)
+      assert(c.length <= 32, 'logic cell "$c" is over the 32-character ceiling');
+
+    var still = switch Parse.parseApp(
+      '{"cells":[{"id":"count","init":0,"ty":"int"}],'
+      + '"edges":[{"dst":"cnt","fn":"show-int","slot":"text","src":"count"}],'
+      + '"root":{"dir":"v","gap":"within-group","id":"col","k":"stack",'
+      + '"kids":[{"content":"0","id":"cnt","k":"text","pos":"a0"}]},"v":0}') {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the still document refused: ${r.render()}';
+    }
+    assert(Shell.logic(Eval.init(still)).length == 0,
+      "a document with no behaviors projects the columns and zero rows");
+
+    assert(Shell.tracks(rt).length == 0,
+      "no node kind carries motion, so the golden document has zero tracks");
+    var ticks = Shell.ruler();
+    assert(ticks.length == 5, "the ruler carries five ticks");
+    assert(ticks[0] == "0 ms", 'the ruler starts at zero, got "${ticks[0]}"');
+    for (t in ticks)
+      assert(t.split(" ")[1] == "ms" && Std.parseInt(t) != null,
+        'ruler tick "$t" is a real time value');
+  }
+
+  static function law(s: String) {
+    assert(s.length > 0, "a chrome string is never empty");
+    assert(s.length <= 32, 'chrome string "$s" is over the 32-character ceiling');
+    assert(s.split(" ").length <= 2, 'chrome string "$s" is a phrase, not a noun or a command');
+    assert(s.charAt(0) == s.charAt(0).toUpperCase(), 'chrome string "$s" does not read as a label');
+    assert(s.indexOf(".") < 0 && s.indexOf("!") < 0, 'chrome string "$s" is punctuated like prose');
+    var low = s.toLowerCase();
+    for (w in ["cell", "edge", "node", "slot", "stack"])
+      assert(low.indexOf(w) < 0, 'chrome string "$s" leaked the grammar word "$w"');
+    for (w in ["you", "your", "press the", "click", "error", "not built", "yet", "coming"])
+      assert(low.indexOf(w) < 0, 'chrome string "$s" instructs or excuses: "$w"');
+  }
+
+  static function vocab() {
+    for (s in Shell.chrome) law(s);
+    var rt = Eval.init(Golden.doc());
+    for (n in Project.order(rt.app)) {
+      law(Say.kind(n));
+      for (r in Say.rows(rt, n)) {
+        law(r[0]);
+        assert(r[1].length <= 32, 'value "${r[1]}" is over the ceiling');
+      }
+    }
+    for (r in Say.app(rt)) law(r[0]);
+  }
+}

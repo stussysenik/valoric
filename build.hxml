@@ -1,0 +1,3 @@
+--class-path ds
+--class-path kernel
+--class-path kernel/tests

@@ -1,0 +1,7 @@
+/* Deliberately dirty. The gate points ds/lint.sh at this file and requires a
+   non-zero exit naming both violations — a lint that cannot fail proves
+   nothing about the source it passed. */
+.wrong {
+  color: #2563EB;
+  padding: 37px;
+}

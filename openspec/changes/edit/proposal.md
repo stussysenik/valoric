@@ -1,9 +1,21 @@
 # Proposal: edit — hand-editing the IR through the canvas
 
-> **Language: Nim — PROVISIONAL ON D1 (contested).** Executing the standing
-> recommendation; a D1 veto re-targets bindings, every law here is
-> language-independent. **Depends on: ledger, kernel,
-> canvas.**
+> **SUPERSEDED 2026-07-27 by `openspec/changes/editor` (D25, D27).**
+>
+> This change was authored in Nim while D1 was contested. D1 is now agreed
+> (Haxe everywhere), and `editor` covers the same organ — selection,
+> property-grain edits, gesture/undo, the refusal surface, and the <100ms
+> wall — in Haxe, against the architecture that actually exists.
+>
+> One asset lived only here and has been carried across rather than
+> discarded: **falsifier #5's 500-step latency harness and its stop
+> condition**, now `editor` tasks 10.1–10.2. Nothing else in this file is
+> live. It is kept as the record of how the thesis-bearing wall was framed
+> before the retarget; D27 in `DOCS/DECISIONS.md` is process-level and
+> reverts on a user veto.
+>
+> Original banner: *Language: Nim — PROVISIONAL ON D1 (contested). Depends
+> on: ledger, kernel, canvas.*
 
 ## Why
 

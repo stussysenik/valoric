@@ -1,6 +1,6 @@
 # Spec: face-law
 
-> Emitter language: Nim — PROVISIONAL ON D1. All laws are language-independent.
+> Emitter language: Haxe 4.3.x — D1 promoted. All laws are language-independent.
 
 ## ADDED Requirements
 
@@ -48,13 +48,13 @@ variants) SHALL exist in tokens.json so consumers never touch ramps directly.
 - **THEN** golem aliases point only into amber, refusal only into red, grammar and focus only into blue, alive only into green — any cross-crayon alias fails the gate
 
 ### Requirement: Deterministic CSS emission
-`ds/emit.nim` SHALL generate `ds/valoric.css` (custom properties only, no
+`ds/emit.hx` SHALL generate `ds/valoric.css` (custom properties only, no
 selectors beyond `:root`, header comment naming the generator) such that
 re-running the emitter is byte-identical. The generated file is committed;
 hand edits to it are a lint failure (regeneration diff must be empty).
 
 #### Scenario: Emission is byte-stable
-- **WHEN** `nim r ds/emit.nim` runs twice on a clean tree
+- **WHEN** `haxe --run ds.Emit` runs twice on a clean tree
 - **THEN** `git diff --stat ds/valoric.css` is empty both times
 
 ### Requirement: The anti-slop lint gate
