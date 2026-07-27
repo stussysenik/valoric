@@ -79,6 +79,14 @@ class Shell {
     return n;
   }
 
+  // The device preset is one session value held for the whole workspace, not
+  // per page: the frame on Design and the frame on Motion are the same device.
+  public static function dev(s: St, key: String): St {
+    var n = dup(s);
+    n.frame = key;
+    return n;
+  }
+
   // Panel visibility belongs to the page, not to the workspace: closing
   // Layers on Design leaves the other pages' panels as they were found.
   public static function shown(s: St, right: Bool): Bool {
@@ -175,6 +183,16 @@ class Shell {
     return {w: Reflect.field(f, "w"), h: Reflect.field(f, "h")};
   }
 
+  // The presets are the devices the token file carries, ordered by the width
+  // it gives them. A device added to the tokens stands in the dropdown, and
+  // the ladder runs small to large without a second list to keep in step.
+  public static function devs(): Array<String> {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    var ks = Reflect.fields(Reflect.field(Reflect.field(tk, "workbench"), "frame"));
+    ks.sort(function(a, b) return frameSize(a).w - frameSize(b).w);
+    return ks;
+  }
+
   public static function logic(rt: Rt): Array<Array<String>> {
     var out: Array<Array<String>> = [];
     for (n in Project.order(rt.app)) switch n.k {
@@ -267,6 +285,17 @@ class Shell {
         fill();
       }
     });
+    // Swapping the device is an act like any other: one entry here, and the
+    // dropdown below is a rendering of it rather than a second implementation.
+    for (d in devs())
+      out.push({
+        name: cap(d),
+        key: "",
+        run: function() {
+          st = dev(st, d);
+          buildPage();
+        }
+      });
     out.push({name: "Publish", key: "", run: toggle});
     return out;
   }
@@ -357,20 +386,17 @@ class Shell {
   // page gets it with its preview (task 4), never as a control that does
   // nothing where it stands.
   static function preset(): Element {
-    var s = el("select", "ctl cmd");
+    var s = el("select", "ctl cmd dev");
     s.setAttribute("tabindex", "0");
     s.setAttribute("aria-label", cap(st.frame));
-    for (o in ["desktop", "tablet", "phone"]) {
+    for (o in devs()) {
       var op = Browser.document.createElement("option");
       op.setAttribute("value", o);
       op.textContent = cap(o);
       if (st.frame == o) op.setAttribute("selected", "true");
       s.appendChild(op);
     }
-    s.onchange = function(e: Dynamic) {
-      st.frame = e.target.value;
-      buildPage();
-    };
+    s.onchange = function(e: Dynamic) run(cap(e.target.value));
     return s;
   }
 
@@ -862,6 +888,21 @@ class Shell {
     frame = frame && framed() && big();
     run(pageName(PDesign));
 
+    // The preset is the device. Every device the tokens carry is chosen in
+    // turn, and after each the frame stands at that device's box under that
+    // device's name. The choice is session state, so it holds across a page
+    // switch; Desktop is left standing, the size a new creation opens at.
+    var devd = true;
+    for (d in devs()) {
+      run(cap(d));
+      devd = devd && st.frame == d && reads(d) && framed();
+    }
+    run(pageName(PMotion));
+    devd = devd && framed();
+    run(pageName(PDesign));
+    run("Desktop");
+    devd = devd && st.frame == "desktop" && reads("desktop") && framed();
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -876,6 +917,14 @@ class Shell {
     put("keep", keep);
     put("low", low);
     put("frame", frame);
+    put("dev", devd);
+  }
+
+  // The dropdown reports the preset rather than holding a copy of it: the
+  // value it stands at is the session's, over one option per device token.
+  static function reads(d: String): Bool {
+    var s: js.html.SelectElement = cast Browser.document.querySelector(".top .dev");
+    return s != null && s.value == d && s.options.length == devs().length;
   }
 
   // The frame is the device: its box is the token pair for the current preset,

@@ -59,6 +59,7 @@ VERDICTS = [
     ("keep", "each page keeps its own panel state, with no animation"),
     ("low", "a panel and its separator halve together, per page"),
     ("frame", "the app is drawn inside a device frame, the largest region"),
+    ("dev", "choosing a preset swaps the frame's box and its name, and holds"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -70,6 +71,17 @@ TOKENS = os.path.join(
 # Regions that appear and disappear as values. A transition or an animation
 # here would make a panel toggle a motion instead of a state change.
 STILL = ["top", "pane", "body", "rows"]
+
+
+def frames():
+    """The device presets, read from the same token file the shell reads."""
+    return json.load(open(TOKENS, encoding="utf-8"))["workbench"]["frame"]
+
+
+def ladder():
+    """Those presets ordered small to large, the order the dropdown owes."""
+    tok = frames()
+    return sorted(tok, key=lambda k: tok[k]["w"])
 
 
 def field(dom, ident):
@@ -207,6 +219,27 @@ def main(path):
         if len(re.findall(r'aria-pressed=', top.group(2))) != len(pins):
             fail("a panel toggle does not report whether its panel is shown")
 
+    # the preset is the toolbar's rendering of the device: one option per
+    # device the tokens carry, small to large, exactly one of them chosen. A
+    # dropdown written from a literal list drifts from the tokens and fails
+    # here rather than on someone's screen.
+    chosen = None
+    dd = re.search(r'<select class="ctl cmd dev"(.*?)</select>', dom, re.S)
+    if not dd:
+        fail("the toolbar carries no device preset")
+    else:
+        opts = re.findall(r'<option value="([a-z]+)"([^>]*)>', dd.group(1))
+        picked = [k for k, a in opts if "selected" in a]
+        print("      presets: %s, chosen: %s"
+              % (", ".join(k for k, _ in opts) or "none", picked or "none"))
+        if [k for k, _ in opts] != ladder():
+            fail("the preset does not name the devices the tokens carry, "
+                 "small to large: %s" % ", ".join(k for k, _ in opts))
+        if len(picked) != 1:
+            fail("the preset does not report one chosen device")
+        else:
+            chosen = picked[0]
+
     # each panel carries its own height toggle at the top-right of its title
     # row: one labelled icon, reporting which of the two heights it stands at
     titles = re.findall(r'<div class="ptitle">(.*?)</div>', dom, re.S)
@@ -262,12 +295,15 @@ def main(path):
         print("      frame: %s %s" % (label, size.group(0) if size else "unsized"))
         if not label or len(label) > MAX_CHARS:
             fail("the frame label is not a noun within %d characters" % MAX_CHARS)
-        tok = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["frame"]
+        tok = frames()
         want = tok.get(label.lower())
         if not want:
             fail("the frame label names no device the tokens carry: %s" % label)
         elif not size or [int(size.group(1)), int(size.group(2))] != [want["w"], want["h"]]:
             fail("the %s frame is not the size its token names" % label)
+        if chosen and chosen != label.lower():
+            fail("the preset and the frame name different devices: %s, %s"
+                 % (chosen, label))
 
     names = re.findall(r'<span class="pt">([^<]*)</span>', dom)
     print("      panels: %s" % (", ".join(names) or "none"))

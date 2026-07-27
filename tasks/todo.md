@@ -270,3 +270,37 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   desktop frame while `workbench.frame.desktop` is 1440×900. The token stands
   (gate-green from 1.1) and both checks read it. Next unit: 3.3, the device
   preset dropdown.
+
+### workspace 3.3 — device preset dropdown (2026-07-27T04:54)
+
+- The dropdown, its three devices and the Desktop default had shipped in
+  baseline `3942d66`. The gap was underneath: the `onchange` wrote `st.frame`
+  in place — the one session field with no mutator, off the `dup()` copy path,
+  absent from the command registry, and unproven. The `frame` verdict reads
+  `st.frame` for its expected box, so a swap that moved neither state nor DOM
+  passed it.
+- The swap is now `Shell.dev(s, key)` on the copy path, and the three devices
+  are entries in `commands()`; the dropdown renders a named command instead of
+  reimplementing it, so `run("Phone")` swaps the frame from any harness.
+- `devs()` derives the option list and its Phone / Tablet / Desktop order from
+  `ds/tokens.json` sorted by width — the ladder is derived, and a device added
+  to the tokens stands in the dropdown with no list to keep in step.
+  `audit.py`'s `ladder()` does the same in Python.
+- A ninth self-test verdict, `dev`, runs the command for every device the
+  tokens carry and after each asserts the state took the key, the dropdown
+  reads it back over one option per token, and `framed()` holds — the box at
+  that device's token pair under that device's name. It then crosses to Motion
+  and back to show the preset is workspace state, not per page, and ends on
+  Desktop, the value `start()` opens at.
+- `audit.py` adds the preset block: one `select.ctl.cmd.dev` in the toolbar,
+  its options exactly `ladder()`, exactly one chosen, and that device naming
+  the same device as the frame's label. All three failed by name on a mutated
+  DOM (class dropped, Phone option removed, `selected` moved to Tablet).
+- The fix is load-bearing: with `dev()` returning the old key, `selftest dev`
+  reads `no` while `selftest frame` stays `ok` — the exact gap it closes.
+  Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines — workspace
+  1455/0, tokens 80/0, projection 248/0, first render 20.2 ms, presets
+  phone/tablet/desktop, lint clean over `ui/`.
+- Still the user's to settle: the spec scenario names a 1200×900 desktop frame
+  while `workbench.frame.desktop` is 1440×900. Next unit: 3.4, the Insert
+  button with its popover.

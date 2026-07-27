@@ -149,9 +149,40 @@
       Carried to 3.3: the spec scenario names a 1200×900 desktop frame while
       `workbench.frame.desktop` is 1440×900. The token stands (it is gate-green
       from 1.1); the disagreement is the user's to settle
-- [ ] 3.3 Device preset dropdown in toolbar: Phone / Tablet / Desktop;
+- [x] 3.3 Device preset dropdown in toolbar: Phone / Tablet / Desktop;
       selecting a preset swaps the frame size and label; new creation
-      pre-places a Desktop frame (no zero-frame void)
+      pre-places a Desktop frame (no zero-frame void) — the dropdown had
+      shipped in baseline `3942d66`, but it wrote `st.frame` in place from its
+      own `onchange`: the one session field with no mutator, off the `dup()`
+      copy path, unreachable from the command registry, and unproven — the
+      `frame` verdict reads `st.frame` for its expected box, so a swap that
+      moved neither state nor DOM was invisible to it.
+      The swap is now `Shell.dev(s, key)` on the copy path, and the three
+      devices are entries in `commands()`, so the dropdown is a rendering of a
+      named command rather than a second implementation of it. Both the
+      dropdown's options and their order come from `devs()` — the token file's
+      own devices, sorted by the width it gives them — so the Phone / Tablet /
+      Desktop ladder is derived, and a device added to `ds/tokens.json` stands
+      in the dropdown with no list to keep in step. Desktop remains `start()`'s
+      value, so a new creation opens on a device.
+      Proof: a ninth self-test verdict, `dev`, runs the command for every
+      device the tokens carry and after each one asserts the state took the
+      key, the dropdown reads it back over one option per token, and `framed()`
+      holds — the frame's box at that device's token pair under that device's
+      name. It then crosses to Motion and back to show the preset is session
+      state, and returns to Desktop. `audit.py` gained the preset block: one
+      `select.ctl.cmd.dev` in the toolbar, its options exactly `ladder()`, and
+      exactly one chosen — checked in the stage block to name the same device
+      as the frame's label. All three static checks failed by name on a mutated
+      DOM (class dropped: `the toolbar carries no device preset`; Phone option
+      removed: `does not name the devices the tokens carry, small to large`;
+      `selected` moved to Tablet: `the preset and the frame name different
+      devices: tablet, Desktop`). The fix was shown load-bearing: with `dev()`
+      returning the old key the served verdict read `no` while `frame` stayed
+      `ok`. `ui/verify_canvas.sh` exit 0, zero FAIL lines, ALL GATES PASSED —
+      workspace 1455/0, tokens 80/0, projection 248/0, first render 20.2 ms.
+      Still carried to the user: the spec scenario names a 1200×900 desktop
+      frame while `workbench.frame.desktop` is 1440×900
 - [ ] 3.4 Insert button with popover (v0: placeholder list of part types)
 - [ ] 3.5 Inspector panel (right): read-only properties of selected node
       or creation fallback; panel toggle in toolbar
