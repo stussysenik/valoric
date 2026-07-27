@@ -79,3 +79,11 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
 - Two user-supplied videos logged in `READINGS.md` with an explicit
   NOT-WATCHED caveat: Quantel/80s-CG confirms D24's page model by lineage;
   Quilez's procedural work exposes gap P5.
+- **workspace 1.1 (tokens) closed** — the D24 token set (`workbench.rail`
+  default/icon-only, `workbench.page.{design,logic,motion}.{toolbar,panel1,panel2}`,
+  `workbench.frame.{phone,tablet,desktop}`, `workbench.timeline.{min,max}`,
+  `modes` kept, `pages` absent) was already complete in baseline `3942d66`,
+  shipped ahead of its checkbox. The unit verified rather than re-authored:
+  `ds/verify_ds.sh` green on all three steps and the emission run left
+  `ds/valoric.css` byte-unchanged. Carried forward as a standing rule — an
+  unchecked box is not evidence of missing work; inspect the artifact first.

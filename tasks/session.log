@@ -37,3 +37,4 @@
 # timeline.sh prints in file order, so the sequence is true even where a
 # timestamp is not. From this line on the format is fixed: YYYY-MM-DDThh:mm+0200
 # (local, no +00:00), one line, appended never inserted. Rule in tasks/loop.md.
+2026-07-27T03:59+0200 STUDENT workspace 1.1 tokens closed — rail/page/frame/timeline tokens verified present in ds/tokens.json and emitted; ds/verify_ds.sh green; no re-authoring, the set had shipped in baseline 3942d66 ahead of its checkbox

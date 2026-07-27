@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "ARMED 2026-07-27T04:40 — full audit passed. Repaired: config.yaml D1 staleness (was telling teacher units Haxe is contested), 5 spec validate failures, 1 false gate record (ship_retarget), edit change neutralized (D27/Nim trap), session.log chronology annotated. Next unit: workspace task 1.1.",
+  "task": "workspace 1.1 (tokens) closed 2026-07-27T03:59 — verified against ds/verify_ds.sh, green. Next unit: workspace task 2.1 (replace ui/Shell.hx with the bottom-rail page switcher).",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -36,7 +36,7 @@
     "canvas_render": "passed — cold load fixed: golden document ships as a compile-time resource (XHR round-trip was the gap); 13.2ms under gate load, 11-13ms idle (was 102.4ms), bound 100ms",
     "canvas_usability": "passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar words, zero prose, <=32 chars). field() regex fixed: data-id no longer shadows id. User verdict still required.",
     "canvas_live": "passed — counter reaches 3 through Eval.press with document bytes unchanged (51/0)",
-    "workspace_tokens": "passed — workbench.pages replaced by modes, slot (default/min/max) and popover added; verify_ds green, emission deterministic",
+    "workspace_tokens": "passed 2026-07-27T03:59 — task 1.1 verified, not re-authored: rail.{default,icon-only}, page.{design,logic,motion}.{toolbar,panel1,panel2}, frame.{phone,tablet,desktop}, timeline.{min,max} all present in ds/tokens.json and emitted to valoric.css; modes kept, pages absent. verify_ds.sh green (canonical, deterministic emission, lint), emission left valoric.css byte-unchanged. Token set had shipped in baseline 3942d66 ahead of its checkbox.",
     "workspace_shell": "passed — 1774/0: mode swap preserves session, three resize clamps on the lattice, artboard-largest at 1440x900 in every mode, press-in-every-mode with document bytes unchanged, logic/motion slot projections deterministic, Face Law over all chrome",
     "workspace_dom": "passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slowrender rejected, review-port guard live",
     "scale_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user",
@@ -46,7 +46,7 @@
   },
   "blocked": false,
   "next": [
-    "0 STUDENT — workspace/tasks.md: 31 Haxe tasks, D24 agreed 2026-07-27 (task 0.1 gate SATISFIED, do not re-ask). One task per unit, in file order.",
+    "0 STUDENT — workspace/tasks.md: 29 open Haxe tasks, D24 agreed 2026-07-27 (task 0.1 gate SATISFIED, 1.1 tokens closed). Resume at 2.1, one task per unit, in file order.",
     "1 TEACHER — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)",
     "2 STUDENT — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.",
     "3 STUDENT — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green",
@@ -57,7 +57,7 @@
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T04:40+0200",
+  "updated": "2026-07-27T03:59+0200 (earlier than the 04:40 arm stamp: `date` reports 03:59 local; file order is authoritative, not the clock)",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow).",
   "branch": "night/2026-07-27",
   "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required",
@@ -73,18 +73,19 @@
   "carry": [
     "FALSIFIER #5 p95 harness — lives only in the superseded edit change (tasks 35/41-42, specs/direct-edit/spec.md:151). Prints canonical JSON n/p50/p95/max/per-kind-p95; trips thesis-rework at p95 >= 100ms. MUST land in editor before edit is archived.",
     "openspec/specs/ is EMPTY — no living specs synced yet; only typed-scale archived. Every capability still lives in changes/.",
-    "openspec binary is ~/.bun/bin/openspec v1.2.0, NOT npx."
+    "openspec binary is ~/.bun/bin/openspec v1.2.0, NOT npx.",
+    "Baseline 3942d66 carries artifacts ahead of their checkboxes (workspace 1.1 tokens were already complete and gate-green). Every unit inspects the live artifact before authoring; a stale unchecked box is not evidence of missing work."
   ],
   "accounting": {
     "measured": "2026-07-27T04:40 from files, not from memory",
-    "implementable_open": 77,
+    "implementable_open": 76,
     "by_change": {
-      "workspace": 30,
+      "workspace": 29,
       "editor": 33,
       "ship": 8,
       "scale": 6
     },
-    "done": 32,
+    "done": 33,
     "user_owned_open": {
       "canvas": 1
     },

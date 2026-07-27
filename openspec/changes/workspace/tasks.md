@@ -16,11 +16,13 @@
 
 ## 1. Tokens
 
-- [ ] 1.1 ADD `workbench.rail` (height, default and icon-only) ·
+- [x] 1.1 ADD `workbench.rail` (height, default and icon-only) ·
       `workbench.page.{design,logic,motion}.toolbar` · `workbench.page.{design,logic,motion}.{panel1,panel2}` ·
       `workbench.frame.{phone,tablet,desktop}` · `workbench.timeline.{min,max}`.
       `workbench.modes` kept; `workbench.pages` stays removed.
-      `ds/verify_ds.sh` green
+      `ds/verify_ds.sh` green — token set was already carried in baseline
+      3942d66; verified present and gate-green 2026-07-27T03:59, emission
+      left `ds/valoric.css` byte-unchanged
 
 ## 2. Shell
 
