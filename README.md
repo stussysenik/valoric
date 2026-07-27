@@ -1,0 +1,413 @@
+# Valoric
+
+**The open-source substrate where invalid software is unrepresentable.**
+
+Application construction is a closed algebra. Apps are data — a strict typed IR — and the canvas, the text, and the running app are *projections* of one artifact. Invalid programs and sync bugs are unrepresentable, not handled. The LLM is demoted from author to proposer behind two gates (schema parse, then graph type-check), so a failed generation cannot exist and cannot be billed. Every mutation, down to the keystroke, is a typed event in an append-only, user-owned ledger: infinite history, undo/replay/branch/diff for free — and the revenue object and the data moat are the same object.
+
+> **The sentence no incumbent can say:** *you cannot be billed for a failure — failures are unrepresentable.*
+
+| Door | Start here |
+|---|---|
+| **Developer** | [Architecture](#architecture) · [Build and verify](#build-and-verify) · [Repo map](#repo-map) |
+| **Designer** | [Face Law](#face-law) · [The workbench](#the-workbench) · [Review is the user's instrument](#review-is-the-users-instrument) |
+| **Product** | [The wound](#the-wound) · [User journey](#user-journey) · [Pricing](#pricing-and-economy) |
+| **Investor** | [Evidence](#evidence) · [Roadmap](#roadmap) · [Falsifiers](#falsifiers) · [Decisions](#decision-ledger) |
+
+Everything below the status line is derived from disk on every regeneration — see [how this file stays true](#how-this-file-stays-true). Depth beyond this file lives in [`DOCS/VALORIC.mdx`](DOCS/VALORIC.mdx), the single live source of truth.
+
+---
+
+## Where the build stands
+
+<!-- gen:pulse -->
+| | |
+|---|---|
+| Wave | **4 of 5** |
+| Tasks | **45 done · 64 open** (41% of implementable) |
+| Gates | **42 of 46 passing** — `verify.sh` cumulative |
+| Commits | **32** on `night/2026-07-27` |
+| HEAD | `ad917c2 chore: record that ChildEntry already satisfies editor 1.1` · 2026-07-27 14:13 |
+| State recorded | 2026-07-27T14:35+0200 |
+| Blocked | no |
+<!-- /gen:pulse -->
+
+### Progress by wave
+
+Each change is one subsystem with exactly one spec. `[x]` means verified-and-wired — never merely written.
+
+<!-- gen:progress -->
+| Wave | Change | What it is | Progress | Tasks |
+|---|---|---|---|---|
+| 1 | ✓ `face` | the look — tokens, emitter, lint | `████████████` | 5/5 |
+| 1 | ✓ `ledger` | the book that remembers — canonical format, append-only store, version DAG | `████████████` | 8/8 |
+| 2 | ✓ `kernel` | the brain that proves — IR types, parser, repair, evaluator | `████████████` | 8/8 |
+| 3 | → `canvas` | where the app is seen — spatial render, backend seam | `███████████░` | 9/10 |
+| 4 | → `workspace` | the workbench — Resolve page model, device frames, logic graph | `█████░░░░░░░` | 14/31 |
+| 4 | `editor` | direct manipulation — property-grain ops, selection, undo | `░░░░░░░░░░░░` | 0/33 |
+| 4 | `scale` | taste as a type — typed scale into the IR | `░░░░░░░░░░░░` | 0/6 |
+| 5 | `ship` | sync, one-click deploy, the paid tier | `░░░░░░░░░░░░` | 0/8 |
+| — | `data` | collections in the algebra — the aggregate type | `░░░░░░░░░░░░` | 0/29 |
+| — | `studio` | many projects — project store, per-project preview | `············` | proposal only |
+| — | `golem` | the proposer seam — provider as a registry entry | `············` | proposal only |
+| — | `edit` | direct manipulation, Nim-era | `░░░░░░░░░░░░` | superseded by `editor` (D27) |
+| — | archived | `typed-scale` | `████████████` | — |
+<!-- /gen:progress -->
+
+### Gates
+
+<!-- gen:gates -->
+**42 passing · 4 open or informational.**
+
+Gates print what they did not prove; a gate is never restated as fresh without being re-run.
+
+| Gate | State |
+|---|---|
+| `D1` | agreed — Haxe for everything |
+| `face_tokens` | respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-fi… |
+| `golem_proposal` | drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically).… |
+| `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in s… |
+
+<details><summary>All gate results</summary>
+
+| Gate | Result |
+|---|---|
+| `D1` | agreed — Haxe for everything |
+| `canvas_extension` | passed — a dummy BackendKind compiles with Shell.hx/Project.hx untouched |
+| `canvas_frame` | passed 2026-07-27T05:40 — re-measured on the 4.2 tree: eval == js == cpp byte-identical vs the committed golden frame, which now carries the logic graph's fram… |
+| `canvas_lint` | passed — no raw value in ui/, dirty fixture fails naming hex + off-lattice px |
+| `canvas_live` | passed — counter reaches 3 through Eval.press with document bytes unchanged (51/0) |
+| `canvas_neg` | passed — NegDraw/NegColor refused by the type checker |
+| `canvas_project` | passed — 20/0 determinism, never-writes, grammar-only highlight, hit order |
+| `canvas_render` | passed — cold load fixed: golden document ships as a compile-time resource (XHR round-trip was the gap); 13.2ms under gate load, 11-13ms idle (was 102.4ms), bo… |
+| `canvas_shell` | passed — 547/0 switch-and-return preserves selection, dock clamps on lattice |
+| `canvas_tok` | passed — 72/0 every role resolves to a Face Law token |
+| `canvas_usability` | passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar wor… |
+| `face_tokens` | respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type s… |
+| `golem_proposal` | drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation… |
+| `ir_act` | passed — 36/0 counter reads 3, toggle/set/incr, edit-through-input, wrong-kind refusals, render determinism |
+| `ir_eval` | passed — 35/0 genesis pulse, diamond one-eval-per-edge, snapshot independence, write refusals |
+| `ir_parity` | passed — cpp == js == eval byte-identical on serialize, 20 refusals, repair, 20-step trace (golden parity.txt) |
+| `ir_parse` | passed — 70/0 gate-1 shape + gate-2 graph, exact path: msg renderings, 1000-app round-trip byte identity |
+| `ir_perf` | passed — 256 cells / 2341 nodes / 2048 edges: p50 0.15ms p99 0.41ms (bound 5ms, C++ release); 6ms injection exits non-zero |
+| `ir_repair` | passed — 17/0 attempts 0/1/2, identical-bytes early stop, trail of 3 with no third call |
+| `ir_serialize` | passed — 21/0 golden counter+kitchen byte-stable, escaping, copy law in bytes |
+| `ir_types` | passed — 62/0 branding negative-compiles, sig/slotTy totality, deep-copy law, ds rank set equality |
+| `ledger_canonical` | passed — 1012/0 round-trip, float refusal, key sorting |
+| `ledger_coalesce` | passed — 29/0 boundary rules, determinism |
+| `ledger_dag` | passed — 20/0 branch emergence, state(v) fold, version round-trip |
+| `ledger_events` | passed — 20/0 uniform writer path, torn-file skip |
+| `ledger_fold` | passed — 109/0 determinism, 100 random cases (structural sharing NOT PROVEN) |
+| `ledger_js` | passed — byte-identical JS+CPP state hash |
+| `ledger_ops` | passed — 30/0 applyOp, invert, opHash, insert/remove |
+| `ledger_perf` | passed — 36K events in 387ms (bound: 6000ms, C++ release) |
+| `openspec_validate` | passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, wh… |
+| `scale_retarget` | passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user |
+| `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy… |
+| `workspace_dom` | passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slo… |
+| `workspace_frame` | passed 2026-07-27T04:46 — task 3.2. Served-page proof: the `frame` verdict measures the device frame on Design and on Motion — the frame's box against frameSiz… |
+| `workspace_graph` | passed 2026-07-27T05:40 — task 4.2. Served-page proof: the `wire` verdict enters Logic and asserts the centre holds exactly one canvas.gv, its box equal to the… |
+| `workspace_insert` | passed 2026-07-27T05:02 — task 3.4. Served-page proof: the `part` verdict opens the list through the named command and reads its rows back against Shell.parts(… |
+| `workspace_inspector` | passed 2026-07-27T05:12 — task 3.5. Served-page proof: the `prop` verdict clears the selection with a pointerdown on empty artboard and reads the creation's ro… |
+| `workspace_layers` | passed 2026-07-27T04:39 — task 3.1. Served-page proof: the `rows` verdict clicks the first layer row (the root stack, so selection only — nothing pressable fir… |
+| `workspace_palette` | passed 2026-07-27T05:22 — task 4.1. Served-page proof: the `cat` verdict enters Logic and asserts the left panel's .cat rows equal Shell.parts() in order and b… |
+| `workspace_panel` | passed 2026-07-27T04:33 — task 2.4. Served-page proof: the `low` verdict measures the panel and the separator beside it straight after the click, so the number… |
+| `workspace_peek` | passed 2026-07-27T13:51 — task 4.3. Served-page proof: the `peek` verdict measures the Logic preview — .stage.peek holding .frame-label + .device-frame at peek… |
+| `workspace_preset` | passed 2026-07-27T04:54 — task 3.3. Served-page proof: the `dev` verdict drives run(cap(d)) for every device in ds/tokens.json and after each asserts st.frame… |
+| `workspace_rail` | passed 2026-07-27T05:10 — task 2.2. Served-page proof: the `dense` self-test verdict dispatches contextmenu on the rail and measures it, asserting 56px with la… |
+| `workspace_shell` | passed 2026-07-27T13:51 — measured 1598/0 on the 4.3 tree (1562/0 before task 4.3's 36 new asserts from previews() and carry()). passed 2026-07-27T05:22 — re-m… |
+| `workspace_tokens` | passed 2026-07-27T13:51 — re-measured 82/0 on the 4.3 tree: workbench.preview added to ds/tokens.json, emitted as --wb-preview by ds/Emit.hx, asserted on the l… |
+| `workspace_toolbar` | passed 2026-07-27T04:22 — task 2.3. Served-page proof: the `keep` verdict closes Layers on Design through the toolbar toggle, finds Logic still standing with i… |
+
+</details>
+<!-- /gen:gates -->
+
+### Next actions
+
+<!-- gen:next -->
+1. **FACTORY** — data/tasks.md: 29 Haxe tasks, spec written 2026-07-27, openspec validate --strict VALID. D18's single unlock (aggregate type). Highest importance under D30: it changes the IR SCHEMA, and the fidelity hierarchy puts schema above kernel above projections, so it is the one change that gets more expensive the longer it wa…
+2. **FACTORY** — workspace/tasks.md: 17 open Haxe tasks, D24 agreed 2026-07-27 (0.1 gate SATISFIED; section 1 tokens and section 2 shell closed: 1.1, 2.1, 2.2, 2.3, 2.4; section 3 CLOSED: 3.1, 3.2, 3.3, 3.4, 3.5; section 4 open at 4.1, 4.2, 4.3 done). Resume at 4.4 (Run verb in the Logic toolbar), one task per unit, in file order.
+3. **FACTORY** — studio proposal written (D28: project store, per-project preview, durable generation as a ledger projection, span-scoped determinism). Needs the positioning-interfaces scholar pass BEFORE its first spec; proposal-only so openspec --strict fails by design, like golem. Sequencing risk recorded: ship is specced against a…
+4. **FACTORY** — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)
+5. **FACTORY** — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.
+6. **FACTORY** — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green
+7. **FACTORY** — ship/tasks.md: 8 tasks, Haxe-retargeted, gate ship_retarget green
+<!-- /gen:next -->
+
+### Parked — the user's call, never the factory's
+
+Visual judgment, one-way doors, and anything requiring a decision promotion stay here. No automated run may mark a visual gate passed.
+
+<!-- gen:parked -->
+- canvas task 10 live review, D24 scan test, all face judgment. The loop may NEVER mark a visual gate passed.
+- commit review: waves 1-3 artifacts (baseline 3942d66)
+- D20 escalation: hand-rolled chrome vs library fork, if the face fails review a second time
+- GTM/sales/growth playbooks: speculative now, or held until pricing is agreed
+- kernel NOTES N2 non-monotonic type ladder; N6 perf superset; N7 reference parity is refusal-category not byte
+- P5 procedural gap: VALORIC.mdx claims SDF/procgen, no wave schedules it, BkCanvas2d is the only backend
+- SCHOLAR — CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do this. No spec may cite it until done.
+<!-- /gen:parked -->
+
+### Recent units
+
+<!-- gen:log -->
+| When | Role | Unit |
+|---|---|---|
+| 2026-07-27 14:35 | Teacher | data spec written — data-collections delta spec (10 requirements, 30 scenarios) + 29 tasks |
+| 2026-07-27 13:51 | Student | workspace 4.3 logic device preview: one frame builder at two sizes, the artboard's own canvas, scene laid out at the de… |
+| 2026-07-27 05:40 | Student | workspace 4.2 logic node graph: .graph becomes a canvas submitted to the backend, Project.flow/graph read the document'… |
+| 2026-07-27 05:22 | Student | workspace 4.1 Logic Palette rows: parts() written once at build, served cat verdict, CSS row-rhythm audit |
+| 2026-07-27 05:12 | Student | workspace 3.5 Inspector: the right pane is named by panes() like the left, inspect() no longer overwrites the panel's w… |
+| 2026-07-27 05:02 | Student | workspace 3.4 Insert verb: a named command whose popover lists parts() |
+| 2026-07-27 04:54 | Student | workspace 3.3 device preset: swap is Shell.dev() on the copy path and three named commands |
+| 2026-07-27 04:46 | Student | workspace 3.2 device frame: label moved above the frame so the boundary holds the running app alone at its token size |
+| 2026-07-27 04:39 | Student | workspace 3.1 layers panel: selection mark survives rebuild (mark folded into fill) |
+| 2026-07-27 04:33 | Student | workspace 2.4 panel half-height closed |
+<!-- /gen:log -->
+
+---
+
+## Developer
+
+### Architecture
+
+One language to every target: **Haxe** (D1, agreed) compiled to JS, C++ and an evaluator, with byte parity proven across all three. No FFI seam between kernel and canvas.
+
+```
+grammar (IR)  →  kernel (fold over the ledger)  →  projections (canvas, text, run)
+     ▲                      ▲
+  proposer               ledger
+  (LLM emits IR,      (append-only typed
+   never code)         events, user-owned)
+```
+
+The laws that bind the code, in short form — the full canon is [`DOCS/VALORIC.mdx` §5](DOCS/VALORIC.mdx):
+
+- **Closed algebra.** Discriminated unions and branded types; parse, don't validate; illegal states unrepresentable. Option types, never sentinels; exhaustive matching; every scale a closed enum.
+- **Canonical serialization.** RFC 8785-shaped, byte-stable, human-diffable. The ledger format is the first commit's contract — fidelity hierarchy: **ledger format > IR schema > kernel > projections.**
+- **Event sourcing at keystroke granularity.** State is `fold(ledger)`. Undo, replay, versioning and diff are ledger *reads*, not features.
+- **Kernel headless.** Zero DOM, zero renderer knowledge. Reactive evaluation is topological and glitch-free within a 5ms pulse bound.
+- **DOM is chrome only.** The artboard is a retained scene graph submitted to a swappable backend (Canvas2D now → WebGL → WebGPU → Metal). Motion is a typed token in the IR, never a CSS string; CSS is an emission target, never an authoring surface.
+- **The IR is the scripting language.** Extending a creation means adding IR nodes to the ledger — no second language, no plugin SDK. Typed-FFI is the only extension boundary.
+- **Canon compiles.** Lintable laws become lint rules; human code and generated code pass the same gates.
+- **The kernel fits in one mind forever** (≤~8k lines). All growth lives in registries; new capability is a registry entry, never an engine flag.
+
+### Build and verify
+
+```sh
+./verify.sh          # cumulative gate suite — every wave built so far
+./status.sh          # three-horizon board, derived every run, stored nowhere
+tasks/timeline.sh    # the full story from session.log
+ui/serve.sh          # serve the workbench for live review
+```
+
+`verify.sh` composes the repository gates (`tasks/verify_layout.sh`, the rundown check) and the per-subsystem gates (`ds/verify_ds.sh`, `kernel/verify_m10.sh`, `kernel/verify_ircore.sh`, `ui/verify_canvas.sh`). Gates print what they did **not** prove. Requires Haxe 4.3.7 + hxcpp; `bin/` is regenerable build output and is gitignored.
+
+### Tooling language and layout
+
+Two languages, split by category, enforced by `tasks/verify_layout.sh`:
+
+- **`sh` orchestrates** — run a thing, check its exit code, sequence gates. No data structures.
+- **Haxe computes** — anything that reads the project's own data. Same compiler as the product, so a tool is typechecked rather than trusted. `haxe -cp tasks --run <Tool>` runs one in ~0.1s with no build step.
+
+A third language in the tree is a **gate failure**, not a preference — that is what keeps D1 ("Haxe for everything") true in the tooling as well as the product. `ui/tests/audit.py` is the one recorded exception, named and dated in the gate, with its port to Haxe an open task. The rest of the convention: root holds two entry points only; a gate lives beside the subsystem it proves; script names are short and imperative from a fixed registry; `bin/` is generated and never tracked.
+
+<!-- gen:code -->
+| Tree | Haxe lines |
+|---|---|
+| `ds/` | 107 |
+| `kernel/` | 3,022 |
+| `kernel/tests/` | 1,612 |
+| `ui/` | 2,281 |
+| `ui/tests/` | 798 |
+| **total** | **7,820** |
+<!-- /gen:code -->
+
+### Repo map
+
+| Path | What lives there |
+|---|---|
+| `kernel/` | IR types, parser, repair loop, evaluator, ledger, canonical serialization, ops |
+| `ui/` | Workbench shell, projections, backend seam, canvas |
+| `ds/` | Face tokens, CSS emitter, lint |
+| `openspec/changes/` | One directory per subsystem: proposal, spec deltas, `tasks.md` |
+| `DOCS/` | `VALORIC.mdx` (source of truth) · `FACTORY.md` (operating manual) · `DECISIONS.md` · `READINGS.md` (literature) |
+| `tasks/` | `state.json` (factory state) · `loop.md` (unattended contract) · `night.sh` (runner) · `session.log` |
+| `reference/` | `ir-experiment` pinned read-only — the proof being re-derived, never modified |
+
+### How work is organised
+
+One project, many specs; each subsystem gets exactly one spec, and the codebase is a projection of them. Three roles, never mixed in one session:
+
+- **Scholar** — study literature and reference tools, write entries in `DOCS/READINGS.md`. No opinions without a source.
+- **Teacher** — brainstorm, converge, write ONE spec. Zero implementation code. Every non-obvious claim cites a reading.
+- **Student** — implement exactly one approved spec. Ambiguity in a spec is a bug in the spec, fixed there, never patched around in code.
+
+Specs are managed by [OpenSpec](https://github.com/fission-ai/openspec) and must be self-contained: implementable by a model that never saw the originating conversation. Unattended runs read `tasks/loop.md` — one unit per process, resumable from disk alone, committing per unit on a `night/YYYY-MM-DD` branch cut from `main`. `main` is only ever written by the user.
+
+---
+
+## Designer
+
+### Face Law
+
+Target class: Figma, Framer, Webflow, Linear, Blender, DaVinci Resolve, Xcode, Logic Pro. macOS-first fidelity; the web build is the same face, never a lesser one. Held beside those, a screenshot that reads as a web page, a demo, or a template has failed — regardless of green gates.
+
+**Valoric is the professional tool, not the toy people outgrow.** No training wheels, no simplified mode a serious user must abandon, no ceiling that forces an export somewhere else. "It's early" is not a defense.
+
+**Neutral voice.** Every chrome string is exactly one of three kinds, or it is illegal:
+
+1. **Noun** — what a thing is: `Layers`, `History`.
+2. **Value** — what is true right now: `100%`, `3 layers`, `1.4 ms`.
+3. **Command** — an imperative of ≤2 words on a control: `Reset`, `Share`.
+
+Forbidden anywhere in the surface: second person, instruction, explanation of what a panel is for, roadmap state (`yet`, `coming soon`), apology or exclamation, IR vocabulary (`node`, `slot`, `edge`), any chrome string over 32 characters.
+
+**The three questions are answered structurally, never in prose.** *What is this* = the name in its title row. *What can I do* = a visible control carrying a command label. *What just happened* = the value that changed, changing on screen. An empty surface shows its real structure with zero rows — never a sentence about the future. **A gate that passes only because a sentence exists is itself the defect.**
+
+**Density is the signal of a tool.** Chrome type 11/12/14px; rows 24px; controls 24px; panel gutter 8px; hairlines 1px; radii 2/4/6. Editorial sizes belong to documents. **Monochrome carries the interface**; the four crayons (grammar / golem / alive / refusal) only ever mark state.
+
+### The workbench
+
+The shape is the Resolve page model (D24, agreed): a bottom rail switches complete purpose-built layouts — **Design**, **Logic**, **Motion** — each with one dominant region; side panels collapse via labeled toolbar toggles. The canvas carries device frames (phone / tablet / desktop presets) so the surface reads as production-app design on sight. Logic is a Fusion-class node graph. Reference triad: **Resolve** (page model) · **Figma** (canvas) · **Onlook** (editor anatomy), with *2001: A Space Odyssey* as the fidelity and restraint register — achromatic instrument panels carrying the whole surface, one saturated colour reserved for state.
+
+Acceptance is a **scan test**: alignment lines, consistent spacing, and the most important action and information identifiable in a screenshot without narration.
+
+The workbench is itself a creation — the shell is an IR document rendered by the same kernel as user creations, and every panel is a projection.
+
+### Review is the user's instrument
+
+Claude never drives the browser. When a page needs looking at: build it, start `ui/serve.sh`, hand over the URL, stop. Norman's criteria — discoverability, signifiers, feedback, conceptual model, constraints — are acceptance criteria written as scenarios a person can fail. The face has been vetoed three times; each veto is recorded in the [decision ledger](#decision-ledger) rather than argued away.
+
+---
+
+## Product
+
+### The wound
+
+Sub-$50 AI builders retain **23% of gross revenue**. The #1 complaint everywhere is **paying for failures** — half of Bolt's tokens burned on errors, Figma Make charging 75 credits for a failed prompt. The #2 is **regeneration roulette**: every edit risks breaking the last feature. Traffic since the 2025 peaks: Lovable −40%, v0 −64%, Bolt −27%.
+
+Incumbents cannot fix it, because probabilistic generation *is* their COGS — their architecture chose their pricing.
+
+**Wedge buyer: the iteration victim.** Used Lovable/v0/Bolt, got 80% done, watched the AI break it. Pays because their app must *stay alive after creation*.
+
+### User journey
+
+- **World 1-1, no tutorial.** Open a creation's live URL → touch it → remix it. The **mushroom** is the first edit that breaks nothing — the aha no incumbent can give. The **goomba** is the first courteous refusal, teaching that the grammar protects.
+- **Power-up curve.** Remix → owned edits surviving forever → accepting proposals safely → ledger mastery (branch, replay, time-travel) → publishing creations others remix. A superuser is someone other people's apps depend on.
+- **The remix loop.** Every creation is a live URL with one-click remix — each shipped creation an ad, each remix an onboarding. Flagship story is the split-screen wound demo: left, an incumbent breaking the nav while the meter runs; right, Valoric at 100 edits with the counter reading `failures billed: 0`.
+- **Value-first.** The first dollar arrives when one person's problem stops existing. Charge for continuation of value; never for generation.
+
+### Pricing and economy
+
+**$40/month flat, no credits, ever** (D9, agreed). Open-core: the substrate is OSS — the recipe public *is* the distribution — and the bottling plant is what sells: hosted sync and one-click deploy. Local-first, ledger user-owned, telemetry opt-in. **The paid tier is the ledger, replicated** — the revenue object and the data object are the same object.
+
+Compliance is architectural, not bolted on: the local-first user-owned ledger *is* the privacy posture. TLS, encryption at rest, and export/delete of a user's ledgers are blocking gates before any public hosting — export is a ledger read, delete is real.
+
+---
+
+## Investor
+
+### Evidence
+
+Valoric is the **seventh attempt at one project**; attempt six works. Nine prior repos were studied; the laws they proved:
+
+| # | Empirical law | Proof / counter-proof |
+|---|---|---|
+| 1 | Small deterministic kernels finish; maximal scope dies | ir-experiment (3 days, M1–M9 gated) · shuffler (1 day, deployed) vs nim-scribus (1 commit) · mymind (37k lines of glue) |
+| 2 | "Generation proposes, the grammar disposes" — implemented 5× independently | hexa-math rewrite rules · shuffler dual enforcement · lego `sanitize` · ir-experiment parser+repair · mymind calibrated vocabulary |
+| 3 | The architecture never changed, only languages did → the IR is the load-bearing decision | identical shape across 6 repos, 6 languages |
+| 4 | Generate-from-IR wins; recover-from-output loses | shuffler vs de-compiler |
+| 5 | Work happens in 1–3 day bursts → milestones must be burst-sized | ~1,200–1,300 verified LOC/day |
+| 6 | Gates or death | ir-experiment `verify.sh` vs PIE's "the checkboxes were wrong" |
+
+**The spine**, already gate-verified in the pinned reference: prompt → LLM emits IR → strict parser with path-qualified errors → ≤2-attempt repair → running app → morph via prompt *with live state surviving* → append-only branching version DAG → compiled to native code, byte-golden and typechecked. Honest status: a toy as product, a proof as mechanism — the distance to serious is **work-shaped, not language-shaped**.
+
+**Landscape.** No commercial product claims unrepresentability, no-failure-billing, or typed-IR-with-LLM-as-proposer. Nearest neighbours: **Paper** ($34M Series A, 2026-07) bets on *fidelity* — orthogonal to Valoric's *validity*, and proof that substrate-for-agents narratives get funded; **Rive** is the closest architectural cousin (deterministic state machines, graphics-scoped, no proposer, no ledger); **Foldkit** is the closest substrate convergence (typed fold + event history + agent-as-proposer) with no grammar-as-product, no face, no ownership, no billing seam. The propose/dispose pattern is now published research and grammar-constrained decoding is commodity infrastructure — **the moat is the combination executed (IR + ledger + ownership + billing), not the idea.**
+
+### Roadmap
+
+Waves are burst-sized (≤3 days) and gate-verified; live progress is [above](#progress-by-wave).
+
+| | Wave | Gate |
+|---|---|---|
+| 1 | `face` ∥ `ledger` | byte-golden round-trip, face-law compiles |
+| 2 | `kernel` | behavior parity with the pinned reference |
+| 3 | `canvas` | live workbench review |
+| 4 | `workspace` ∥ `editor` ∥ `scale` | scan test, direct-edit <100ms, scale round-trip |
+| 5 | `ship` | end-to-end: create → edit → sync → deploy → live URL |
+
+**Targets.** First dollars September 2026 · Cohort 1 (mo 0–3): steel thread live, first HN moment · Cohort 2 (mo 3–6): first 50–60 paying (ramen ≈ 55 subs) · Year 1: $40K MRR = 1,000 subscribers · Years 2–3: extension surface, multiplayer (CRDT-shaped ledger), game/sim profiles · Years 5–10: WebGPU/XR backends, the ledger corpus as the moat. Funding stance: **default-alive; capital only to amplify a working wedge.**
+
+**The budget is arithmetic, not vibes.** ~14k product lines + roughly equal tests ≈ 25–30 burst-days from a verified historical rate of ~1,200–1,300 correct LOC/day. Every organ that ever worked was under 1,000 lines; everything over 30k drowned.
+
+### Falsifiers
+
+Stated in advance, so the project can be proven wrong rather than defended:
+
+1. Student sessions can't implement the specs without heavy correction → the leverage model leaks. *(Passed once already.)*
+2. The closed algebra needs space-reopening escape hatches to express real apps → the core claim dies.
+3. The split-screen benchmark shows no measurable win on retries-to-valid or behavior-preserved-under-edit → determinism is marketing.
+4. The ledger's data proves inert by Cohort 2 → the moat is a story.
+5. Hand-editing the IR can't feel direct at <100ms → the workbench thesis needs rework.
+
+### Decision ledger
+
+Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`**; a veto is binding and reverts dependent artifacts the same turn. Confidence is stated 0–1, one counter-argument maximum, then both positions are recorded. Full text with positions and confidences: [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md).
+
+<!-- gen:decisions -->
+**10** agreed · **5** contested · **1** superseded · **15** proposed
+
+| # | Decision | Status |
+|---|---|---|
+| D1 | Kernel + app language | agreed |
+| D2 | Styling layer | contested |
+| D3 | Workbench design: VSCode docked shell × Resolve page modality, 8u grid | proposed |
+| D4 | Runtime-first: creations run on IR interpreter | proposed |
+| D5 | Projectional editing: one IR, zero sync (vs Lazarus two-artifact sync) | proposed |
+| D6 | Event-sourced ledger (append-only typed transformations) as pillar | proposed |
+| D7 | Renderer-agnostic law: DOM = chrome only | proposed |
+| D8 | Linter-level canon enforcement (same gates for human + golem code) | agreed |
+| D9 | $40/mo flat, no credits; open-core | agreed |
+| D10 | Roadmap order: mockup → typed-scale → ir-kernel → reactive-state → canvas → golem → revenue | proposed |
+| D11 | typed-scale change (openspec/changes/typed-scale) | superseded |
+| D12 | Tonight compression: all specs authored at once | agreed |
+| D13 | M11 workbench face (rail letters `B/R/H`, IR-vocabulary dock, projection-only stage) | contested |
+| D14 | Claude never drives chrome-devtools MCP | agreed |
+| D15 | Target class: a production toolset (Figma / Framer / Webflow / Linear / Resolve / Xcode), m… | agreed |
+| D16 | Face-law token values (warm `paper` cream ramp, amber, IBM Plex Sans + Instrument Serif, 13… | contested |
+| D17 | Prose-mandating gates (`audit.py` ≥20-char `class="sub"`, `TestShell.pageWhat` >20 chars) | contested |
+| D18 | Algebra expansion to the target app class: eight further changes (`data`, `flow`, `layout`,… | proposed |
+| D19 | Workbench taxonomy: **DESIGN** (Figma-mode canvas) / **PROTOTYPE** (Origami-style node logi… | contested |
+| D20 | Chrome built hand-rolled vs on a production UI library | proposed |
+| D21 | Golem seam: one typed provider interface (`key + prompt + document bytes in → proposed byte… | proposed |
+| D22 | Frontend research grounding before D19 respec: study corpus = tldraw engineering writing (p… | proposed |
+| D24 | Workspace = Resolve page model: bottom rail switches complete purpose-built layouts (Design… | agreed |
+| D23 | Protocol seams for the ledger: cryptographic signing of ledger events (identity = keypair,… | proposed |
+| D25 | Editor canvas: property-grain ops via ledger, fractional indexing, overlay selection, mark-… | agreed |
+| D26 | Overnight factory run: the whole spec corpus is greenlit for implementation | agreed |
+| D27 | `edit` (m12-direct-edit, 9 Nim tasks) superseded by `editor` (D25, 31 Haxe tasks) | proposed |
+| D28 | The build is **compiler + user infrastructure + GUI** over the kernel: a durable generation… | proposed |
+| D29 | Unattended runs get a per-unit wall clock (`MAX_MIN`, default 25) and a zellij watch window… | proposed |
+| D30 | Automation is gated on task-readiness | agreed |
+| D31 | Tooling language and folder convention: `sh` orchestrates, **Haxe computes**, no third lang… | proposed |
+<!-- /gen:decisions -->
+
+---
+
+## How this file stays true
+
+Every region between `<!-- gen:NAME -->` markers is written by `tasks/Readme.hx` from records the factory already maintains — `tasks/state.json`, the `tasks.md` checkboxes, `DOCS/DECISIONS.md`, `tasks/session.log`, and git. No figure in those regions is typed by hand, so the rundown cannot drift from the build.
+
+```sh
+haxe -cp tasks --run Readme            # regenerate
+haxe -cp tasks --run Readme --check    # exit 1 if stale — a gate inside verify.sh
+haxe -cp tasks --run Readme board      # the same derivation, rendered for a terminal
+```
+
+`status.sh` is the third rendering of that one derivation rather than a second copy of the wave list — which is what it used to be, and why it was still printing a wave the build had left. Regeneration is part of the unattended loop's record step, so each committed unit carries a README that matches it. Prose outside the markers is never touched by the generator.
+
+---
+
+## License
+
+Substrate open-source; license chosen at repo birth per the open-core law. Sync and deploy are the paid surface.
