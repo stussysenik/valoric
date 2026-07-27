@@ -422,15 +422,19 @@ class Shell {
 
     center = el("div", "center");
     if (st.page == PDesign || st.page == PMotion) {
+        // The label is chrome and stands above the frame; inside the frame's
+        // boundary there is the running app and nothing else, so the frame's
+        // box is the device size the token names.
+        stage = el("div", "stage");
+        var fl = el("div", "frame-label");
+        fl.textContent = clip(cap(st.frame));
+        stage.appendChild(fl);
+
         var df = el("div", "device-frame");
         var fs = frameSize(st.frame);
         df.style.width = fs.w + "px";
         df.style.height = fs.h + "px";
-        
-        var fl = el("div", "frame-label");
-        fl.textContent = st.frame.charAt(0).toUpperCase() + st.frame.substr(1);
-        df.appendChild(fl);
-        
+
         cvwrap = el("div", "cvwrap");
         if (cv == null) {
             cv = cast el("canvas", "cv");
@@ -445,7 +449,8 @@ class Shell {
         }
         cvwrap.appendChild(cv);
         df.appendChild(cvwrap);
-        center.appendChild(df);
+        stage.appendChild(df);
+        center.appendChild(stage);
     } else {
         // Logic
         var g = el("div", "graph");
@@ -848,6 +853,15 @@ class Shell {
       rows = rows && lit(id) && counted();
     }
 
+    // The canvas is a device frame: its box is the size the token names, the
+    // label stands above it as chrome, the running app fills it and is cut off
+    // by it, and no other region of the page covers as much. Measured on both
+    // pages that draw a frame, then Design is left standing.
+    var frame = framed() && big();
+    run(pageName(PMotion));
+    frame = frame && framed() && big();
+    run(pageName(PDesign));
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -861,6 +875,46 @@ class Shell {
     put("dense", dense);
     put("keep", keep);
     put("low", low);
+    put("frame", frame);
+  }
+
+  // The frame is the device: its box is the token pair for the current preset,
+  // its label stands above its top edge carrying the preset's name, and the
+  // app inside reaches the frame's inner edge on every side without crossing
+  // it — one hairline of border is the only difference allowed.
+  static function framed(): Bool {
+    var f = Browser.document.querySelector(".device-frame");
+    var l = Browser.document.querySelector(".frame-label");
+    var w = Browser.document.querySelector(".cvwrap");
+    var c = Browser.document.querySelector(".cv");
+    if (f == null || l == null || w == null || c == null) return false;
+    var fs = frameSize(st.frame);
+    var fr = f.getBoundingClientRect();
+    var lr = l.getBoundingClientRect();
+    var wr = w.getBoundingClientRect();
+    var cr = c.getBoundingClientRect();
+    return Math.round(fr.width) == fs.w && Math.round(fr.height) == fs.h
+      && lr.bottom <= fr.top + 1 && l.textContent == cap(st.frame)
+      && fr.width - wr.width <= 2 && fr.height - wr.height <= 2
+      && cr.left >= fr.left - 1 && cr.right <= fr.right + 1
+      && cr.top >= fr.top - 1 && cr.bottom <= fr.bottom + 1
+      && Browser.window.getComputedStyle(w).overflow == "hidden";
+  }
+
+  // Dominant means measured: every other region of the page covers less.
+  static function big(): Bool {
+    var f = area(".device-frame");
+    if (f <= 0) return false;
+    for (s in [".pane.l", ".pane.r", ".top", ".rail", ".bar"])
+      if (area(s) >= f) return false;
+    return true;
+  }
+
+  static function area(sel: String): Float {
+    var e = Browser.document.querySelector(sel);
+    if (e == null) return 0;
+    var r = e.getBoundingClientRect();
+    return r.width * r.height;
   }
 
   static function hit(sel: String): Void {

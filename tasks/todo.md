@@ -238,3 +238,35 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   3 layer rows, lint clean. `openspec validate workspace --strict` is valid.
 - Unit count is unchanged at 1455/0 — this unit's coverage is served-page and
   static-DOM, not new `TestShell` asserts. Next unit: 3.2, the device frame.
+
+### 2026-07-27T04:46 — workspace 3.2 (device frame)
+
+- The frame, its label and the canvas had shipped in baseline `3942d66`, so the
+  unit closed the law, not the markup: the label stood *inside* `.device-frame`
+  with a hairline under it, which put chrome inside the frame's boundary and
+  left the running app a row short of the device it claimed to be — 1438×873
+  drawn against a 1440×900 token.
+- The label moved out into a `.stage` column above the frame. Inside the
+  boundary there is now the app alone, at the size `workbench.frame.<preset>`
+  names; the label is chrome standing above it, left-aligned, one row high.
+- Served-page proof, verdict `frame`, taken on both pages that draw a frame:
+  the frame's box against `frameSize()` (the token pair, never a literal), the
+  label's bottom edge above the frame's top edge, the label reading the
+  preset's own name, the canvas reaching the frame's inner edge on all four
+  sides without crossing it, `overflow: hidden` computed on the clip, and the
+  frame's area strictly greater than `.pane.l`, `.pane.r`, `.top`, `.rail` and
+  `.bar` — dominance measured, not asserted.
+- `audit.py` adds three static checks: `.stage` holds label, frame and canvas
+  in that order; the label is a noun within the 32-character ceiling; the
+  frame's inline size equals the entry for its own label in `ds/tokens.json` —
+  the same token file the shell reads, so a frame drawn at a literal fails
+  here. All three were run against a mutated DOM and failed by name.
+- The fix is load-bearing: with the label appended back inside
+  `.device-frame`, the served verdict reads `no` and the audit fails the law by
+  name. Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines —
+  workspace 1455/0, tokens 80/0, projection 248/0, first render 21.6 ms, lint
+  clean over `ui/`.
+- Raised for the user, not settled here: the spec scenario names a 1200×900
+  desktop frame while `workbench.frame.desktop` is 1440×900. The token stands
+  (gate-green from 1.1) and both checks read it. Next unit: 3.3, the device
+  preset dropdown.

@@ -119,9 +119,36 @@
 
 - [x] 3.1 Layers panel (left): one row per node via `Say`, selection
       highlight, panel toggle in toolbar
-- [ ] 3.2 Canvas with device frame: frame renders the running app clipped
+- [x] 3.2 Canvas with device frame: frame renders the running app clipped
       to the frame boundary; frame label as chrome text above frame (noun
-      ≤32 chars); frame is dominant region
+      ≤32 chars); frame is dominant region — the frame, its label and the
+      canvas had shipped in baseline `3942d66`, but the label stood *inside*
+      the frame with a hairline under it, so the boundary held chrome and the
+      app's area was the device token minus a row. The label moved out into a
+      `.stage` column above the frame; inside the boundary there is now the
+      running app alone, at the size `workbench.frame.<preset>` names.
+      Proof: an eighth self-test verdict, `frame`, measures the served page on
+      both pages that draw a frame — the frame's box against `frameSize()`
+      (token pair, not literals), the label's bottom edge above the frame's
+      top, the label reading the preset's own name, the app reaching the
+      frame's inner edge on every side without crossing it, `overflow: hidden`
+      computed on the clip, and the frame's area greater than every other
+      region's (`.pane.l`, `.pane.r`, `.top`, `.rail`, `.bar`) — dominance
+      measured, not asserted. `audit.py` gained the stage block: label, frame
+      and canvas in that order in one `.stage`, the label a noun within the
+      32-character ceiling, and the frame's inline size equal to the entry for
+      its own label in `ds/tokens.json` — the same token file the shell reads,
+      so a frame drawn at a literal fails here. All three static checks were
+      run against a mutated DOM and failed by name (`.stage` renamed: not
+      drawn inside a device frame; width 1440→1200: not the size its token
+      names; label `Widescreen`: names no device the tokens carry), and with
+      the label put back inside the frame the served verdict read `no` and the
+      audit failed the law by name. `ui/verify_canvas.sh` exit 0, zero FAIL
+      lines, ALL GATES PASSED — workspace 1455/0, tokens 80/0, projection
+      248/0, first render 21.6 ms.
+      Carried to 3.3: the spec scenario names a 1200×900 desktop frame while
+      `workbench.frame.desktop` is 1440×900. The token stands (it is gate-green
+      from 1.1); the disagreement is the user's to settle
 - [ ] 3.3 Device preset dropdown in toolbar: Phone / Tablet / Desktop;
       selecting a preset swaps the frame size and label; new creation
       pre-places a Desktop frame (no zero-frame void)

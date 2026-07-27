@@ -180,6 +180,14 @@
     overflow: auto;
   }
   
+  /* Label above, frame below: the frame's box is the device, not the device
+     plus its name. */
+  .stage {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+
   .device-frame {
     background: var(--semantic-surface-raised);
     border: var(--hairline-w) solid var(--semantic-hairline);
@@ -195,10 +203,8 @@
     height: var(--wb-row);
     display: flex;
     align-items: center;
-    justify-content: center;
     font: var(--type-_2);
     color: var(--semantic-text-muted);
-    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
   }
   
   .cvwrap {
@@ -329,5 +335,6 @@
   <span hidden id="dense"></span>
   <span hidden id="keep"></span>
   <span hidden id="low"></span>
+  <span hidden id="frame"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

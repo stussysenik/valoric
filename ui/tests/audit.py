@@ -14,6 +14,8 @@ Invocations: `audit.py <dom.html>` for the full audit of a ?selftest load;
 fixture missing one state to prove the walk can fail).
 """
 
+import json
+import os
 import re
 import sys
 
@@ -56,7 +58,14 @@ VERDICTS = [
     ("dense", "right-click collapses the rail to its icons, at token heights"),
     ("keep", "each page keeps its own panel state, with no animation"),
     ("low", "a panel and its separator halve together, per page"),
+    ("frame", "the app is drawn inside a device frame, the largest region"),
 ]
+
+# The device sizes the frame is allowed to stand at, read from the same token
+# file the shell reads, so a frame drawn at a literal fails here.
+TOKENS = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "ds", "tokens.json")
 
 # Regions that appear and disappear as values. A transition or an animation
 # here would make a panel toggle a motion instead of a state change.
@@ -237,6 +246,28 @@ def main(path):
         elif not strip or re.search(
                 r'<span class="k">([^<]*)</span>', marked[0]).group(1) != strip.group(1):
             fail("the marked row and the status strip name different nodes")
+
+    # the centre is a device frame, not a bare stage: the label stands above
+    # the frame as chrome, the frame's box is the size its token names, and
+    # inside the boundary there is the running app and nothing else
+    stage = re.search(r'<div class="stage">\s*'
+                      r'<div class="frame-label">([^<]*)</div>\s*'
+                      r'<div class="device-frame"([^>]*)>\s*'
+                      r'<div class="cvwrap">\s*<canvas', dom)
+    if not stage:
+        fail("the app is not drawn inside a device frame under its own label")
+    else:
+        label = stage.group(1).strip()
+        size = re.search(r"width:\s*(\d+)px;\s*height:\s*(\d+)px", stage.group(2))
+        print("      frame: %s %s" % (label, size.group(0) if size else "unsized"))
+        if not label or len(label) > MAX_CHARS:
+            fail("the frame label is not a noun within %d characters" % MAX_CHARS)
+        tok = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["frame"]
+        want = tok.get(label.lower())
+        if not want:
+            fail("the frame label names no device the tokens carry: %s" % label)
+        elif not size or [int(size.group(1)), int(size.group(2))] != [want["w"], want["h"]]:
+            fail("the %s frame is not the size its token names" % label)
 
     names = re.findall(r'<span class="pt">([^<]*)</span>', dom)
     print("      panels: %s" % (", ".join(names) or "none"))
