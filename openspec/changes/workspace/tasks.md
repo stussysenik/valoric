@@ -183,7 +183,47 @@
       workspace 1455/0, tokens 80/0, projection 248/0, first render 20.2 ms.
       Still carried to the user: the spec scenario names a 1200×900 desktop
       frame while `workbench.frame.desktop` is 1440×900
-- [ ] 3.4 Insert button with popover (v0: placeholder list of part types)
+- [x] 3.4 Insert button with popover (v0: list of part types) — the verb is a
+      named command in `commands()`, so the toolbar control is a rendering of
+      it and `run("Insert")` opens the list from any harness. The list is not
+      written: `parts()` speaks one sample per `NodeKind` constructor through
+      `Say.kind`, the same words the Layers rows carry, so `Column, Row,
+      Label, Button, Field` is the algebra's own vocabulary and a kind added
+      to the IR without a sample fails the workspace test by name.
+      The popover became one mechanism instead of Publish's: `popover(cls,
+      verb, rows)` makes the box, hangs it from its control's near edge
+      (left-aligned in the left half of the toolbar, right-aligned past it),
+      and gives both verbs the same dismissal — the verb closes what it
+      opened, another verb replaces it, Escape closes it, and `buildPage()`
+      closes it because a popover anchored to the toolbar cannot outlive the
+      toolbar's rebuild. That last one was the real defect: before this unit
+      a page switch tore the popover's node out of the DOM and left `pop`
+      pointing at it, so the next Escape or press acted on a node off the
+      page. Rows are named values, never controls — v0 reports what the
+      artboard can hold; placing a part is the editor change.
+      Proof: an eleventh self-test verdict, `part`, opens the list and reads
+      its rows back against `parts()` in order, presses the verb again to
+      close it, opens it and closes it with a dispatched Escape, then crosses
+      to Logic — where the verb does not stand — and finds the popover gone,
+      and returns to Design to open it standing for the static audit.
+      `audit.py` gained the insert block: a `button.ctl.cmd.add` named
+      `Insert`, a `.pop.ins` under the toolbar, each row a single capitalised
+      noun within the ceiling, no name twice, the row count equal to what the
+      grammar can be spoken as (`sayable()` reads `enum NodeKind` and `enum
+      Dir` out of `kernel/ir/Ir.hx` — a directional kind is one part per
+      direction), and every kind the document already shows offered by the
+      list. All five checks failed by name on a mutated DOM (`add` class
+      dropped: `the toolbar carries no insert verb`; popover renamed: `the
+      insert verb offers no parts`; `Field` row removed: `names 4 parts
+      against the 5 the grammar can be spoken as`; `Button` reworded to `Push
+      it`: `an offered part is not a noun` + `a part the document holds is
+      not offered`; `Button` duplicated as `Column`: `names a part twice`).
+      The fix was shown load-bearing: with `close()` taken back out of
+      `buildPage()` the served verdict read `part: no` while `frame` and
+      `dev` stayed `ok`. `ui/verify_canvas.sh` exit 0, zero FAIL lines, ALL
+      GATES PASSED — workspace 1562/0 (1455/0 before this unit's 107 new
+      asserts), tokens 80/0, projection 248/0, first render 15.3 ms.
+      `openspec validate workspace --strict` valid
 - [ ] 3.5 Inspector panel (right): read-only properties of selected node
       or creation fallback; panel toggle in toolbar
 

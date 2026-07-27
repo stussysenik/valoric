@@ -60,6 +60,7 @@ VERDICTS = [
     ("low", "a panel and its separator halve together, per page"),
     ("frame", "the app is drawn inside a device frame, the largest region"),
     ("dev", "choosing a preset swaps the frame's box and its name, and holds"),
+    ("part", "the insert list is the grammar's parts, and closes with the verb"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -67,6 +68,13 @@ VERDICTS = [
 TOKENS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "ds", "tokens.json")
+
+# The grammar's own node kinds, read from the IR. The insert list owes one
+# name per constructor at least, so a kind added to the algebra and left out
+# of the list fails here rather than on someone's screen.
+IR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "kernel", "ir", "Ir.hx")
 
 # Regions that appear and disappear as values. A transition or an animation
 # here would make a panel toggle a motion instead of a state change.
@@ -82,6 +90,25 @@ def ladder():
     """Those presets ordered small to large, the order the dropdown owes."""
     tok = frames()
     return sorted(tok, key=lambda k: tok[k]["w"])
+
+
+def node_kinds():
+    """The NodeKind constructors the IR declares, each with its arguments."""
+    src = open(IR, encoding="utf-8").read()
+    body = re.search(r"enum NodeKind \{(.*?)\n\}", src, re.S).group(1)
+    return re.findall(r"^\s*(\w+)\((.*)\);", body, re.M)
+
+
+def sayable():
+    """How many parts those constructors can be spoken as.
+
+    A kind that carries a direction is named by the direction it runs in, so
+    it stands as one part per Dir; every other kind is one part. Both counts
+    come from the IR, so the list owes the grammar and not a literal.
+    """
+    dirs = len(re.findall(r"\w+;", re.search(
+        r"enum Dir \{(.*?)\}", open(IR, encoding="utf-8").read(), re.S).group(1)))
+    return sum(dirs if "dir: Dir" in a else 1 for _, a in node_kinds())
 
 
 def field(dom, ident):
@@ -239,6 +266,37 @@ def main(path):
             fail("the preset does not report one chosen device")
         else:
             chosen = picked[0]
+
+    # the Insert verb offers what the artboard can hold: a labelled control on
+    # the toolbar and, under it, one named row per part. The list is the
+    # grammar's — every kind the IR declares is named, and every kind the
+    # document already shows is offered — so a hand-written list drifts and
+    # fails here rather than standing wrong on someone's screen.
+    add = re.search(r'<button class="ctl cmd add"[^>]*>.*?'
+                    r'<span class="word">([^<]*)</span>', dom, re.S)
+    if not add or add.group(1) != "Insert":
+        fail("the toolbar carries no insert verb")
+    ins = re.search(r'<div class="pop ins"[^>]*>(.*?)</header>', dom, re.S)
+    if not ins:
+        fail("the insert verb offers no parts")
+    else:
+        offered = re.findall(r'<div class="prow"><span class="pk">([^<]*)</span></div>',
+                             ins.group(1))
+        print("      insert: %s" % (", ".join(offered) or "none"))
+        bad = [p for p in offered
+               if not p or len(p) > MAX_CHARS or len(p.split()) != 1
+               or p[0] != p[0].upper()]
+        if bad:
+            fail("an offered part is not a noun: %s" % ", ".join(bad or ["unnamed"]))
+        if len(offered) != len(set(offered)):
+            fail("the insert list names a part twice")
+        if len(offered) != sayable():
+            fail("the insert list names %d parts against the %d the grammar "
+                 "can be spoken as" % (len(offered), sayable()))
+        missing = sorted(set(re.findall(r'<span class="k">([^<]+)</span>', dom))
+                         - set(offered))
+        if missing:
+            fail("a part the document holds is not offered: %s" % ", ".join(missing))
 
     # each panel carries its own height toggle at the top-right of its title
     # row: one labelled icon, reporting which of the two heights it stands at

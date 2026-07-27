@@ -304,3 +304,37 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
 - Still the user's to settle: the spec scenario names a 1200×900 desktop frame
   while `workbench.frame.desktop` is 1440×900. Next unit: 3.4, the Insert
   button with its popover.
+
+### workspace 3.4 — Insert verb and its popover (2026-07-27T05:02)
+
+- The verb is a named command: `Insert` is an entry in `commands()`, the
+  toolbar control is a rendering of it, and `run("Insert")` opens the list
+  from any harness. It stands on Design, the page that draws the artboard;
+  Logic gets Run and Motion gets Play in section 4/5.
+- The list is derived, not written. `parts()` speaks one sample per `NodeKind`
+  constructor through `Say.kind`, so the offered words — `Column, Row, Label,
+  Button, Field` — are the words the Layers rows carry, and a kind added to
+  the IR with no sample fails the workspace test by name.
+- One popover mechanism now, not Publish's: `popover(cls, verb, rows)` makes
+  the box, hangs it from its control's near edge, and gives both verbs the
+  same dismissal — the verb closes what it opened, another verb replaces it,
+  Escape closes it, and `buildPage()` closes it. That last one was the real
+  defect: a page switch used to tear the popover's node out of the DOM and
+  leave `pop` pointing at it.
+- Rows are named values, never controls. v0 reports what the artboard can
+  hold; placing a part belongs to the editor change.
+- An eleventh verdict, `part`, reads the rows back against `parts()` in order,
+  presses the verb again to close, closes it with a dispatched Escape, crosses
+  to Logic to find the popover gone and the verb absent, and returns to Design
+  with the list standing for the static audit.
+- `audit.py` gained the insert block: the named control, the popover under the
+  toolbar, each row a single capitalised noun, no name twice, the row count
+  equal to what the grammar can be spoken as (`sayable()` reads `enum
+  NodeKind` and `enum Dir` from `kernel/ir/Ir.hx`), and every kind the
+  document shows offered. All five failed by name on a mutated DOM.
+- The fix is load-bearing: with `close()` taken back out of `buildPage()` the
+  served verdict read `part: no` while `frame` and `dev` stayed `ok`.
+  Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL lines — workspace
+  1562/0, tokens 80/0, projection 248/0, first render 15.3 ms, lint clean over
+  `ui/`. `openspec validate workspace --strict` valid. Next unit: 3.5, the
+  Inspector panel with its toolbar toggle.

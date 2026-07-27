@@ -165,6 +165,7 @@ class Shell {
       case "Inspector": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M9.5 2.5v11"/>';
       case "Palette": '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>';
       case "Half": '<rect x="2.5" y="2.5" width="11" height="5.5" rx="1"/><path d="M2.5 13.5h11"/>';
+      case "Insert": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M8 5.5v5"/><path d="M5.5 8h5"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -191,6 +192,25 @@ class Shell {
     var ks = Reflect.fields(Reflect.field(Reflect.field(tk, "workbench"), "frame"));
     ks.sort(function(a, b) return frameSize(a).w - frameSize(b).w);
     return ks;
+  }
+
+  // One sample per NodeKind constructor, both stack directions. The Insert
+  // list is these samples spoken by Say, so it carries the words the Layers
+  // rows carry and nothing the grammar cannot hold. A constructor added to
+  // the IR fails Say's switch to compile; a sample missing here fails the
+  // workspace test against the constructor set.
+  public static final samples: Array<NodeKind> = [
+    NStack(DV, Within, []), NStack(DH, Within, []),
+    NText(""), NButton("", AIncr("")), NInput("", "")
+  ];
+
+  public static function parts(): Array<String> {
+    var out: Array<String> = [];
+    for (k in samples) {
+      var w = Say.kind(({id: "", k: k} : Node));
+      if (out.indexOf(w) < 0) out.push(w);
+    }
+    return out;
   }
 
   public static function logic(rt: Rt): Array<Array<String>> {
@@ -296,6 +316,7 @@ class Shell {
           buildPage();
         }
       });
+    out.push({name: "Insert", key: "", run: insert});
     out.push({name: "Publish", key: "", run: toggle});
     return out;
   }
@@ -405,6 +426,9 @@ class Shell {
   }
 
   static function buildPage(): Void {
+    // A popover is anchored to the toolbar, so the toolbar's rebuild takes it
+    // with it — closed here, never left standing as a node off the page.
+    close();
     workspace.innerHTML = "";
     layers = null;
     props = null;
@@ -420,6 +444,14 @@ class Shell {
     t.appendChild(brand);
 
     if (st.page != PLogic) t.appendChild(preset());
+
+    // Insert offers what the artboard can hold, so it stands on the page that
+    // draws the artboard. Logic gets Run and Motion gets Play (section 4/5).
+    if (st.page == PDesign) {
+      var add = ctl("ctl cmd add", "Insert");
+      add.onclick = function(e) { e.stopPropagation(); run("Insert"); };
+      t.appendChild(add);
+    }
 
     t.appendChild(pin(side[0], false));
 
@@ -540,16 +572,56 @@ class Shell {
     return l.protocol + "//" + l.host + l.pathname;
   }
 
-  static function toggle(): Void {
-    if (pop != null) { close(); return; }
-    pop = el("div", "pop");
+  // One popover stands at a time, under the toolbar and beside the control
+  // that opened it: a second press of that control closes it, another verb
+  // replaces it. The rows are written by the caller after the box is made,
+  // so both verbs share the box, the placement and the dismissal.
+  static function popover(cls: String, verb: String, rows: Void->Void): Void {
+    var same = pop != null && pop.classList.contains(cls);
+    close();
+    if (same) return;
+    pop = el("div", "pop " + cls);
     pop.onpointerdown = function(e) e.stopPropagation();
-    grade("View", clip(url()), true);
-    grade("Remix", "—", false);
-    grade("App", "—", false);
-    
+    rows();
     var t = Browser.document.querySelector(".top");
-    if (t != null) t.appendChild(pop);
+    if (t == null) return;
+    t.appendChild(pop);
+    // It hangs from the control's near edge: left-aligned while the control
+    // stands in the left half of the toolbar, right-aligned past it, so a
+    // popover never runs off the side the control sits against.
+    var b: Element = cast t.querySelector("." + verb);
+    if (b == null) return;
+    var box = t.getBoundingClientRect();
+    var at = b.getBoundingClientRect();
+    if (at.left - box.left <= box.width / 2) {
+      pop.style.left = b.offsetLeft + "px";
+      pop.style.right = "auto";
+    } else {
+      pop.style.right = (box.right - at.right) + "px";
+      pop.style.left = "auto";
+    }
+  }
+
+  static function toggle(): Void {
+    popover("share", "pub", function() {
+      grade("View", clip(url()), true);
+      grade("Remix", "—", false);
+      grade("App", "—", false);
+    });
+  }
+
+  // The parts the grammar can hold, named the way the Layers rows name them.
+  // v0 reports the list; a row is a value, never a control that does nothing.
+  static function insert(): Void {
+    popover("ins", "add", function() {
+      for (p in parts()) {
+        var row = el("div", "prow");
+        var k = el("span", "pk");
+        k.textContent = p;
+        row.appendChild(k);
+        pop.appendChild(row);
+      }
+    });
   }
 
   static function grade(g: String, v: String, act: Bool): Void {
@@ -580,7 +652,7 @@ class Shell {
     var t: Element = cast e.target;
     // The verb's own icon and word are inside the button, so the test is the
     // control the click landed in, never the element it landed on.
-    if (!pop.contains(t) && t.closest(".pub") == null) close();
+    if (!pop.contains(t) && t.closest(".pub, .add") == null) close();
   }
 
   static function copy(): Void {
@@ -908,6 +980,25 @@ class Shell {
     close();
     copy();
     var act = Browser.document.getElementById("url").textContent != "";
+
+    // Insert offers the parts the grammar holds: one row per kind Say can
+    // name, in the order the algebra gives them. The verb closes what it
+    // opened, Escape closes it, and the page it stands on takes it away —
+    // the popover is chrome anchored to the toolbar, never a second surface.
+    run("Insert");
+    var part = named() && pop.classList.contains("ins");
+    run("Insert");
+    part = part && pop == null;
+    run("Insert");
+    esc();
+    part = part && pop == null;
+    run("Insert");
+    run(pageName(PLogic));
+    part = part && pop == null && Browser.document.querySelector(".top .add") == null;
+    run(pageName(PDesign));
+    run("Insert");
+    part = part && named();
+
     put("swap", swap);
     put("press", press);
     put("pop", okPop);
@@ -918,6 +1009,22 @@ class Shell {
     put("low", low);
     put("frame", frame);
     put("dev", devd);
+    put("part", part);
+  }
+
+  // The popover reports the parts rather than holding a list of its own: its
+  // rows are Shell.parts(), in that order and no others.
+  static function named(): Bool {
+    if (pop == null) return false;
+    var ks = pop.querySelectorAll(".prow .pk");
+    var got = [for (i in 0...ks.length) (cast ks.item(i) : Element).textContent];
+    return got.join(",") == parts().join(",")
+      && pop.querySelectorAll(".prow").length == parts().length;
+  }
+
+  static function esc(): Void {
+    Browser.window.dispatchEvent(
+      new js.html.KeyboardEvent("keydown", cast {key: "Escape", bubbles: true}));
   }
 
   // The dropdown reports the preset rather than holding a copy of it: the

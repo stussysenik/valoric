@@ -26,6 +26,7 @@ class TestShell {
     modes();
     press();
     slots();
+    inserts();
     vocab();
 
     Sys.println('$passed passed, $failed failed');
@@ -266,6 +267,34 @@ class TestShell {
     for (t in ticks)
       assert(t.split(" ")[1] == "ms" && Std.parseInt(t) != null,
         'ruler tick "$t" is a real time value');
+  }
+
+  // The insert list is the grammar spoken by Say, not a list beside it: one
+  // sample per NodeKind constructor, every offered word a word the Layers
+  // rows can carry, and every kind the golden document holds offered.
+  static function inserts() {
+    var ctors = Type.getEnumConstructs(NodeKind);
+    var covered = [for (k in Shell.samples) Type.enumConstructor(k)];
+    for (c in ctors)
+      assert(covered.indexOf(c) >= 0, 'the insert list holds no sample for a node kind');
+    assert(Shell.samples.length >= ctors.length,
+      "the insert samples are fewer than the kinds the grammar declares");
+
+    var ps = Shell.parts();
+    assert(ps.length > 0, "the insert list offers nothing");
+    for (p in ps) {
+      law(p);
+      assert(ps.indexOf(p) == ps.lastIndexOf(p), 'the insert list names "$p" twice');
+    }
+    var rt = Eval.init(Golden.doc());
+    for (n in Project.order(rt.app))
+      assert(ps.indexOf(Say.kind(n)) >= 0,
+        'the document holds "${Say.kind(n)}" and the insert list does not offer it');
+
+    assert(Shell.glyph("Insert").indexOf("<svg") == 0, "the insert verb has no icon");
+    assert(Shell.glyph("Insert").indexOf("fill=") < 0 && Shell.glyph("Insert").indexOf("#") < 0,
+      "the insert icon carries a colour of its own");
+    assert(Shell.chrome.indexOf("Insert") >= 0, "Insert is not in the chrome string set");
   }
 
   static function law(s: String) {
