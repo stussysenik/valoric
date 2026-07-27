@@ -58,19 +58,19 @@
   },
   "blocked": false,
   "next": [
-    "0 STUDENT — workspace/tasks.md: 17 open Haxe tasks, D24 agreed 2026-07-27 (0.1 gate SATISFIED; section 1 tokens and section 2 shell closed: 1.1, 2.1, 2.2, 2.3, 2.4; section 3 CLOSED: 3.1, 3.2, 3.3, 3.4, 3.5; section 4 open at 4.1, 4.2, 4.3 done). Resume at 4.4 (Run verb in the Logic toolbar), one task per unit, in file order.",
-    "1 TEACHER — studio proposal written (D28: project store, per-project preview, durable generation as a ledger projection, span-scoped determinism). Needs the positioning-interfaces scholar pass BEFORE its first spec; proposal-only so openspec --strict fails by design, like golem/data. Sequencing risk recorded: ship is specced against a single implicit document and must not harden before project.",
-    "2 TEACHER — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)",
-    "3 STUDENT — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.",
-    "4 STUDENT — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green",
-    "5 STUDENT — ship/tasks.md: 8 tasks, Haxe-retargeted, gate ship_retarget green",
-    "6 TEACHER — data spec (D18 unlock: aggregate type, the single unblock for the todos/Trello corpus)"
+    "0 STUDENT — data/tasks.md: 29 Haxe tasks, spec written 2026-07-27, openspec validate --strict VALID. D18's single unlock (aggregate type). Highest importance under D30: it changes the IR SCHEMA, and the fidelity hierarchy puts schema above kernel above projections, so it is the one change that gets more expensive the longer it waits. Two spec-shaping calls made in the spec and open to veto: MAX_DEPTH = 4, and the five-document corpus adopted as a standing instrument.",
+    "1 STUDENT — workspace/tasks.md: 17 open Haxe tasks, D24 agreed 2026-07-27 (0.1 gate SATISFIED; section 1 tokens and section 2 shell closed: 1.1, 2.1, 2.2, 2.3, 2.4; section 3 CLOSED: 3.1, 3.2, 3.3, 3.4, 3.5; section 4 open at 4.1, 4.2, 4.3 done). Resume at 4.4 (Run verb in the Logic toolbar), one task per unit, in file order.",
+    "2 TEACHER — studio proposal written (D28: project store, per-project preview, durable generation as a ledger projection, span-scoped determinism). Needs the positioning-interfaces scholar pass BEFORE its first spec; proposal-only so openspec --strict fails by design, like golem. Sequencing risk recorded: ship is specced against a single implicit document and must not harden before project.",
+    "3 TEACHER — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)",
+    "4 STUDENT — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.",
+    "5 STUDENT — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green",
+    "6 STUDENT — ship/tasks.md: 8 tasks, Haxe-retargeted, gate ship_retarget green"
   ],
   "research": "done 2026-07-27 — DOCS/READINGS.md distilled (3 new entries: Resolve page model, Onlook editor anatomy, Device frames as production-app signifier); evidence in DOCS/STUDY-tldraw.md + DOCS/STUDY-canvas-class.md; scholar role in CLAUDE.md. Key finding: class invariant kills Run-as-page (preview always live). 4 entries still queued in READINGS.md (Cooper, Tidwell, Apple HIG, Tufte + 3 screenshot refs).",
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T14:10+0200",
+  "updated": "2026-07-27T14:35+0200",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow). REFERENCE 2026-07-27 (user): 2001: A Space Odyssey added to the D24 reference set as a fidelity/restraint register — achromatic instrument panels, one colour for state, typography as chrome, zero decoration. Fidelity reference only; those were non-interactive film props, so take the register and density, never the staticness.",
   "branch": "night/2026-07-27",
   "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required",
@@ -127,7 +127,8 @@
     "The task-4.3 alternative affordance — a half-height button on the preview — was deliberately not built (the toolbar toggle is reachable from every harness). If the user wants it, it is a phalf-style session field and a .peek .half control, not a rewrite.",
     ".graph lost `height: 100%` in 4.3 and gained `min-height: 0`: it is flex:1 beside the preview, so a definite height would overflow the centre instead of yielding the preview's box.",
     "2026-07-27 runner: night.sh now runs each unit under MAX_MIN (default 25) and kills at the wall; stalls counted apart from failures/idles, three consecutive stop the run. A dirty tree at iteration start is a killed unit's corpse — adopt it (loop.md). Watch window is zellij: `zellij -s night -n tasks/night.kdl`; `-n` is required because --layout with --session is a silent exit-0 no-op.",
-    "2026-07-27 migration: DOCS/HANDOFF.md is the runbook. Git hooks vendored to tasks/hooks/ — they live at core.hooksPath outside the repo and do NOT migrate; commit-msg enforces the <=100-char rule the loop depends on."
+    "2026-07-27 migration: DOCS/HANDOFF.md is the runbook. Git hooks vendored to tasks/hooks/ — they live at core.hooksPath outside the repo and do NOT migrate; commit-msg enforces the <=100-char rule the loop depends on.",
+    "2026-07-27 D30: automation only when tasks are ready; otherwise spec by spec by importance. Loop-eligible now: data (29), workspace (17), editor (33), scale (6). NOT eligible: golem/studio (proposal-only, strict FAIL by design) and ship (strict OK but specced against a single implicit document while D28 needs many projects — building it before studio's project store buys a rewrite)."
   ],
   "accounting": {
     "measured": "2026-07-27T13:51 — workspace 4.3 closed; counts decremented from the 05:40 measurement, not re-measured from files",
