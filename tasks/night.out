@@ -1,3 +1,149 @@
 night run: branch=night/2026-07-27 model=opus units=0 budget=$8/unit
 permissions are skipped for this run — the loop can run any command in this repo
 night run ended after 0 units — 3 commits on night/2026-07-27
+night run: branch=night/2026-07-27 model=opus units=1 budget=$8/unit
+permissions are skipped for this run — the loop can run any command in this repo
+--- unit 1/1 2026-07-27T03:58+0200 @ a30df4f9a7df350657919869f6de35b205dc591a
+One unit done and committed as `21ad152`; stopping here per the loop contract.
+
+- **Unit**: workspace task 1.1 (tokens). The D24 token set — `workbench.rail` default/icon-only, `page.{design,logic,motion}.{toolbar,panel1,panel2}`, `frame.{phone,tablet,desktop}`, `timeline.{min,max}`, `modes` kept and `pages` absent — was already complete in baseline `3942d66`, shipped ahead of its checkbox, so the unit verified instead of re-authoring.
+- **Gate observed this iteration**: `ds/verify_ds.sh` green on all three steps (canonical round-trip, deterministic emission, lint), and the emission run left `ds/valoric.css` byte-unchanged.
+- **Recorded**: `tasks.md` 1.1 checked with the provenance line, `state.json` gate text replaced with what was actually observed, accounting corrected to 76 open / 33 done / workspace 29, one `session.log` line, one `todo.md` §Review entry.
+- **Carried for successors**: an unchecked box is not evidence of missing work — inspect the live artifact before authoring, since the baseline commit runs ahead of the task file.
+- **Next unit is workspace 2.1** (replace `ui/Shell.hx` with the bottom-rail page switcher); `state.json.updated` notes the clock reads 03:59 local, earlier than the 04:40 arm stamp, so file order stays authoritative over timestamps.
+unit 1 committed 21ad152 chore: workspace 1.1 tokens verified green
+night run ended after 1 units — 6 commits on night/2026-07-27
+night run: branch=night/2026-07-27 model=opus units=40 budget=$8/unit
+permissions are skipped for this run — the loop can run any command in this repo
+--- unit 1/40 2026-07-27T04:02+0200 @ 225833dc02fefb9aa0850b427169c2baef5b1cee
+Unit complete, committed, stopping here.
+
+**workspace 2.1 — bottom-rail page switcher** (wave 4, `blocked: false`, honoured file order after 1.1)
+
+- **The code already existed.** Baseline `3942d66` shipped the rail ahead of its checkbox — `footer.rail` appended to `#wb` once and never rebuilt, three `PageKind` tabs plus `Publish` (the spec's fourth control is a popover, not a page), `buildPage()` clearing only the workspace above it. Per the carry rule I inspected before authoring, so the unit closed the **gate**, not the code.
+- **Three proofs added**, because 2.1's claims were untested: `TestShell.carry()` drives all six session fields to non-default values and asserts each survives every page switch (only `sel` was checked before); the in-page `swap` verdict now asserts the rail is the *same node* with its four controls while `workspace.innerHTML` differs across each transition; `audit.py` asserts the rail's four labels in order.
+- **Gate green**: `ui/verify_canvas.sh` → ALL GATES PASSED, workspace **1307/0**, audit printed `rail: Design, Logic, Motion, Publish`.
+- **One record corrected**: `workspace_shell` carried `1774/0`; this tree produces `1285/0` pre-unit, and `git diff 3942d66 HEAD -- ui/ ds/` is empty with `TestShell.hx` untouched since baseline — that number was never reproducible. The coverage it described is real and still green; only the count was wrong. Same failure class as the earlier `ship_retarget` correction, so I added a carry line: re-measure any count before citing it.
+- **Recorded and committed**: `state.json` (task, gate, next → 2.2, accounting 29→28 open, two carry lines), `session.log`, `todo.md` §Review; commit `db0cf9f` on `night/2026-07-27`. Runner logs `tasks/night.out` / `night.nohup.out` left unstaged — this iteration didn't write them.
+
+Flagging one thing for the next unit rather than silently absorbing it: the closed 2.1 box means the rail's *structure* holds — buttons are still text, and rail height isn't yet bound to the `workbench.rail` tokens. Both are task 2.2, which is where the pre-existing `Icons Only` right-click mode also lands.
+unit 1 committed db0cf9f feat: workspace 2.1 rail gate: session carry, rail node survives swap, four labels audited
+--- unit 2/40 2026-07-27T04:06+0200 @ db0cf9feaeea67902711f07b966593b32816382e
+Unit complete and committed as `cc6b5e5`. Stopping here per the loop contract.
+
+**workspace task 2.2 — rail buttons as labelled icons, icons-only on right-click, heights from `workbench.rail`**
+
+- **Icons**: `Shell.glyph()` returns one stroke-only SVG per rail control, keyed by that control's own label so the mark and the word can't name different things — no fill, no colour of its own; size from `--space-between-groups`, stroke from `--hairline-w`, so each icon inherits its control's four states rather than carrying a second palette.
+- **Icons-only**: `words: Bool` joins the session state (carried by `go`/`select`/`resize`/`resizeR`); a `contextmenu` listener flips it and `syncRail()` swaps a class on the *same* rail node — collapsing is never a rebuild, so the 2.1 "rail survives the swap" invariant holds. Heights: `.rail` → `var(--wb-rail)` (56), `.rail.icons` → `var(--wb-rail-icon-only)` (40).
+- **Proof, not assertion**: a fifth self-test verdict `dense` right-clicks the served rail and *measures* both heights against `Tok.rail()`, so a stylesheet drifting from the token set fails the gate. `audit.py` gained two structural checks (an icon in every rail control; both heights bound to the token vars) — both were run against a mutated DOM and failed by name, since a check that can't fail proves nothing.
+- **Gate**: `ui/verify_canvas.sh` ALL GATES PASSED — workspace 1330/0, tokens 80/0, projection 248/0, first render 13.7 ms, lint clean over `ui/`. Recorded in `state.json` (new `workspace_rail` gate, `workspace_shell` re-measured), `session.log`, `todo.md`. The face verdict stays yours — the loop marks no visual gate passed. Next unit: workspace 2.3.
+unit 2 committed cc6b5e5 feat: workspace 2.2 rail icons: token heights, icons-only on right-click, dense verdict
+--- unit 3/40 2026-07-27T04:14+0200 @ cc6b5e54339517f2721e7555460756fcaf4bb5e5
+Unit complete and committed. Stopping here as instructed.
+
+**workspace task 2.3 — per-page toolbars, panel toggles as labelled icons** (`b781b15` on `night/2026-07-27`)
+
+- **Toolbar is now the page's own.** `Shell.panes(p)` is the single table of each page's two side panels (Design/Motion `Layers`+`Inspector`, Logic `Palette`+`Inspector`); the toolbar toggle, panel title and resize separator are three renderings of that one pair. Each toolbar binds its own height (`.top.design` → `var(--wb-page-design-toolbar)`, likewise logic/motion), which makes the `workbench.page` tokens load-bearing instead of merely emitted.
+- **Toggles are the rail's control kind**, built by the same `ctl()` — icon + `.word`, `aria-pressed` carrying panel state — so toolbar and rail read as one register.
+- **Panel visibility moved into the page**: `leftOpen`/`rightOpen` became per-page arrays `lopen`/`ropen` behind `shown()`/`show()`, and the five state mutators collapsed onto one `dup()` literal, so a field added to `St` that a mutator would drop now fails to compile rather than resetting on a page switch.
+- **Gate**: `ui/verify_canvas.sh` exit 0, zero FAIL lines, ALL GATES PASSED — workspace 1414/0 (was 1330/0), tokens 80/0, projection 248/0, first render 14.6 ms. A sixth self-test verdict `keep` drives the toggle across Design → Logic → Design on the served page and reads computed transition/animation on `.pane`/`.top`; the four new `audit.py` checks were each run against a mutated DOM and failed by name. No visual gate marked passed — the face verdict is still yours.
+- **Two seams left open by design**, both recorded in `state.json.carry`: Logic's `Palette` stands with zero rows until task 4.1 fills it, and the frame preset is absent on Logic until its device preview lands in section 4 rather than shipping a control that changes nothing.
+
+Next unit per `state.json.next`: workspace 2.4 (panel half-height toggle, adjacent regions reflow within one frame).
+unit 3 committed b781b15 feat: workspace 2.3 per-page toolbars: panel toggles as icons, state per page
+--- unit 4/40 2026-07-27T04:24+0200 @ b781b157ba4efb6e1fc78f711cde7c8504c9d8c6
+Unit complete and committed. Stopping here as the loop contract requires.
+
+**workspace task 2.4 — panel half-height toggle** (`5315a3c`)
+
+- **State**: `St` gained `lhalf`/`rhalf` beside `lopen`/`ropen` — one entry per page per side, read via `halved()`, written via `halve()`, copied by the single `dup()` literal, so the new field is carried across page switches by construction.
+- **Control**: the toggle is a `ctl()`-built labelled icon (`Half`) at the top-right of each panel's title row, `aria-pressed` reporting which height it stands at; the panel name moved into a `.pt` span so the inspector's title rewrite no longer deletes the control beside it.
+- **Reflow**: `syncHalf()` swaps one class on the panel and on the separator beside it (no rebuild, the rail's collapse law applied to panels); one CSS rule takes both to half the body height. Separators now carry the side they divide (`.grip.l`/`.grip.r`) so a separator never stands where nothing meets.
+- **Proof**: new `low` self-test verdict measures panel and separator straight after the click — full, then both halved, no transition/animation, Logic untouched, Design still halved on return, height restored. Four new `audit.py` checks each failed by name on a mutated DOM, and `low` was separately shown to read `no` when `.grip.half` is dropped from the rule, so the measurement isn't vacuously true. `ui/verify_canvas.sh`: **ALL GATES PASSED**, zero FAIL lines — workspace 1455/0, tokens 80/0, projection 248/0, first render 17.5 ms.
+
+Section 2 (Shell) is now closed; `state.json.next` resumes at task 3.1. The face verdict stays yours — no visual gate was marked passed.
+unit 4 committed 5315a3c feat: workspace 2.4 panel half-height: toggle per panel, separator follows, state per page
+--- unit 5/40 2026-07-27T04:34+0200 @ 5315a3cc7941c1814886d0a5ac890747ca01d07c
+Unit complete — one unit, committed, stopping here.
+
+**workspace 3.1 — Layers panel** (`6d462ec`)
+
+- **The gap was the highlight, not the rows.** Rows via `Say`, their kinds/values, the `aria-current` styling and the toolbar toggle were already standing (baseline carries artifacts ahead of their checkboxes). But `buildPage()` ended at `fill()` = `tree() + inspect()` and never re-marked, so every rebuild — panel toggled, page returned to, preset changed — dropped the highlight and left the strip's `sel`/`cnt` stale while `st.sel` still held the node.
+- **Fix:** `mark()` folded into `fill()`, making it the one refresh; the two sites that carried `mark()` beside `fill()` (Reset, press path) dropped their copy. `ui/Shell.hx:651`.
+- **Proven load-bearing, not decorative:** with `mark()` taken back out, the gate exits 1 — `selftest rows: no`, `0 marked`, `strip counts 0 layers against 3 rows`. Restored, it exits 0.
+- **New coverage:** served verdict `rows` clicks the first row (the root stack — selection only, nothing pressable fires) and re-reads the mark after each of the two rebuilds that discard the rows; `lit()` asserts one marked row, that it is the chosen row, and that the strip names the kind the row shows; `counted()` binds the panel's walk to `Project.order` via row count == `#cnt`. `audit.py` gains four static checks, each shown failing by name on a mutated DOM.
+- **Gate:** `ui/verify_canvas.sh` exit 0, zero FAIL, ALL GATES PASSED — workspace 1455/0, tokens 80/0, projection 248/0, first render 17.8 ms, 3 layer rows; `openspec validate workspace --strict` valid. Unit count is unchanged at 1455/0 because this unit's coverage is served-page and static-DOM, not new `TestShell` asserts. The face verdict stays yours; next unit is 3.2, the device frame.
+unit 5 committed 6d462ec feat: workspace 3.1 layers: selection mark survives rebuild, rows verdict, four audit checks
+--- unit 6/40 2026-07-27T04:40+0200 @ 6d462ec8eed5cbc13b9f9dae11abf7c867cf2206
+One unit done and committed on `night/2026-07-27` — workspace task 3.2, the device frame.
+
+- **The gap was a real defect, not missing markup**: the frame, label and canvas shipped in baseline `3942d66`, but the label stood *inside* `.device-frame`, so chrome sat inside the frame's boundary and the running app drew at 1438×873 against a 1440×900 device token.
+- **Fix**: the label moved into a `.stage` column above the frame; the boundary now holds the app alone, at the size `workbench.frame.<preset>` names.
+- **Proof, all three of the task's claims measured on the served page** — new `frame` verdict: box against `frameSize()`, label above the frame's top edge, canvas reaching the inner edge without crossing it with `overflow: hidden` computed, and frame area strictly greater than every other region (dominance measured, not asserted); plus three static `audit.py` checks binding the frame's size to `ds/tokens.json`.
+- **Every new check shown failable**: three mutated-DOM runs failed by name, and with the label put back inside the frame the served verdict read `no`. `ui/verify_canvas.sh` exit 0, zero FAIL lines — workspace 1455/0, tokens 80/0, projection 248/0, first render 21.6 ms; `openspec validate workspace --strict` valid.
+- **Raised for you, not settled**: the spec scenario names a 1200×900 desktop frame while the gate-green token is 1440×900 — recorded in `state.json.carry` and inherited by task 3.3. Stopping here as instructed.
+unit 6 committed 5382d8f feat: workspace 3.2 device frame: label above the boundary, app at token size, frame verdict
+--- unit 7/40 2026-07-27T04:47+0200 @ 5382d8fc200c8f92abd9c50f5230fb136710bc55
+Unit complete, committed, stopping here as the contract requires.
+
+**workspace 3.3 — device preset dropdown** (`ba51a74`)
+
+- **The gap wasn't the dropdown** — it, its three devices and the Desktop default had shipped in baseline `3942d66`. Underneath, the `onchange` wrote `st.frame` in place: the one session field with no mutator, off the `dup()` copy path, absent from `commands()`, and unproven — the existing `frame` verdict reads `st.frame` for its own expected box, so a swap that moved neither state nor DOM passed it.
+- **Fix**: `Shell.dev(s, key)` on the copy path, and the three devices as entries in `commands()`, so the dropdown renders a named command (`run("Phone")` works from any harness) instead of reimplementing it. `devs()` derives the option list *and* its Phone/Tablet/Desktop order from `ds/tokens.json` sorted by width, and `audit.py`'s `ladder()` does the same — the ladder is derived, so a device added to the tokens appears everywhere with no list to keep in step.
+- **Proof**: a ninth served verdict `dev` runs the command per device and asserts the state took the key, the dropdown reads it back over one option per token, and `framed()` holds (box at that device's token pair, under that device's name), then crosses to Motion and back to show the preset is workspace state. Three new static audit checks all failed by name on a mutated DOM, and with `dev()` returning the old key `selftest dev: no` while `selftest frame: ok` stayed green — the exact gap it closes.
+- **Gate observed this iteration**: `ui/verify_canvas.sh` exit 0, zero FAIL lines, ALL GATES PASSED — workspace 1455/0, tokens 80/0, projection 248/0, first render 20.2 ms; `openspec validate workspace --strict` valid. No visual gate was marked passed — the face is still yours to judge.
+- **Open, unchanged and still yours**: the spec scenario names a 1200×900 desktop frame while `workbench.frame.desktop` is 1440×900; both gates read the token. Next unit is 3.4, the Insert button with its popover.
+unit 7 committed ba51a74 feat: workspace 3.3 device preset: named command on the copy path, ladder from tokens
+--- unit 8/40 2026-07-27T04:54+0200 @ ba51a74dde6f3dda632a248f67dde17c66d1b2b1
+One unit done, recorded, and committed as `c0dca35`. Stopping here as instructed.
+
+**workspace 3.4 — Insert button with popover**
+
+- **The verb is a named command.** `Insert` is an entry in `commands()`, so the toolbar control is a rendering of it and `run("Insert")` opens the list from any harness — same law 3.3 applied to the device presets.
+- **The part list is derived, not written.** `Shell.parts()` speaks one sample per `NodeKind` constructor through `Say.kind`, so `Column, Row, Label, Button, Field` is the grammar's own vocabulary — the same words the Layers rows carry — and a kind added to `kernel/ir/Ir.hx` with no sample fails the workspace test by name.
+- **The real defect this unit found:** a page switch tore the popover's node out of the DOM and left `pop` pointing at it, so the next Escape or press acted on a node off the page. `popover(cls, verb, rows)` now gives Publish and Insert one box, one placement (anchored to its control's near edge) and one dismissal, and `buildPage()` closes it.
+- **Proof:** new served verdict `part` (rows against `parts()` in order, verb closes what it opened, Escape closes it, Logic has neither popover nor verb) plus five static `audit.py` checks whose expected row count is recomputed in Python from `enum NodeKind`/`enum Dir`. All five failed by name on a mutated DOM; with `close()` removed from `buildPage()` the served verdict read `part: no` while `frame` and `dev` stayed `ok`.
+- **Gate:** `ui/verify_canvas.sh` exit 0, zero FAIL, ALL GATES PASSED — workspace 1562/0 (107 new asserts), tokens 80/0, projection 248/0, first render 15.3 ms; `openspec validate workspace --strict` valid. Rows are inert values in v0 — placing a part belongs to the editor change, and the face itself is still the user's judgment. Next unit: 3.5, the Inspector panel.
+unit 8 committed c0dca35 feat: workspace 3.4 insert verb: one popover mechanism, part list spoken from the grammar
+--- unit 9/40 2026-07-27T05:04+0200 @ c0dca35ef020b18d8a51787be37384890100da3d
+Unit complete — stopping here as instructed.
+
+**workspace 3.5 — Inspector panel** (commit `0d1df01`, branch `night/2026-07-27`)
+
+- **Gap found:** rows, creation fallback and the toolbar toggle had already shipped; the panel's *name* had not. The right pane was built with the creation's name as its title and `inspect()` rewrote it to the selected kind on every refresh — so the panel that `panes()`, its toolbar toggle and its separator all call `Inspector` never carried that word, while the subject was already reported by the status strip's `#sel`. Fixed: the pane takes `side[1]` exactly as the left takes `side[0]`; `inspect()` writes rows only.
+- **Served proof** — new `prop` verdict: a pointerdown on empty artboard clears the selection and the rows fall back to `Say.app` (the creation, never blank); a layers row swaps them to `Say.rows` for that node, pair by pair and by count; the values block holds no `button`/`input`/`select`/`a` (read-only measured, not asserted); the Inspector toggle closes and reopens the panel with the same rows; Logic shows the same rows under the same name, Design again on return.
+- **Static proof** — `audit.py` inspector block, expectation derived from the DOM: the panel's word equals its toolbar toggle's label, a name and a value per row, well-formed row count equal to the `.prop` count, row names nouns ≤32 chars, no control among the values. All five fail by name on a mutated DOM; the count check was added after mutation showed a value-less row falling out of the regex unseen. The fix was shown load-bearing twice (`prop: no` under both the title revert and a forced always-creation `inspect()`).
+- **Gates observed this iteration:** `ui/verify_canvas.sh` exit 0, zero `FAIL`, ALL GATES PASSED — workspace 1562/0, tokens 80/0, projection 248/0, first render 21.6 ms; `openspec validate workspace --strict` valid. Recorded in `state.json` (new gate `workspace_inspector`, three carry notes), `session.log`, `todo.md §Review`.
+- **One warning to note:** the pre-commit hook now flags `ui/tests/audit.py` at 501 lines against its 500 soft cap (warning only, commit landed). Section 3 is closed; next unit is 4.1, the Logic Palette rows.
+unit 9 committed 0d1df01 feat: workspace 3.5 inspector: panel named by panes(), rows are the selection read back as values
+--- unit 10/40 2026-07-27T05:14+0200 @ 0d1df0169b3ce3e83ba4dc519dd9b37c7ce5cad6
+Unit closed and committed — stopping here as the contract requires.
+
+- **Unit:** workspace 4.1, Logic Palette rows — the seam 2.3 left by name: the Logic left panel was named, toggleable and resizable but stated nothing, because `buildPage()` bound the rows block only for `Layers`.
+- **Change:** its rows are `Shell.parts()` written once at build by `cats(rows)` — the same derivation the Insert verb reads, so one vocabulary feeds two surfaces; rows are nouns only (`div.cat` › `span.pk`), read-only by construction, and `quiet()`/`pt()` now take a side so the left panel is measured by the inspector's own helpers.
+- **Proof:** new served verdict `cat` (rows equal `parts()` in order and count, panel named from `panes()[0]`, no control among rows, survives the toggle and the page round-trip, zero `.cat` on Design) plus one static CSS check binding `.cat` to the shared `--wb-row` rule — failed by name on a mutated dump, and the fix shown load-bearing (`selftest cat: no` with the binding removed, while `part`/`prop` stayed ok).
+- **Gate:** `ui/verify_canvas.sh` exit 0, zero FAIL, ALL GATES PASSED — workspace 1562/0, tokens 80/0, projection 248/0, first render 20.2 ms; `openspec validate workspace --strict` valid.
+- **Recorded:** `state.json` (gate `workspace_palette`, next resumes at 4.2, three carry notes), one `session.log` line, `todo.md` §Review, committed as `eb14b6c` on `night/2026-07-27`. Next unit is workspace 4.2, the Logic node graph.
+unit 10 committed eb14b6c feat: workspace 4.1 palette: the logic panel states the grammar's parts, one derivation with insert
+--- unit 11/40 2026-07-27T05:21+0200 @ eb14b6cef81491b503ac249938f30cd0cd0c77e9
+Unit complete and committed — `63c087e`, one unit, nothing else started.
+
+**workspace 4.2 — the Logic node graph.** The centre region had been a `.graph` div whose lattice was a CSS `radial-gradient`: chrome drawing content, and the same lattice derived twice. It is now a canvas submitted to the backend the artboard uses.
+
+- **`Project.flow(rt)`** reads the logic as data — the values the document carries (named by `Say.thing`, read by `Eval.cellVal`), the parts that touch them, and one wire per relation whose direction comes off the grammar (an edge feeds a part; a press or a field writes a value). **`Project.graph()`** draws it on `Project.dots()`: values near column, parts far, wires under the boxes with a mark at the receiving end — direction from geometry, not a second colour. An empty document draws the lattice alone, so the empty state is structural with no word to remove.
+- **Proof.** Unit: `TestProject.logic()` (projection 248/0 → 284/0) — determinism, drawing is not an edit, every wire endpoint belongs to the document, a value both written and read, empty document at zero words and non-zero lattice; `plain()` now walks the graph's words. Served: new `wire` verdict — one `canvas.gv` at the region's box, named by its page, largest region on the page, no word or control inside, gone on Design, back on return. Golden: the graph frame joined `Golden.hx`, eval == js == cpp, fixture regenerated additively (0 lines removed).
+- **Failability shown, not claimed.** Both new `audit.py` CSS checks failed by name on mutated dumps (`the logic region paints itself in chrome: background`, `the logic region holds no drawn surface`); the empty-state assert failed when a word was pushed into the scene; and with the canvas taken back out the gate exits non-zero with `selftest wire: no` while `cat`/`prop`/`part` stay ok. Restored: `ui/verify_canvas.sh` exit 0, zero FAIL, ALL GATES PASSED — workspace 1562/0, tokens 80/0, first render 22.5 ms; `openspec validate workspace --strict` valid.
+- **Recorded**: `tasks.md` 4.2 checked, `state.json` (task, `workspace_graph`, `canvas_frame` re-measured, 6 carry entries, accounting 18 workspace open), `session.log`, `todo.md` §Review. Next unit is 4.3, the Logic device preview frame. One note for later: the pre-commit hook now warns that `ui/tests/audit.py` is 526 lines against its 500 soft cap.
+unit 11 committed 63c087e feat: workspace 4.2 logic graph: the region is a drawn scene, wires read off the grammar
+--- unit 12/40 2026-07-27T05:32+0200 @ 63c087ea8ff2ead73226204e4fa292375e986c03
+Unit complete and committed — stopping here as the loop contract requires.
+
+**workspace 4.3 — Logic device preview frame** (`e1ac2bc`)
+
+- **One frame, two sizes.** `screen(cls, w, h)` builds label + `.device-frame` + `.cvwrap` for both the artboard and the Logic preview, and the canvas is *the same node* in both — one scene, one submit, so the preview cannot disagree with the artboard.
+- **The scene is laid out at the device, not at the box.** The frame loop now projects at `frameSize(st.frame)`; `Backend.resize` sets the backing store while CSS sizes the element, so a 307×192 frame is that device downscaled rather than a second layout of the app. Presses are read in scene coordinates, so the preview is live and pressable. The artboard's numbers are unchanged (its box *is* the device).
+- **Small by law.** `peekSize()` = new `workbench.preview` token (192, on the lattice) at the device's proportion; the served verdict measures the graph still dominating.
+- **Collapse** is the toolbar toggle: `Preview` is a named command, `peek` an eleventh session field on the `dup()` copy path. The task's *alternative* half-height button was deliberately not built — recorded in the task text and `carry`, not narrowed silently. The frame preset now stands on Logic exactly when the preview does, closing the seam 2.3 left.
+- **Gates:** `ui/verify_canvas.sh` exit 0, zero FAIL, ALL GATES PASSED — workspace 1598/0 (+36), tokens 82/0, projection 284/0, first render 21.3 ms; `ds/verify_ds.sh` green; `openspec validate workspace --strict` valid. Three new failure modes proven by name on a mutated dump, and the fix shown load-bearing (`selftest peek: no` with the preview removed, while `wire`/`frame`/`cat` stay ok).
+
+Next unit per `state.json`: workspace 4.4, the Run verb in the Logic toolbar. Face judgment on the preview remains yours — no visual gate was marked passed.
