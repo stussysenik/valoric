@@ -26,9 +26,18 @@
 
 ## 2. Shell
 
-- [ ] 2.1 Replace `ui/Shell.hx`: bottom rail with four labelled icon
+- [x] 2.1 Replace `ui/Shell.hx`: bottom rail with four labelled icon
       buttons, page-switch swaps full layout above the rail, session state
-      preserved per page
+      preserved per page — structure had shipped in baseline `3942d66`
+      (`footer.rail` appended to `#wb` once, three `PageKind` tabs +
+      `Publish`, `buildPage()` rebuilds only the workspace above it). The
+      unit closed the gate, not the code: `carry()` in `TestShell` proves
+      `go()` carries all six session fields at non-default values across
+      every page; the live `swap` verdict now proves the rail is the same
+      node with its four controls while the region above it changes; the
+      audit asserts the rail's four labels in order. Icon glyphs and the
+      `workbench.rail` height binding are 2.2, not here. Gate 2026-07-27T04:05:
+      `ui/verify_canvas.sh` ALL GATES PASSED, workspace 1307/0
 - [ ] 2.2 `PageKind` enum (`PDesign`, `PLogic`, `PMotion`); rail buttons
       as labelled icons (icons+labels default, right-click → icons-only);
       rail height via `workbench.rail` tokens

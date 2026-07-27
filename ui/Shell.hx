@@ -605,11 +605,18 @@ class Shell {
     var doc0 = Ser.serializeApp(rt.app);
     tap("inc");
     tap("inc");
-    var swap = true;
+    // The rail is the one region a page switch may not touch: same node, same
+    // four controls, while everything above it is rebuilt.
+    var railNode = Browser.document.querySelector(".rail");
+    var swap = railNode != null;
     for (m in [PLogic, PMotion, PDesign]) {
+      var above = workspace.innerHTML;
       run(pageName(m));
       swap = swap
-        && st.sel != null && (st.sel : String) == "inc";
+        && st.sel != null && (st.sel : String) == "inc"
+        && Browser.document.querySelector(".rail") == railNode
+        && railNode.querySelectorAll(".ctl").length == 4
+        && workspace.innerHTML != above;
     }
     var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
     run("Publish");

@@ -18,6 +18,7 @@ class TestShell {
 
   static function main() {
     switching();
+    carry();
     sizes();
     modes();
     press();
@@ -42,6 +43,31 @@ class TestShell {
 
     s = Shell.select(s, null);
     assert(s.sel == null, "empty space clears the selection");
+  }
+
+  // Every session field survives a page switch, not the selection alone: a
+  // field dropped from go() leaves the switched-to page at its default.
+  static function carry() {
+    var s = Shell.select(Shell.start(), "inc");
+    s = Shell.resize(s, Tok.dock("min"));
+    s = Shell.resizeR(s, Tok.dock("max"));
+    s.leftOpen = false;
+    s.rightOpen = false;
+    s.frame = "phone";
+
+    for (p in [PLogic, PMotion, PDesign]) {
+      var g = Shell.go(s, p);
+      var w = Shell.pageName(p);
+      assert(g.page == p, 'the switcher reached $w');
+      assert((g.sel : String) == "inc", '$w lost the selection');
+      assert(g.left == Tok.dock("min"), '$w lost the left dock width');
+      assert(g.right == Tok.dock("max"), '$w lost the right dock width');
+      assert(!g.leftOpen, '$w reopened the left panel');
+      assert(!g.rightOpen, '$w reopened the right panel');
+      assert(g.frame == "phone", '$w lost the device frame preset');
+      s = g;
+    }
+    assert(s.page == PDesign, "the round trip returns to Design");
   }
 
   static function sizes() {

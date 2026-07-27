@@ -87,3 +87,22 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   `ds/verify_ds.sh` green on all three steps and the emission run left
   `ds/valoric.css` byte-unchanged. Carried forward as a standing rule — an
   unchecked box is not evidence of missing work; inspect the artifact first.
+- **workspace 2.1 (bottom rail) closed** — the rail structure was already in
+  baseline `3942d66`: `footer.rail` appended to `#wb` once and never rebuilt,
+  three `PageKind` tabs plus `Publish` (the fourth control is a popover, not a
+  page), `buildPage()` clearing only the workspace above it. What was missing
+  was the proof, so the unit closed the gate rather than the code. Three checks
+  added: `TestShell.carry()` drives all six session fields to non-default
+  values and asserts each survives every page switch (previously only `sel`
+  was checked); the in-page `swap` verdict now asserts the rail is the *same
+  node* carrying its four controls while `workspace.innerHTML` differs across
+  each transition; `audit.py` asserts the rail's four labels in order.
+  `ui/verify_canvas.sh` ALL GATES PASSED, workspace 1307/0.
+  Icon glyphs and the `workbench.rail` height binding belong to 2.2 — the
+  closed box means the rail's structure holds, not that the rail is finished.
+- **Record correction: `workspace_shell` counts.** The gate carried `1774/0`.
+  This tree produces `1285/0` before this unit's 22 new asserts, and
+  `git diff 3942d66 HEAD -- ui/ ds/` is empty with `TestShell.hx` untouched
+  since the baseline commit — so `1774` was never reproducible here. The
+  coverage the gate described is real and still green; only the number was
+  wrong. Carried forward: re-measure any count before citing it.

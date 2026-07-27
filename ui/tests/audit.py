@@ -139,6 +139,17 @@ def main(path):
     print("      modes: %s" % (", ".join(words) if words else "none"))
     if words != ["Design", "Logic", "Motion"]:
         fail("the mode switcher is not the three labelled modes")
+    # the bottom rail carries exactly the four labelled controls, in order
+    rail = re.search(r'<footer class="rail">(.*?)</footer>', dom, re.S)
+    if not rail:
+        fail("the bottom rail is not in the page")
+    else:
+        rlabels = [c.strip() for c in re.findall(
+            r'<button class="ctl[^"]*"[^>]*>(?:<span class="word">)?([^<]*)', rail.group(1))]
+        print("      rail: %s" % (", ".join(rlabels) or "none"))
+        if rlabels != ["Design", "Logic", "Motion", "Publish"]:
+            fail("the bottom rail is not the four labelled controls")
+
     cmds = re.findall(r'<button class="ctl cmd[^"]*"[^>]*>([^<]*)', dom)
     print("      commands: %s" % (", ".join(c.strip() for c in cmds) or "none"))
     if "Publish" not in [c.strip() for c in cmds]:
