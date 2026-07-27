@@ -61,6 +61,8 @@ panels collapse to half-height via a toolbar button before hiding).
   restored as previously used (session state per page)
 
 ### Requirement: Page layouts (explicit)
+Each page SHALL carry exactly the regions and controls enumerated below — no
+additional chrome, and none omitted.
 
 **Design page:**
 - Toolbar SHALL carry: creation name (noun, left-aligned) · device preset

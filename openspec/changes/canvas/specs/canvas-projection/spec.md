@@ -153,8 +153,8 @@ buttons, therefore v0 presses them.
 - **THEN** `Ser.serializeApp` of the document equals the committed fixture throughout
 
 ### Requirement: Every screen answers what, do, and happened
-No surface may require prior knowledge of the codebase to operate. Each page
-SHALL answer three questions on sight, and each is a testable artifact:
+Each page SHALL answer three questions on sight, requiring no prior knowledge
+of the codebase to operate, and each answer is a testable artifact:
 
 1. **What is this** — the app's name and a plain sentence stating what it is,
    in the stage header. Never IR vocabulary.

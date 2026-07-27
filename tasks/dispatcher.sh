@@ -11,11 +11,11 @@ T=$(jq -r '.task // "none"' "$F")
 [ "$B" = "true" ] && echo "BLOCKED — $(jq -r '.blocked_reason' "$F")" && exit 1
 
 case $W in
-  0) N="face ledger" ;;
-  1) N="kernel" ;;
-  2) N="canvas" ;;
-  3) N="edit scale" ;;
-  4) N="ship" ;;
+  1) N="face ledger" ;;
+  2) N="kernel" ;;
+  3) N="canvas" ;;
+  4) N="workspace editor scale" ;;
+  5) N="ship" ;;
   *) N="all done" ;;
 esac
 

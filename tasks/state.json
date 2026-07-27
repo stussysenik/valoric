@@ -6,7 +6,7 @@
     "editor",
     "workspace"
   ],
-  "task": "OVERNIGHT LOOP (D26) — factory documented: DOCS/FACTORY.md operating manual, tasks/night.sh headless runner (verified against claude CLI flags), CLAUDE.md + loop.md updated. Next unit: golem delta spec or T5 data spec.",
+  "task": "ARMED 2026-07-27T04:40 — full audit passed. Repaired: config.yaml D1 staleness (was telling teacher units Haxe is contested), 5 spec validate failures, 1 false gate record (ship_retarget), edit change neutralized (D27/Nim trap), session.log chronology annotated. Next unit: workspace task 1.1.",
   "gates": {
     "D1": "agreed — Haxe for everything",
     "face_tokens": "respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type stacks (-apple-system/SF Pro, ui-monospace/SF Mono), retina 0.5px hairlines via hairline-w token, chrome unselectable; verify_ds green (D16 contested until reviewed)",
@@ -40,27 +40,57 @@
     "workspace_shell": "passed — 1774/0: mode swap preserves session, three resize clamps on the lattice, artboard-largest at 1440x900 in every mode, press-in-every-mode with document bytes unchanged, logic/motion slot projections deterministic, Face Law over all chrome",
     "workspace_dom": "passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slowrender rejected, review-port guard live",
     "scale_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user",
-    "ship_retarget": "passed — openspec validate --strict green; Nim->Haxe bindings, sync/Http.hx specified (Haxe ships no HTTP server), Eval.renderPage seam named and made gate-checkable",
-    "golem_proposal": "drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation green requires the delta spec, which is the next unit."
+    "ship_retarget": "CORRECTED 2026-07-27T04:40 — the prior text claimed \"openspec validate --strict green\"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy/spec.md). Repaired and re-run: validate ship --strict now OK. The Nim->Haxe retarget content itself was never in doubt.",
+    "golem_proposal": "drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation green requires the delta spec, which is the next unit.",
+    "openspec_validate": "passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, which is correct for proposal-only. Five were repaired this pass (first-line SHALL quirk). NOTE: verify.sh does NOT run this; it is a separate record."
   },
   "blocked": false,
   "next": [
-    "0 SCHOLAR — watch the CG-pioneers series (all eps) + Honeypot documentaries, rewrite the corpus entry at READINGS.md tail; no spec may cite it until then",
-    "1 USER — visual gate for D24 workspace shape: review design.md wireframe, workspace-shell spec, and canvas-projection delta; promote or veto D24 in DOCS/DECISIONS.md",
-    "2 STUDENT — D24 workspace implementation (if D24 promoted): bottom rail, three purpose-built pages, collapsible panels, device frames, node-graph logic page, scan-test, publish popover",
-    "3 USER — D20 escalation decision if second face failure: keep hand-rolled chrome or re-open the library fork",
-    "4 USER — commit review: wave 1-3 artifacts uncommitted",
-    "5 TEACHER — wave-4 edit spec vs READINGS; then golem proposal (D21, Cerebras seam)",
-    "6 SHIP-WAVE — D23 drafts inside the ship/sync spec, never before it (user: product-first)",
-    "7 TEACHER — golem delta spec specs/golem-proposer/ (closes openspec validate); answers OQ1 repair-driver refactor",
-    "8 USER — decide GTM/sales/growth playbooks: written speculatively now, or held until pricing is agreed and something is chargeable (FACTORY.md role table)"
+    "0 STUDENT — workspace/tasks.md: 31 Haxe tasks, D24 agreed 2026-07-27 (task 0.1 gate SATISFIED, do not re-ask). One task per unit, in file order.",
+    "1 TEACHER — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)",
+    "2 STUDENT — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.",
+    "3 STUDENT — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green",
+    "4 STUDENT — ship/tasks.md: 8 tasks, Haxe-retargeted, gate ship_retarget green",
+    "5 TEACHER — data spec (D18 unlock: aggregate type, the single unblock for the todos/Trello corpus)"
   ],
   "research": "done 2026-07-27 — DOCS/READINGS.md distilled (3 new entries: Resolve page model, Onlook editor anatomy, Device frames as production-app signifier); evidence in DOCS/STUDY-tldraw.md + DOCS/STUDY-canvas-class.md; scholar role in CLAUDE.md. Key finding: class invariant kills Run-as-page (preview always live). 4 entries still queued in READINGS.md (Cooper, Tidwell, Apple HIG, Tufte + 3 screenshot refs).",
   "archived": [
     "typed-scale"
   ],
-  "updated": "2026-07-27T03:48+0200",
+  "updated": "2026-07-27T04:40+0200",
   "notes": "Overnight factory run under D26. Preflight verify.sh green. Teacher phase 3/5 done. edit superseded by editor (D27). Parked for user: canvas task 10, D24 scan test, commit review, D20, and P5 the procedural gap (VALORIC.mdx claims SDF/procgen; zero waves schedule it; BkCanvas2d is the only backend). Loop harness 2026-07-27: tasks/loop.md is the iteration contract (one unit per fire, 200k budget, resumable from disk alone); loop commits per unit on branch night/2026-07-27 cut from main (baseline 3942d66, main untouched at 9dbe29f); session.log un-ignored in .gitignore; professional-tool bar added to CLAUDE.md Face Law (user direction: Valoric is the destination tool, never the toy people outgrow).",
   "branch": "night/2026-07-27",
-  "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required"
+  "runner": "tasks/night.sh — headless one-process-per-unit; MODEL/UNITS/MAX_USD env; night/* branch required",
+  "parked": [
+    "USER — canvas task 10 live review, D24 scan test, all face judgment. The loop may NEVER mark a visual gate passed.",
+    "USER — commit review: waves 1-3 artifacts (baseline 3942d66)",
+    "USER — D20 escalation: hand-rolled chrome vs library fork, if the face fails review a second time",
+    "USER — GTM/sales/growth playbooks: speculative now, or held until pricing is agreed",
+    "USER — kernel NOTES N2 non-monotonic type ladder; N6 perf superset; N7 reference parity is refusal-category not byte",
+    "USER — P5 procedural gap: VALORIC.mdx claims SDF/procgen, no wave schedules it, BkCanvas2d is the only backend",
+    "SCHOLAR — CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do this. No spec may cite it until done."
+  ],
+  "carry": [
+    "FALSIFIER #5 p95 harness — lives only in the superseded edit change (tasks 35/41-42, specs/direct-edit/spec.md:151). Prints canonical JSON n/p50/p95/max/per-kind-p95; trips thesis-rework at p95 >= 100ms. MUST land in editor before edit is archived.",
+    "openspec/specs/ is EMPTY — no living specs synced yet; only typed-scale archived. Every capability still lives in changes/.",
+    "openspec binary is ~/.bun/bin/openspec v1.2.0, NOT npx."
+  ],
+  "accounting": {
+    "measured": "2026-07-27T04:40 from files, not from memory",
+    "implementable_open": 77,
+    "by_change": {
+      "workspace": 30,
+      "editor": 33,
+      "ship": 8,
+      "scale": 6
+    },
+    "done": 32,
+    "user_owned_open": {
+      "canvas": 1
+    },
+    "dead_do_not_implement": {
+      "edit": 9
+    },
+    "note": "prior claim of 78 implementable was off by one: workspace 0.1 is a user gate, now satisfied and checked, so 30 remain not 31."
+  }
 }

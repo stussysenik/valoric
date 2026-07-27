@@ -21,6 +21,30 @@ One iteration does exactly one unit of work, then ends. A unit is one of: one sp
 
 The iteration must be resumable from disk alone. A successor that never saw this conversation reads `state.json` and continues — if that is not true after step 5, step 5 is incomplete.
 
+## Record integrity (audit 2026-07-27 — these are the failures already seen)
+
+Nothing may be recorded as passing that a command did not just print.
+
+- **Never write a gate result you did not observe this iteration.** `state.json`
+  once carried `ship_retarget: validate green` while `openspec validate ship
+  --strict` failed. If a gate is not re-run, its old text is copied verbatim and
+  left alone — never upgraded, never restated as fresh.
+- **`openspec` is a real binary at `~/.bun/bin/openspec` (v1.2.0). Do not use
+  `npx openspec`** — it resolves to nothing and prints "could not determine
+  executable to run", which reads like a spec failure and is not one.
+- **Validator quirk**: `SHALL`/`MUST` must appear on the *first line* of the
+  paragraph under `### Requirement:`. Body-only usage fails `--strict`. Reword
+  the first line; never weaken the requirement to satisfy the parser.
+- **`verify.sh` does not run `openspec validate`.** They are two records and can
+  disagree. A unit touching a spec runs `openspec validate <change> --strict`
+  itself and records that result separately from the `verify.sh` line.
+- **session.log format is fixed**: `YYYY-MM-DDThh:mm+0200 ROLE summary`, local
+  offset only, one line, appended never inserted. File order is authoritative.
+- **`openspec/changes/edit/` is superseded (D27) and must never be implemented** —
+  its 9 tasks are Nim and violate D1. See the stop header in its `tasks.md`.
+- Anything discovered mid-unit that a later unit must not lose goes into
+  `state.json.carry` before the iteration ends, not into prose.
+
 ## Context budget
 
 Ceiling is 200k per session. The mechanism is scope, not summarization.
@@ -37,6 +61,14 @@ Ceiling is 200k per session. The mechanism is scope, not summarization.
 Branch `night/YYYY-MM-DD`, cut from `main` when the loop is armed. `main` is never written to by the loop.
 
 - One commit per completed unit. One-line message, label only, conventional prefix per `CLAUDE.md` Versioning. No body, no trailer — match the existing log.
+- **Hard limit: the description after `type: ` must be ≤100 characters.** The
+  global `commit-msg` hook enforces `^(type)(\(scope\))?!?: .{1,100}$` and counts
+  bytes, so each `—` costs 3. A rejected message is not a warning: the commit
+  never lands, `night.sh` sees no new HEAD, counts the unit idle, and two idle
+  units stop the loop. Keep messages short and ASCII; verify with
+  `git log --oneline -1` before ending the iteration.
+- If a commit is rejected, fix the message and retry — never `--no-verify`, and
+  never end the iteration with work uncommitted.
 - `wip:` prefix when the unit's gate did not pass; the message names what is unproven.
 - Stage explicitly by path. `git add -A` only when the iteration's own edits are the entire diff.
 - Never: `push`, `merge`, `rebase`, `reset`, `commit --amend`, `checkout`/`restore` over uncommitted edits, force anything, or touch `reference/`.

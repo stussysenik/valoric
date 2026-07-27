@@ -1,4 +1,17 @@
-# Tasks: m12-direct-edit
+# Tasks: m12-direct-edit — SUPERSEDED, DO NOT IMPLEMENT
+
+> **STOP. This change is superseded by `editor` (D27, DOCS/DECISIONS.md).**
+> Every task below is authored in **Nim** and predates D1's promotion to Haxe
+> (2026-07-26), so implementing any of them violates D1. No unit may pick work
+> from this file. `editor/tasks.md` (33 Haxe tasks, D25 agreed) covers the same
+> organ: selection, property-grain edits, gesture/undo, refusal surface, and
+> the <100ms wall.
+>
+> **The one asset not yet carried over** — do not lose it: the FALSIFIER #5
+> p95 harness (tasks 35/41–42 here, `specs/direct-edit/spec.md:151`), which
+> prints canonical JSON `n`/`p50`/`p95`/`max`/per-kind-p95 and trips the
+> thesis-rework falsifier at p95 ≥ 100ms. It must land in `editor` before this
+> change is archived. Tracked in `tasks/state.json.carry`.
 
 MATLAB law: one step → compile → run its test → inspect the state → next.
 Never commit or stage. If the spec is ambiguous, write the question to

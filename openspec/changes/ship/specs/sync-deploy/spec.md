@@ -135,8 +135,8 @@ the ledger arriving and the URL being live.
 - **THEN** packs are stored normally, the serving head is unchanged, and the ack's `refused` includes `{h: <head>, reason: "head: not stored; serving head unchanged"}`
 
 ### Requirement: Divergent heads are branches; no merge is representable
-When two ledgers extend the same version with different children, the server
-SHALL store both children as sibling leaves — the emergent-branch law
+The server SHALL store both children as sibling leaves when two ledgers extend
+the same version with different children — the emergent-branch law
 crossing the wire unchanged. There SHALL be no merge operation, no conflict
 record, no reconciliation state anywhere in the wire grammar or the store:
 the last push that names a stored head moves the serving pointer, and every
@@ -233,8 +233,8 @@ revenue seam a first-commit property instead of a retrofit.
 - **THEN** the bodies are byte-identical, parse as canonical JSON, contain the integer `4000`, and contain no float anywhere
 
 ### Requirement: Public hosting is a blocking USER GATE
-The decision to host publicly — **domain, provider, TLS, money** — is the
-user's alone and SHALL remain open in this spec: no task, code path, config
+This decision SHALL remain open in this spec: hosting publicly — **domain,
+provider, TLS, money** — is the user's alone, and no task, code path, config
 default, or document of this change may presume its outcome. Localhost is
 tonight's **complete** deliverable, not a degraded one: the protocol, the
 store, the deploy semantics, and the round-trip gate are all fully exercised

@@ -259,9 +259,9 @@ bytes, same `Rt` ⇒ identical bytes on every call and every target.
 - **THEN** all three byte sequences are identical
 
 ### Requirement: ≤5ms per pulse, measured
-On the committed synthetic app — 256 cells, 1024 nodes in stacks nested ≤8
-deep, 2048 edges — 1000 pulses each writing 32 cells SHALL show p99 latency
-**≤5ms** under `haxe cpp -D release` (canon 8). The gate prints the measured
+Pulse latency SHALL show p99 **≤5ms** under `haxe cpp -D release` (canon 8) on
+the committed synthetic app — 256 cells, 1024 nodes in stacks nested ≤8 deep,
+2048 edges — over 1000 pulses each writing 32 cells. The gate prints the measured
 p50/p99. The same harness runs under Haxe JS (node) and prints its numbers
 without gating them.
 

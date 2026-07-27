@@ -91,9 +91,9 @@ reads of this structure — no dedicated undo stack exists.
 - **THEN** a new version D with parent B exists, C is untouched, and both `state(C)` and `state(D)` fold correctly
 
 ### Requirement: 60Hz replay capacity
-Appending, coalescing, and folding 36,000 synthetic events (60Hz × 10min of
-pointer+key traffic) SHALL complete in <6s wall on `haxe cpp -D release` — 10×
-real-time, the game/simulation embryo law (canon 19).
+Replay SHALL complete in <6s wall on `haxe cpp -D release` when appending,
+coalescing, and folding 36,000 synthetic events (60Hz × 10min of pointer+key
+traffic) — 10× real-time, the game/simulation embryo law (canon 19).
 
 #### Scenario: Ten synthetic minutes replay in six seconds
 - **GIVEN** a generated 36,000-event log of mixed pointer+key traffic

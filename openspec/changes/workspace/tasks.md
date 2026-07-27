@@ -1,15 +1,18 @@
 # Tasks: workspace (D24 Resolve page model)
 
-> **Task 0 is the gate on everything below it: no student session starts
-> until the user approves the D24 shape (design.md wireframe + three specs)
-> and promotes D24. Approval is the user's word in DOCS/DECISIONS.md — a
-> veto reverts this change to contested the same turn.**
+> **Task 0 was the gate on everything below it. It is satisfied: the user
+> promoted D24 on 2026-07-27 ("D24 spec is unequivocally approved for the
+> build phase"). Sections 1+ are implementable. A later veto reverts this
+> change to contested the same turn.**
+>
+> The *shape* gate is closed; the *face* gate is not. No task below may be
+> marked passed on visual grounds — the scan test is the user's instrument.
 
 ## 0. Visual gate (user)
 
-- [ ] 0.1 User reviews the D24 workspace shape (design.md wireframe,
+- [x] 0.1 User reviews the D24 workspace shape (design.md wireframe,
       workspace-shell spec, canvas-projection delta) and promotes or
-      vetoes D24
+      vetoes D24 — PROMOTED 2026-07-27, see DOCS/DECISIONS.md D24
 
 ## 1. Tokens
 

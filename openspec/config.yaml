@@ -11,15 +11,16 @@ context: |
   (M10–M14), and open gates. DOCS/DECISIONS.md tracks decision status; only the
   user promotes a decision to agreed.
 
-  Tech stack — GATED ON D1 (contested; do not assume):
-  - Kernel language **contested**: user prefers Haxe for everything (2026-07-26);
-    Claude rec revised to Haxe everywhere (0.75). Prior Nim and TS/React recs
-    retracted. NO spec may name the implementation language until the user
-    promotes D1. Language-independent laws (canon) always apply:
-    closed algebra, option types over sentinels, exhaustive matching, canonical
-    byte-stable serialization, event-sourced ledger, dual-target purity.
-  - Styling gated on D2: CSS is an emission target of the typed scale, never an
-    authoring surface.
+  Tech stack:
+  - Kernel + app language: **Haxe for everything** — D1 agreed 2026-07-26.
+    One language to every target (JS/C++/C#/JVM/Python), no FFI seam between
+    kernel and canvas. Specs SHALL name Haxe and its types directly. Any spec
+    or task authored in Nim or TS/React predates D1 and is superseded.
+    Language-independent laws (canon) always apply: closed algebra, option
+    types over sentinels, exhaustive matching, canonical byte-stable
+    serialization, event-sourced ledger, dual-target purity.
+  - Styling gated on D2 (contested): CSS is an emission target of the typed
+    scale, never an authoring surface. `face` tokens are the source of truth.
 
   Design lineage (orientation for all artifacts):
   - Smalltalk/PARC image-as-truth, Delphi/Lazarus declarative forms (.dfm/.lfm
