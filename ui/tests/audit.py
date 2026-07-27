@@ -52,6 +52,7 @@ VERDICTS = [
     ("press", "presses run the app, never the document"),
     ("pop", "the publish popover carries its three rows"),
     ("act", "the copy act lands in the status strip"),
+    ("rows", "the selected row stays marked across a rebuild of the rows"),
     ("dense", "right-click collapses the rail to its icons, at token heights"),
     ("keep", "each page keeps its own panel state, with no animation"),
     ("low", "a panel and its separator halve together, per page"),
@@ -211,6 +212,32 @@ def main(path):
             fail("a panel height toggle carries no icon: %s" % ", ".join(hiconless))
         if not re.search(r'class="ctl cmd half"[^>]*aria-pressed=', t):
             fail("a panel height toggle does not report its height")
+    # the structure panel is the document's node list: a row per node, each
+    # row a named kind carrying its value, one row marked, and the strip
+    # counting the rows that stand and naming the one that is marked
+    rows = re.findall(r'<button class="ctl node"([^>]*)>(.*?)</button>', dom, re.S)
+    if not rows:
+        fail("the structure panel stands without its rows")
+    else:
+        print("      layers: %d rows" % len(rows))
+        bare = [i for i, (_, b) in enumerate(rows)
+                if not re.search(r'<span class="k">[^<]+</span>', b)
+                or not re.search(r'<span class="v">', b)]
+        if bare:
+            fail("a layer row is not a named kind with its value: row %s"
+                 % ", ".join(str(i) for i in bare))
+        cnt = re.search(r'<b id="cnt">([^<]*)</b>', dom)
+        if not cnt or cnt.group(1) != str(len(rows)):
+            fail("the strip counts %s layers against %d rows"
+                 % (cnt.group(1) if cnt else "nothing", len(rows)))
+        marked = [b for a, b in rows if 'aria-current="true"' in a]
+        strip = re.search(r'<span id="sel">([^<]*)</span>', dom)
+        if len(marked) != 1:
+            fail("the selection is not one marked row: %d marked" % len(marked))
+        elif not strip or re.search(
+                r'<span class="k">([^<]*)</span>', marked[0]).group(1) != strip.group(1):
+            fail("the marked row and the status strip name different nodes")
+
     names = re.findall(r'<span class="pt">([^<]*)</span>', dom)
     print("      panels: %s" % (", ".join(names) or "none"))
     if len(names) != 2 or not all(names):

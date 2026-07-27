@@ -117,7 +117,7 @@
 
 ## 3. Design page
 
-- [ ] 3.1 Layers panel (left): one row per node via `Say`, selection
+- [x] 3.1 Layers panel (left): one row per node via `Say`, selection
       highlight, panel toggle in toolbar
 - [ ] 3.2 Canvas with device frame: frame renders the running app clipped
       to the frame boundary; frame label as chrome text above frame (noun

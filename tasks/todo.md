@@ -209,3 +209,32 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   Face verdict remains the user's: the loop marks no visual gate passed.
 - **Section 2 is closed.** Section 3 (Design page: Layers rows, device frame,
   preset) is the next unit, at task 3.1.
+
+### workspace 3.1 — Layers panel (2026-07-27)
+
+- The rows, their kinds and values, the `aria-current` styling and the toolbar
+  toggle were already standing. The gap 3.1 names is the highlight: `buildPage`
+  ended at `fill()`, which refreshed the rows and the inspector but never the
+  marks, so every rebuild — panel closed and reopened, page left and returned
+  to, a preset change — dropped `aria-current` and left the strip's `sel`/`cnt`
+  behind while `st.sel` still held the node.
+- `mark()` moved inside `fill()`, and the two call sites that carried it beside
+  `fill()` (Reset, and the press path) dropped their copy. One refresh now, so a
+  row list built fresh carries the selection it was built from.
+- Served-page proof, verdict `rows`: the first row is clicked, then the mark is
+  read back after each of the two rebuilds that throw the rows away — the panel
+  toggled off and on, and Logic entered and left. `lit()` asserts exactly one
+  marked row, that it is the row that was chosen, and that the strip names the
+  same kind the row shows; `counted()` asserts a row per node against the
+  strip's count, so the panel's walk and `Project.order` cannot disagree.
+- `audit.py` adds four static checks over the dumped DOM: a row per node, each
+  a named kind carrying its value, one marked row, and the strip's count and
+  name agreeing with the rows. All four were run against a mutated DOM and
+  failed by name (mark dropped, count changed, `.k` stripped, `sel` reworded).
+- The fix is load-bearing, not decorative: with `mark()` taken back out of
+  `fill()` the gate exits 1 — `selftest rows: no`, `0 marked`, `strip counts 0
+  layers against 3 rows`. Restored, `ui/verify_canvas.sh` exits 0 with zero FAIL
+  lines: workspace 1455/0, tokens 80/0, projection 248/0, first render 17.8 ms,
+  3 layer rows, lint clean. `openspec validate workspace --strict` is valid.
+- Unit count is unchanged at 1455/0 — this unit's coverage is served-page and
+  static-DOM, not new `TestShell` asserts. Next unit: 3.2, the device frame.

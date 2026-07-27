@@ -265,7 +265,6 @@ class Shell {
       run: function() {
         rt = Eval.init(rt.app);
         fill();
-        mark();
       }
     });
     out.push({name: "Publish", key: "", run: toggle});
@@ -583,7 +582,6 @@ class Shell {
             case SRefusal(r): say(r.render());
           }
     fill();
-    mark();
   }
 
   static function say(msg: String): Void {
@@ -648,9 +646,14 @@ class Shell {
     };
   }
 
+  // One refresh: the rows, the inspector, and the marks that name which row
+  // holds the selection. Every rebuild ends here, so a row list built fresh
+  // carries the selection it was built from rather than losing it to the
+  // rebuild.
   static function fill(): Void {
     tree();
     inspect();
+    mark();
   }
 
   static function tree(): Void {
@@ -826,6 +829,25 @@ class Shell {
       && Browser.document.querySelector(".pane.l .half").getAttribute("aria-pressed") == "false";
 
     var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
+
+    // The structure panel is the document's node list. Selecting a row marks
+    // it and the strip reports it; the mark is state, so it survives the two
+    // rebuilds that throw the rows away — a panel closed and reopened, and a
+    // page left and returned to.
+    var top: js.html.ButtonElement = cast Browser.document.querySelector(".pane.l .node");
+    var rows = top != null;
+    if (rows) {
+      var id = top.getAttribute("data-id");
+      top.click();
+      rows = lit(id) && counted();
+      hit(".top .pin");
+      hit(".top .pin");
+      rows = rows && lit(id);
+      run(pageName(PLogic));
+      run(pageName(PDesign));
+      rows = rows && lit(id) && counted();
+    }
+
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
     close();
@@ -835,6 +857,7 @@ class Shell {
     put("press", press);
     put("pop", okPop);
     put("act", act);
+    put("rows", rows);
     put("dense", dense);
     put("keep", keep);
     put("low", low);
@@ -884,6 +907,26 @@ class Shell {
 
   static function poke(r: Element): Void {
     r.dispatchEvent(new js.html.MouseEvent("contextmenu", cast {bubbles: true, cancelable: true}));
+  }
+
+  // One row carries the mark, it is the row that was chosen, and the status
+  // strip names the same kind the row shows.
+  static function lit(id: String): Bool {
+    var on = Browser.document.querySelectorAll('.pane.l .node[aria-current="true"]');
+    if (on.length != 1) return false;
+    var b: Element = cast on.item(0);
+    var k = b.querySelector(".k");
+    var s = Browser.document.getElementById("sel");
+    return b.getAttribute("data-id") == id && k != null && s != null
+      && s.textContent == k.textContent;
+  }
+
+  // Every node in the document stands as a row, and the strip counts what
+  // stands: the panel's walk and the projection's walk cannot disagree.
+  static function counted(): Bool {
+    var n = Browser.document.querySelectorAll(".pane.l .node").length;
+    var c = Browser.document.getElementById("cnt");
+    return n > 0 && c != null && c.textContent == Std.string(n);
   }
 
   static function live(): String {
