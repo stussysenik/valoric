@@ -55,6 +55,12 @@ Ceiling is 200k per session. The mechanism is scope, not summarization.
 - Gate output is piped through `tail -20`. Full logs never enter context.
 - Hard stop: past ~40 tool calls or ~15 files opened in one iteration, finish step 5, commit, and end early. A half-unit recorded honestly beats a whole unit that blows the window.
 - State written to disk is the only memory that carries between iterations. Conversation history is assumed lost.
+- **A dirty tree at iteration start is not yours.** `night.sh` kills a unit that
+  passes its `MAX_MIN` wall, which can leave edits uncommitted. Finding
+  uncommitted work that `state.json` does not account for means the previous
+  unit was killed mid-flight: adopt it as this iteration's unit — finish it to a
+  gate and commit it, or revert it by path and say so in `session.log`. Never
+  build a second unit on top of it, and never leave it for the next iteration.
 
 ## Git
 

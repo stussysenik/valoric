@@ -6,3 +6,6 @@ node_modules/
 
 # build artifacts (hxcpp objects, compiled js) — regenerate with verify.sh
 bin/
+
+# nohup's duplicate of tasks/night.out; the runner's own log is tracked
+tasks/night.nohup.out

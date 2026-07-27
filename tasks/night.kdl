@@ -1,0 +1,31 @@
+// Watch window for an unattended run. Attach with:
+//
+//   zellij attach night
+//
+// Start it with:
+//
+//   zellij -s night -n tasks/night.kdl
+//
+// `-n` is load-bearing: `--layout` with `--session` means "add a tab to a
+// session that already exists" and exits 0 with "There is no active session!"
+// when none does — a silent no-op that reads as a zellij failure.
+//
+// Read-only by construction: three views of the run, no pane drives it.
+layout {
+    pane split_direction="vertical" {
+        pane name="runner" {
+            command "tail"
+            args "-f" "tasks/night.out"
+        }
+        pane split_direction="horizontal" {
+            pane name="board" {
+                command "sh"
+                args "-c" "while :; do clear; ./status.sh 2>&1 | tail -40; sleep 60; done"
+            }
+            pane name="diff" {
+                command "sh"
+                args "-c" "while :; do clear; git log --oneline main..HEAD | head -20; echo; git status --short; sleep 60; done"
+            }
+        }
+    }
+}
