@@ -37,10 +37,12 @@ PROSE = [
 # The six regions of the one workspace, as DOM anchors.
 REGIONS = [
     ("toolbar", r'class="top [a-z]+"'),
-    ("structure", r'class="pane l"'),
+    # a panel is the same region at either of its two heights, so the anchor
+    # ends at the side letter and lets the half-height class follow it
+    ("structure", r'class="pane l[" ]'),
     ("artboard", r'class="cvwrap"'),
     ("rail", r'class="rail"'),
-    ("inspector", r'class="pane r"'),
+    ("inspector", r'class="pane r[" ]'),
     ("status", r'class="bar"'),
 ]
 
@@ -52,6 +54,7 @@ VERDICTS = [
     ("act", "the copy act lands in the status strip"),
     ("dense", "right-click collapses the rail to its icons, at token heights"),
     ("keep", "each page keeps its own panel state, with no animation"),
+    ("low", "a panel and its separator halve together, per page"),
 ]
 
 # Regions that appear and disappear as values. A transition or an animation
@@ -193,6 +196,32 @@ def main(path):
             fail("the Publish verb is not on the toolbar")
         if len(re.findall(r'aria-pressed=', top.group(2))) != len(pins):
             fail("a panel toggle does not report whether its panel is shown")
+
+    # each panel carries its own height toggle at the top-right of its title
+    # row: one labelled icon, reporting which of the two heights it stands at
+    titles = re.findall(r'<div class="ptitle">(.*?)</div>', dom, re.S)
+    if len(titles) != 2:
+        fail("the two panels do not each carry a title row")
+    for t in titles:
+        hlabels, hiconless = marks(t)
+        if hlabels != ["Half"]:
+            fail("a panel title row is not its one height toggle: %s"
+                 % (", ".join(hlabels) or "none"))
+        if hiconless:
+            fail("a panel height toggle carries no icon: %s" % ", ".join(hiconless))
+        if not re.search(r'class="ctl cmd half"[^>]*aria-pressed=', t):
+            fail("a panel height toggle does not report its height")
+    names = re.findall(r'<span class="pt">([^<]*)</span>', dom)
+    print("      panels: %s" % (", ".join(names) or "none"))
+    if len(names) != 2 or not all(names):
+        fail("a panel stands without its name")
+    # the halved panel and the separator beside it are one state: one rule
+    # names both and sets the height, so they can never disagree on screen
+    half = re.search(r"([^{}]*\.pane\.half[^{}]*)\{([^}]*)\}", styles(dom))
+    if not half:
+        fail("no rule takes a panel to half height")
+    elif ".grip.half" not in half.group(1) or "height" not in half.group(2):
+        fail("the half-height rule does not take the separator with the panel")
 
     # both rail heights and every page's toolbar height come from tokens,
     # never a literal — the measured heights are the verdicts below

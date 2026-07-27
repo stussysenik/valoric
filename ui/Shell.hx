@@ -22,6 +22,8 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var right: Int;
   public var lopen: Array<Bool>; // left panel shown, one entry per page
   public var ropen: Array<Bool>; // right panel shown, one entry per page
+  public var lhalf: Array<Bool>; // left panel at half height, one entry per page
+  public var rhalf: Array<Bool>; // right panel at half height, one entry per page
   public var frame: String; // "desktop", "tablet", "phone"
   public var words: Bool;   // rail labels beside the icons, off = icons alone
 }
@@ -31,7 +33,7 @@ class Shell {
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
     "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
-    "Inspector", "Palette"
+    "Inspector", "Palette", "Half"
   ];
 
   static final MAX = 32;
@@ -41,6 +43,7 @@ class Shell {
       page: PDesign, sel: null,
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
+      lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
       frame: "desktop", words: true
     };
   }
@@ -52,7 +55,9 @@ class Shell {
   static function dup(s: St): St {
     return {
       page: s.page, sel: s.sel, left: s.left, right: s.right,
-      lopen: s.lopen.copy(), ropen: s.ropen.copy(), frame: s.frame, words: s.words
+      lopen: s.lopen.copy(), ropen: s.ropen.copy(),
+      lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
+      frame: s.frame, words: s.words
     };
   }
 
@@ -83,6 +88,18 @@ class Shell {
   public static function show(s: St, right: Bool, on: Bool): St {
     var n = dup(s);
     (right ? n.ropen : n.lopen)[pages.indexOf(s.page)] = on;
+    return n;
+  }
+
+  // A panel stands at one of two heights, and which one is the page's own
+  // value: halving Layers on Design leaves the other pages at full height.
+  public static function halved(s: St, right: Bool): Bool {
+    return (right ? s.rhalf : s.lhalf)[pages.indexOf(s.page)];
+  }
+
+  public static function halve(s: St, right: Bool, on: Bool): St {
+    var n = dup(s);
+    (right ? n.rhalf : n.lhalf)[pages.indexOf(s.page)] = on;
     return n;
   }
 
@@ -139,6 +156,7 @@ class Shell {
       case "Layers": '<path d="M8 2.5l5.5 3-5.5 3-5.5-3z"/><path d="M2.5 8.5l5.5 3 5.5-3"/>';
       case "Inspector": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M9.5 2.5v11"/>';
       case "Palette": '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>';
+      case "Half": '<rect x="2.5" y="2.5" width="11" height="5.5" rx="1"/><path d="M2.5 13.5h11"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -322,6 +340,20 @@ class Shell {
     return b;
   }
 
+  // The panel's own rendering of its height, at the top-right of its title row:
+  // the same labelled icon as the toolbar's toggles, pressed at half height.
+  static function hpin(right: Bool): Element {
+    var b = ctl("ctl cmd half", "Half");
+    b.setAttribute("aria-pressed", halved(st, right) ? "true" : "false");
+    b.style.marginLeft = "auto";
+    b.onclick = function(_) {
+      st = halve(st, right, !halved(st, right));
+      syncHalf();
+      dirty = true;
+    };
+    return b;
+  }
+
   // The frame preset stands on the pages that draw a device frame. The Logic
   // page gets it with its preview (task 4), never as a control that does
   // nothing where it stands.
@@ -378,7 +410,7 @@ class Shell {
     body = el("div", "body");
 
     if (shown(st, false)) {
-        var pl = pane("l", side[0]);
+        var pl = pane("l", side[0], false);
         pl.style.width = st.left + "px";
         var rows = el("div", "rows");
         pl.appendChild(rows);
@@ -424,7 +456,7 @@ class Shell {
 
     if (shown(st, true)) {
         body.appendChild(gripV(null, true, side[1]));
-        var pr = pane("r", name);
+        var pr = pane("r", name, true);
         pr.style.width = st.right + "px";
         props = el("div", "rows");
         pr.appendChild(props);
@@ -440,7 +472,25 @@ class Shell {
     
     fill();
     syncRail();
+    syncHalf();
     dirty = true;
+  }
+
+  // Height is a state, not a rebuild: the class moves on the panel and on the
+  // separator beside it, so both reflow in the frame of the click. A page
+  // switch rebuilds the panels and reads the same per-page value back.
+  static function syncHalf(): Void {
+    for (right in [false, true]) {
+      var s = right ? "r" : "l";
+      var on = halved(st, right);
+      for (sel in ['.pane.$s', '.grip.$s']) {
+        var e = Browser.document.querySelector(sel);
+        if (e == null) continue;
+        if (on) e.classList.add("half") else e.classList.remove("half");
+      }
+      var b = Browser.document.querySelector('.pane.$s .half');
+      if (b != null) b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   }
 
   static function syncRail(): Void {
@@ -510,10 +560,15 @@ class Shell {
     if (s != null) s.textContent = clip(u);
   }
 
-  static function pane(side: String, title: String): Element {
+  static function pane(side: String, title: String, right: Bool): Element {
     var a = el("aside", "pane " + side);
     var t = el("div", "ptitle");
-    t.textContent = title;
+    // The name is its own element: the height toggle stands beside it, and
+    // the inspector rewrites the word without taking the control with it.
+    var w = el("span", "pt");
+    w.textContent = title;
+    t.appendChild(w);
+    t.appendChild(hpin(right));
     a.appendChild(t);
     return a;
   }
@@ -537,7 +592,9 @@ class Shell {
   }
 
   static function gripV(dock: Element, mirror: Bool, side: String): Element {
-    var g = el("div", "ctl grip");
+    // The separator carries the side it divides, so it can be taken to the
+    // panel's height with it: a separator standing where nothing meets is a lie.
+    var g = el("div", "ctl grip " + (mirror ? "r" : "l"));
     g.setAttribute("role", "separator");
     g.setAttribute("aria-label", side);
     g.setAttribute("aria-orientation", "vertical");
@@ -640,7 +697,7 @@ class Shell {
   static function inspect(): Void {
     if (props == null) return;
     props.innerHTML = "";
-    var title = Browser.document.querySelector(".pane.r .ptitle");
+    var title = Browser.document.querySelector(".pane.r .ptitle .pt");
     var sel = picked();
     var rows = sel == null ? Say.app(rt) : Say.rows(rt, sel);
     if (title != null) title.textContent = sel == null ? name : Say.kind(sel);
@@ -751,6 +808,23 @@ class Shell {
     hit(".top .pin");
     keep = keep && Browser.document.querySelector(".pane.l") != null;
 
+    // Height is the panel's second state. Every measurement below is taken
+    // straight after the click, so what it reads is the layout of that frame:
+    // the panel and the separator beside it both halve, the page keeps its own
+    // value across a switch, and the full height comes back.
+    var low = spans(false) && spans(true);
+    hit(".pane.l .half");
+    low = low && halves(false) && spans(true)
+      && Browser.document.querySelector(".pane.l .half").getAttribute("aria-pressed") == "true"
+      && flat(".pane.l") && flat(".grip.l");
+    run(pageName(PLogic));
+    low = low && spans(false);
+    run(pageName(PDesign));
+    low = low && halves(false);
+    hit(".pane.l .half");
+    low = low && spans(false)
+      && Browser.document.querySelector(".pane.l .half").getAttribute("aria-pressed") == "false";
+
     var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
@@ -763,11 +837,33 @@ class Shell {
     put("act", act);
     put("dense", dense);
     put("keep", keep);
+    put("low", low);
   }
 
   static function hit(sel: String): Void {
     var b: js.html.ButtonElement = cast Browser.document.querySelector(sel);
     if (b != null) b.click();
+  }
+
+  // Height of a live region, rounded to the pixel a screen can show.
+  static function high(sel: String): Float {
+    var e = Browser.document.querySelector(sel);
+    return e == null ? -1 : Math.round(e.getBoundingClientRect().height);
+  }
+
+  // A panel and the separator beside it stand at the body's full height, or
+  // both at half of it. One odd pixel is the browser's rounding, not a state.
+  static function spans(right: Bool): Bool {
+    var s = right ? "r" : "l";
+    var b = high(".body");
+    return b > 0 && high('.pane.$s') == b && high('.grip.$s') == b;
+  }
+
+  static function halves(right: Bool): Bool {
+    var s = right ? "r" : "l";
+    var b = high(".body");
+    var p = high('.pane.$s');
+    return b > 0 && Math.abs(p * 2 - b) <= 1 && high('.grip.$s') == p;
   }
 
   // A panel appears and disappears as a value, not as a motion: a transition

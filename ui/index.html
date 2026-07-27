@@ -122,6 +122,12 @@
     color: var(--semantic-text-muted);
   }
   .ptitle::before { content: "◆"; margin-right: var(--space-inline); }
+  .pt { flex: none; }
+  /* The title row is set as a label; the control standing in it is not. */
+  .ptitle .cmd { text-transform: none; letter-spacing: var(--track-flat); }
+  /* A panel stands at its height or at half of it, and the separator beside
+     it goes with it. Two values, no in-between: nothing here animates. */
+  .pane.half, .grip.half { height: 50%; align-self: flex-start; }
   .rows { padding: var(--space-inline) 0; overflow-y: auto; }
 
   .node, .prop {
@@ -321,5 +327,6 @@
   <span hidden id="act"></span>
   <span hidden id="dense"></span>
   <span hidden id="keep"></span>
+  <span hidden id="low"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

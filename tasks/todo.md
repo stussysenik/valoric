@@ -174,3 +174,38 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   be a lie, and an empty surface showing its real structure is the law. The
   frame preset stands only where a device frame is drawn; Logic gets it with
   its preview in section 4 rather than as a control that changes nothing.
+
+### workspace 2.4 — panel half-height (2026-07-27T04:33)
+
+- **A panel now has two heights, and which one is the page's own value.**
+  `St` carries `lhalf`/`rhalf` beside `lopen`/`ropen` — one entry per page per
+  side, read through `halved()` and written through `halve()`, copied by the
+  single `dup()` literal, so the field could not have been dropped by a
+  mutator without failing to compile. Halving Layers on Design leaves Logic
+  and Motion at full height, and Design is still halved on the way back.
+- **The toggle is the panel's own rendering of that value.** Built by `ctl()`,
+  so it is the same labelled icon as a rail or toolbar control, standing at the
+  top-right of the title row with `aria-pressed` reporting the height. The
+  panel name moved into a `.pt` span: the inspector rewrites the word on
+  selection and no longer takes the control with it.
+- **Height is a state, not a rebuild.** `syncHalf()` moves one class on the
+  panel and on the separator beside it — the rail's collapse law, applied to
+  the panels — and one CSS rule takes both to half the body's height with
+  `align-self: flex-start`. The separator now carries the side it divides
+  (`.grip.l` / `.grip.r`) so it can follow; a separator standing where nothing
+  meets would be the visible lie this avoids.
+  Proof: a seventh self-test verdict, `low`, measures panel and separator
+  straight after the click, so what it reads is the layout of that frame —
+  full height equal to the body, then both at half of it, the toggle reading
+  `true`, no transition or animation on either, Logic untouched, Design still
+  halved on return, full height restored. `audit.py` gained the title-row
+  block (one `Half` labelled icon per panel, an `aria-pressed` per toggle, a
+  name per panel) and the rule check that the halved separator is named with
+  the panel; all four were run against a mutated DOM and failed by name, and
+  the served `low` verdict was shown to read `no` when the separator is
+  dropped from the rule — the measurement is not vacuously true.
+  `ui/verify_canvas.sh` exit 0, zero FAIL lines, ALL GATES PASSED: workspace
+  1455/0, tokens 80/0, projection 248/0, first render 17.5 ms, lint clean.
+  Face verdict remains the user's: the loop marks no visual gate passed.
+- **Section 2 is closed.** Section 3 (Design page: Layers rows, device frame,
+  preset) is the next unit, at task 3.1.

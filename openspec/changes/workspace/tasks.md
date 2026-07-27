@@ -85,9 +85,35 @@
       until 4.1 fills it (a node list under a Palette title would be a lie),
       and the frame preset stands only where a device frame is drawn — Logic
       gets it with its preview in section 4, never as a dead control
-- [ ] 2.4 Panel half-height toggle at top-right of each panel (Resolve
+- [x] 2.4 Panel half-height toggle at top-right of each panel (Resolve
       model); toggling switches panel between its configured height and
-      half that height; adjacent regions reflow within one frame
+      half that height; adjacent regions reflow within one frame —
+      `St` carries `lhalf`/`rhalf` beside `lopen`/`ropen`, one entry per
+      page, read through `halved()` and written through `halve()`, copied by
+      the one `dup()` literal. The toggle is built by `ctl()`, so it is the
+      same labelled icon as a rail or toolbar control, and it stands at the
+      top-right of the panel's title row with `aria-pressed` carrying which
+      of the two heights the panel is at. The panel name moved into a `.pt`
+      span so the inspector rewrites the word without taking the control
+      with it. `syncHalf()` moves one class on the panel and on the
+      separator beside it — no rebuild, mirroring the rail's collapse — and
+      one CSS rule takes both to half the body's height with
+      `align-self: flex-start`; the separator carries the side it divides
+      (`.grip.l` / `.grip.r`) so it can follow.
+      Proof: a seventh self-test verdict, `low`, measures the panel and its
+      separator straight after the click — full height equal to the body,
+      then both at half of it (one pixel of browser rounding allowed), the
+      toggle reading `true`, no transition or animation on either, Logic
+      still full, Design still half on the way back, and the full height
+      returned. `audit.py` gained the title-row block (one `Half` labelled
+      icon per panel, an `aria-pressed` per toggle, a name per panel) and
+      the rule check that the halved separator is named with the panel; all
+      four were run against a mutated DOM and failed by name, and the served
+      `low` verdict was shown to read `no` when the separator is dropped
+      from the rule. Region anchors now end at the side letter, so a panel
+      is the same region at either height. `ui/verify_canvas.sh` exit 0,
+      zero FAIL lines, ALL GATES PASSED — workspace 1455/0, tokens 80/0,
+      projection 248/0, first render 17.5 ms
 
 ## 3. Design page
 

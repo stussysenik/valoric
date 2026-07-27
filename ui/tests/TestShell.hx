@@ -20,6 +20,7 @@ class TestShell {
     switching();
     carry();
     panels();
+    heights();
     rail();
     sizes();
     modes();
@@ -55,6 +56,7 @@ class TestShell {
     s = Shell.resizeR(s, Tok.dock("max"));
     s = Shell.show(s, false, false);
     s = Shell.show(s, true, false);
+    s = Shell.halve(s, false, true);
     s.frame = "phone";
     s = Shell.label(s, false);
 
@@ -71,6 +73,8 @@ class TestShell {
       // touched, and Design is still closed when the round trip returns.
       assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
       assert(Shell.shown(g, true) == (p != PDesign), '$w did not carry its own right panel state');
+      assert(Shell.halved(g, false) == (p == PDesign), '$w did not carry its own left panel height');
+      assert(!Shell.halved(g, true), '$w halved a panel that was never halved');
       s = g;
     }
     assert(s.page == PDesign, "the round trip returns to Design");
@@ -120,6 +124,36 @@ class TestShell {
       "the Logic page carries the Design page's left panel");
     assert(Shell.panes(PMotion)[0] == Shell.panes(PDesign)[0],
       "Layers is one panel, rendered on two pages");
+  }
+
+  // A panel stands at one of two heights, and the value belongs to the page
+  // and the side, like visibility. The served page measures the two heights
+  // through the `low` verdict; this covers the value on every target.
+  static function heights() {
+    var s = Shell.start();
+    for (p in Shell.pages) {
+      var w = Shell.pageName(p);
+      var g = Shell.go(s, p);
+      assert(!Shell.halved(g, false), '$w opens with its left panel halved');
+      assert(!Shell.halved(g, true), '$w opens with its right panel halved');
+    }
+
+    var d = Shell.halve(s, false, true);
+    assert(Shell.halved(d, false), "the toggle did not halve the page's own panel");
+    assert(!Shell.halved(s, false), "halving a panel wrote back into the previous state");
+    assert(!Shell.halved(d, true), "the left toggle halved the right panel");
+    assert(!Shell.halved(Shell.go(d, PLogic), false), "halving Design's panel reached Logic");
+    assert(!Shell.halved(Shell.go(d, PMotion), false), "halving Design's panel reached Motion");
+    assert(Shell.halved(Shell.go(Shell.go(d, PLogic), PDesign), false),
+      "Design lost its own halved panel on the way back");
+    assert(!Shell.halved(Shell.halve(d, false, false), false), "a second toggle did not restore the height");
+    assert(Shell.shown(Shell.halve(s, false, true), false),
+      "halving a panel closed it instead");
+
+    assert(Shell.chrome.indexOf("Half") >= 0, "the height toggle is not in the chrome string set");
+    assert(Shell.glyph("Half").indexOf("<svg") == 0, "the height toggle has no icon");
+    assert(Shell.glyph("Half").indexOf("fill=") < 0 && Shell.glyph("Half").indexOf("#") < 0,
+      "the height icon carries a colour of its own");
   }
 
   // The rail is a labelled icon per control, and two heights from one token
