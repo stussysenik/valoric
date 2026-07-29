@@ -70,6 +70,18 @@ There SHALL be no index step. Resolving a path SHALL return an option; a `PKey`
 naming an absent key SHALL resolve to none and SHALL NEVER fall back to a
 position.
 
+A step names a place *inside* a value and never the value it starts from, so a
+path that travels — carried by an action, an op, or a refusal — SHALL be rooted:
+`Path = {root: CellId, steps: Array<Step>}`. The root of every path is a cell,
+the same address every other action names, so no second kind of origin enters
+the algebra. Resolving a rooted path SHALL be a cell lookup followed by the
+steps, and SHALL return none — never an exception — when the cell is absent.
+
+#### Scenario: A path names the cell it starts at
+- **GIVEN** a `Path` with root cell `todos` and steps `PKey("a7"), PField("done")`
+- **WHEN** it is resolved against a runtime holding that cell
+- **THEN** it yields the `done` field of item `a7`, and the same `Path` resolved against a runtime with no cell named `todos` yields none with no exception
+
 #### Scenario: Key step resolves independent of position
 - **GIVEN** a list with items keyed `a`, `b`, `c` and a path ending `PKey("c")`
 - **WHEN** item `a` is dropped and the path is resolved again
@@ -127,7 +139,10 @@ adding a second binding mechanism.
 `APatch(path: Path, to: Val)`, and `AMove(from: CellId, to: CellId, key: String, before: Null<String>)`.
 Every one SHALL be invertible from its own payload alone: `ADrop` SHALL carry
 enough to restore the item and its position, and `AMove` SHALL carry the origin
-list, the destination list, and the prior neighbour.
+list, the destination list, and the prior neighbour. `APatch`'s `Path` is the
+rooted address defined above, so like every other action it names the cell it
+writes; a patch whose root cell or whose steps do not resolve SHALL refuse and
+append no op.
 
 #### Scenario: Drop then invert restores byte-identical state
 - **GIVEN** a list of three items and a recorded `ADrop` of the middle key

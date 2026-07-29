@@ -48,9 +48,12 @@ class Eval {
     var order = [for (i in 0...own.edges.length) i];
     var byCell = new Map<String, Array<Int>>();
     for (i in order) {
-      var src: String = own.edges[i].src;
-      if (!byCell.exists(src)) byCell.set(src, []);
-      byCell.get(src).push(i);
+      switch own.edges[i].src {
+        case SCell(src):
+          if (!byCell.exists(src)) byCell.set(src, []);
+          byCell.get(src).push(i);
+        case SField(_):
+      }
     }
 
     var rt: Rt = {
@@ -71,6 +74,8 @@ class Eval {
     switch n.k {
       case NStack(_, _, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NEach(_, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(n.id, SText), content);
       case NButton(label, _): slots.set(seat(n.id, SLabel), label);
       case NInput(_, _):
@@ -83,6 +88,8 @@ class Eval {
     paths.set(e.id, path);
     switch e.k {
       case NStack(_, _, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NEach(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(e.id, SText), content);
       case NButton(label, _): slots.set(seat(e.id, SLabel), label);
@@ -108,7 +115,7 @@ class Eval {
         return SRefusal({gate: G2Graph, path: 'writes[$i].cell', msg: 'no cell named "$cid"'});
       }
       var held = rt.cellTy.get(cid);
-      if (Ir.tyOf(w.val) != held) {
+      if (!Ir.eqTy(Ir.tyOf(w.val), held)) {
         return SRefusal({gate: G2Graph, path: 'writes[$i].val',
           msg: 'cell "$cid" is ${Ir.tyName(held)}, the write holds ${Ir.tyName(Ir.tyOf(w.val))}'});
       }
@@ -133,13 +140,29 @@ class Eval {
   // turned into a write, then one pulse. Never a crash, never a no-op.
   public static function press(rt: Rt, id: NodeId): Stepped {
     var nid: String = id;
+    // A rendered row carries its item's key in its id; the node it was drawn
+    // from is the part before it. Only ids the document does not hold are read
+    // this way, so an authored id containing the mark still wins.
+    var row: Null<String> = null;
+    if (!rt.kinds.exists(nid)) {
+      var cut = nid.lastIndexOf("__");
+      if (cut > 0) {
+        var base = nid.substr(0, cut);
+        if (rt.kinds.exists(base)) {
+          row = nid.substr(cut + 2);
+          nid = base;
+        }
+      }
+    }
     if (!rt.kinds.exists(nid)) {
       return SRefusal({gate: G2Graph, path: "press.id", msg: 'no node named "$nid"'});
     }
     var k = rt.kinds.get(nid);
     return switch k {
-      case NButton(_, act): pulse(rt, [write(rt, act)]);
-      case NStack(_, _, _) | NText(_) | NInput(_, _):
+      case NButton(_, act):
+        try pulse(rt, write(rt, act, row))
+        catch (r: Refusal) SRefusal(r);
+      case NStack(_, _, _) | NText(_) | NInput(_, _) | NEach(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only buttons press'});
     }
@@ -151,14 +174,136 @@ class Eval {
       case NText(_): "a text";
       case NButton(_, _): "a button";
       case NInput(_, _): "an input";
+      case NEach(_, _): "a repeater";
     }
   }
 
-  static function write(rt: Rt, act: ActionData): {cell: CellId, val: Val} {
+  static function refuse(path: String, msg: String): Dynamic {
+    throw ({gate: G2Graph, path: path, msg: msg} : Refusal);
+  }
+
+  // An operand is read at press time: a literal is itself, a cell is its
+  // current value, a field belongs to the row the press came from.
+  static function opVal(rt: Rt, o: Operand, list: Null<CellId>, row: Null<String>): Val {
+    return switch o {
+      case OLit(v): v;
+      case OCell(c): rt.cells.get(c);
+      case OField(name): {
+        if (row == null || list == null) refuse("press.act", 'field "$name" has no row: this press came from no repeater');
+        var item = Ir.resolve(rt.cells.get(list), [PKey(row)]);
+        if (item == null) refuse("press.act", 'no row keyed "$row"');
+        var v = Ir.resolve(item, [PField(name)]);
+        if (v == null) refuse("press.act", 'row "$row" carries no field "$name"');
+        v;
+      }
+    }
+  }
+
+  static function write(rt: Rt, act: ActionData, row: Null<String>): Array<{cell: CellId, val: Val}> {
     return switch act {
-      case ASet(cell, to): {cell: cell, val: to};
-      case AToggle(cell): {cell: cell, val: flip(rt.cells.get(cell))};
-      case AIncr(cell): {cell: cell, val: step(rt.cells.get(cell))};
+      case ASet(cell, to): [{cell: cell, val: to}];
+      case AToggle(path): {
+        var p = Ir.bindRow(path, row);
+        var cur = Ir.resolve(rt.cells.get(p.root), p.steps);
+        if (cur == null) refuse("press.act.path", 'toggle resolves nothing in cell "${p.root}"');
+        var next = Ir.patchIn(rt.cells.get(p.root), p.steps, flip(cur));
+        if (next == null) refuse("press.act.path", 'toggle resolves nothing in cell "${p.root}"');
+        [{cell: p.root, val: next}];
+      }
+      case AIncr(cell): [{cell: cell, val: step(rt.cells.get(cell))}];
+      // The key is the kernel's to issue: a counter cell names it and moves on,
+      // so two appends can never collide however the list is edited between them.
+      case AAppend(list, seq, fields): {
+        var cur = rt.cells.get(list);
+        var items = switch cur {
+          case VList(_, items): items.copy();
+          case VInt(_) | VStr(_) | VBool(_) | VRec(_): throw 'gate 2 admitted append on ${Ir.tyName(Ir.tyOf(cur))}';
+        }
+        var n = switch rt.cells.get(seq) {
+          case VInt(i): i;
+          case v: throw 'gate 2 admitted append counting on ${Ir.tyName(Ir.tyOf(v))}';
+        }
+        var elem = switch rt.cellTy.get(list) {
+          case TList(of): of;
+          case t: throw 'gate 2 admitted append on ${Ir.tyName(t)}';
+        }
+        var m = switch Ir.zero(elem) {
+          case VRec(f): f;
+          case _: throw 'gate 2 admitted append building ${Ir.tyName(elem)}';
+        }
+        m.set("key", VStr("i" + n));
+        for (f in fields) m.set(f.name, opVal(rt, f.from, list, row));
+        items.push(VRec(m));
+        var out = [{cell: list, val: VList(elem, items)}, {cell: seq, val: VInt(n + 1)}];
+        // Append consumes what it read: a cell source returns to its type's
+        // zero, so the field it was typed into is emptied by the same press.
+        for (f in fields) switch f.from {
+          case OCell(c): out.push({cell: c, val: Ir.zero(rt.cellTy.get(c))});
+          case OLit(_) | OField(_):
+        }
+        out;
+      }
+      case ADrop(list, key): {
+        var cur = rt.cells.get(list);
+        var k = switch opVal(rt, key, list, row) {
+          case VStr(s): s;
+          case v: refuse("press.act.key", 'drop names a row by key, the operand held ${Ir.tyName(Ir.tyOf(v))}');
+        }
+        switch cur {
+          case VList(of, items):
+            var kept = items.filter(v -> switch v { case VRec(f): switch f.get("key") { case VStr(kk): kk != k; case _: true; }; case _: true; });
+            if (kept.length == items.length) refuse("press.act.key", 'no row keyed "$k"');
+            [{cell: list, val: VList(of, kept)}];
+          case VInt(_) | VStr(_) | VBool(_) | VRec(_): throw 'gate 2 admitted drop on ${Ir.tyName(Ir.tyOf(cur))}';
+        }
+      }
+      case APatch(path, to): {
+        var p = Ir.bindRow(path, row);
+        var next = Ir.patchIn(rt.cells.get(p.root), p.steps, to);
+        if (next == null) refuse("press.act.path", 'patch resolves nothing in cell "${p.root}"');
+        [{cell: p.root, val: next}];
+      }
+      case AMove(from, to, key, before): {
+        var fcur = rt.cells.get(from);
+        var tcur = rt.cells.get(to);
+        switch fcur {
+          case VList(of, fitems):
+            var moving: Null<Val> = null;
+            var kept = fitems.filter(v -> {
+              var match = switch v { case VRec(f): switch f.get("key") { case VStr(k): k == key; case _: false; }; case _: false; };
+              if (match) moving = v;
+              return !match;
+            });
+            var titems = if (from == to) {
+              kept.copy();
+            } else switch tcur {
+              case VList(_, items): items.copy();
+              case VInt(_) | VStr(_) | VBool(_) | VRec(_): throw 'gate 2 admitted move on ${Ir.tyName(Ir.tyOf(tcur))}';
+            }
+            if (moving != null) {
+              if (before != null) {
+                var result: Array<Val> = [];
+                for (v in titems) {
+                  var match = switch v { case VRec(f): switch f.get("key") { case VStr(k): k == before; case _: false; }; case _: false; };
+                  if (match) {
+                    result.push(moving);
+                    result.push(v);
+                  } else {
+                    result.push(v);
+                  }
+                }
+                titems = result;
+              } else {
+                titems.push(moving);
+              }
+            }
+            [
+              {cell: from, val: VList(of, kept)},
+              {cell: to, val: VList(of, titems)}
+            ];
+          case VInt(_) | VStr(_) | VBool(_) | VRec(_): throw 'gate 2 admitted move on ${Ir.tyName(Ir.tyOf(fcur))}';
+        }
+      }
     }
   }
 
@@ -166,14 +311,14 @@ class Eval {
   static function flip(v: Val): Val {
     return switch v {
       case VBool(b): VBool(!b);
-      case VInt(_) | VStr(_): throw 'gate 2 admitted toggle on ${Ir.tyName(Ir.tyOf(v))}';
+      case VInt(_) | VStr(_) | VList(_, _) | VRec(_): throw 'gate 2 admitted toggle on ${Ir.tyName(Ir.tyOf(v))}';
     }
   }
 
   static function step(v: Val): Val {
     return switch v {
       case VInt(i): VInt(i + 1);
-      case VBool(_) | VStr(_): throw 'gate 2 admitted incr on ${Ir.tyName(Ir.tyOf(v))}';
+      case VBool(_) | VStr(_) | VList(_, _) | VRec(_): throw 'gate 2 admitted incr on ${Ir.tyName(Ir.tyOf(v))}';
     }
   }
 
@@ -185,7 +330,7 @@ class Eval {
     var k = rt.kinds.get(nid);
     return switch k {
       case NInput(cell, _): pulse(rt, [{cell: cell, val: VStr(text)}]);
-      case NStack(_, _, _) | NText(_) | NButton(_, _):
+      case NStack(_, _, _) | NText(_) | NButton(_, _) | NEach(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only inputs edit'});
     }
@@ -204,7 +349,7 @@ class Eval {
       case NStack(dir, gap, kids):
         m.set("dir", new JsonString(Ir.dirName(dir)));
         m.set("gap", new JsonString(Ir.rankName(gap)));
-        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid)]));
+        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, null)]));
       case NText(_):
         m.set("content", new JsonString(rt.slots.get(seat(n.id, SText))));
       case NButton(_, act):
@@ -214,29 +359,71 @@ class Eval {
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
         m.set("value", new JsonString(bound(rt.cells.get(cell))));
+      case NEach(src, kids):
+        m.set("src", new JsonString(src));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray(eachView(rt, src, sorted)));
     }
     return new JsonObject(m);
   }
 
-  static function childView(rt: Rt, e: ChildEntry): JsonValue {
+  static function eachView(rt: Rt, src: CellId, kids: Array<ChildEntry>): Array<JsonValue> {
+    var items: Array<Val> = switch rt.cells.get(src) { case VList(_, items): items; case _: []; };
+    var out: Array<JsonValue> = [];
+    for (item in items) {
+      var key = switch Ir.resolve(item, [PField("key")]) { case VStr(k): k; case _: "?"; };
+      for (kid in kids) {
+        out.push(childView(rt, kid, item));
+      }
+    }
+    return out;
+  }
+
+  static function keyOf(item: Val): String {
+    return switch Ir.resolve(item, [PField("key")]) { case VStr(k): k; case _: "?"; };
+  }
+
+  static function fieldSlot(rt: Rt, id: NodeId, slot: Slot, item: Null<Val>): Null<String> {
+    if (item == null) return null;
+    for (e in rt.app.edges) {
+      if ((e.dst : String) != (id : String) || e.slot != slot) continue;
+      switch e.src {
+        case SField(name):
+          var v = Ir.resolve(item, [PField(name)]);
+          return v == null ? null : lam(e.fn, v);
+        case SCell(_):
+      }
+    }
+    return null;
+  }
+
+  static function childView(rt: Rt, e: ChildEntry, item: Null<Val>): JsonValue {
     var m = new Map<String, JsonValue>();
-    m.set("id", new JsonString(e.id));
+    m.set("id", new JsonString(item == null ? e.id : Ir.scopeId(e.id, keyOf(item))));
     m.set("k", new JsonString(Ir.kindName(e.k)));
     m.set("pos", new JsonString(e.pos));
     switch e.k {
       case NStack(dir, gap, kids):
         m.set("dir", new JsonString(Ir.dirName(dir)));
         m.set("gap", new JsonString(Ir.rankName(gap)));
-        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid)]));
+        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, item)]));
       case NText(_):
-        m.set("content", new JsonString(rt.slots.get(seat(e.id, SText))));
+        var live = fieldSlot(rt, e.id, SText, item);
+        m.set("content", new JsonString(live != null ? live : rt.slots.get(seat(e.id, SText))));
       case NButton(_, act):
-        m.set("label", new JsonString(rt.slots.get(seat(e.id, SLabel))));
+        var live = fieldSlot(rt, e.id, SLabel, item);
+        m.set("label", new JsonString(live != null ? live : rt.slots.get(seat(e.id, SLabel))));
         m.set("act", Ser.actJson(act));
       case NInput(cell, placeholder):
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
         m.set("value", new JsonString(bound(rt.cells.get(cell))));
+      case NEach(src, kids):
+        m.set("src", new JsonString(src));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray(eachView(rt, src, sorted)));
     }
     return new JsonObject(m);
   }
@@ -245,7 +432,7 @@ class Eval {
   static function bound(v: Val): String {
     return switch v {
       case VStr(s): s;
-      case VInt(_) | VBool(_): throw 'gate 2 admitted an input on ${Ir.tyName(Ir.tyOf(v))}';
+      case VInt(_) | VBool(_) | VList(_, _) | VRec(_): throw 'gate 2 admitted an input on ${Ir.tyName(Ir.tyOf(v))}';
     }
   }
 
@@ -258,8 +445,12 @@ class Eval {
     for (i in rt.order) {
       if (!due.exists(i)) continue;
       var e = rt.app.edges[i];
-      rt.slots.set(seat(e.dst, e.slot), lam(e.fn, rt.cells.get(e.src)));
-      evals++;
+      switch e.src {
+        case SCell(id):
+          rt.slots.set(seat(e.dst, e.slot), lam(e.fn, rt.cells.get(id)));
+          evals++;
+        case SField(_):
+      }
     }
   }
 
@@ -271,9 +462,15 @@ class Eval {
       case [FUpper, VStr(s)]: s.toUpperCase();
       case [FShowInt, VInt(i)]: Std.string(i);
       case [FShowBool, VBool(b)]: b ? "true" : "false";
-      case [FIdStr, VInt(_) | VBool(_)] | [FUpper, VInt(_) | VBool(_)]
-         | [FShowInt, VStr(_) | VBool(_)] | [FShowBool, VStr(_) | VInt(_)]:
+      case [FIdStr, VInt(_) | VBool(_) | VList(_, _) | VRec(_)]
+         | [FUpper, VInt(_) | VBool(_) | VList(_, _) | VRec(_)]
+         | [FShowInt, VStr(_) | VBool(_) | VList(_, _) | VRec(_)]
+         | [FShowBool, VStr(_) | VInt(_) | VList(_, _) | VRec(_)]:
         throw 'gate 2 admitted an ill-typed edge: ${Ir.fnName(f)} on ${Ir.tyName(Ir.tyOf(v))}';
+      // A collection λ yields a list or an int; every slot holds a str, so
+      // gate 2 refuses such an edge before it can reach here.
+      case [FCount | FProject(_) | FSort(_, _) | FFilter(_), _]:
+        throw 'gate 2 admitted ${Ir.fnName(f)} into a slot';
     }
   }
 }

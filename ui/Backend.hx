@@ -37,6 +37,7 @@ enum DrawCmd {
         fill: Null<ColorRole>, stroke: Null<ColorRole>, radius: RadiusRole);
   DText(x: Int, y: Int, text: String, role: TypeRole, color: ColorRole);
   DLine(x1: Int, y1: Int, x2: Int, y2: Int, color: ColorRole);
+  DAlpha(half: Bool);
 }
 
 @:structInit class Frame {
@@ -85,6 +86,9 @@ enum DrawCmd {
         m.set("x2", new JsonInt(x2));
         m.set("y2", new JsonInt(y2));
         m.set("stroke", new JsonString(Tok.colorName(color)));
+      case DAlpha(half):
+        m.set("c", new JsonString("alpha"));
+        m.set("half", new JsonBool(half));
     }
     return new JsonObject(m);
   }
@@ -99,7 +103,7 @@ enum BackendKind { BkCanvas2d; }
 @:structInit class Backend {
   public var kind: BackendKind;
   public var resize: Int->Int->Void;
-  public var submit: Frame->Void;   // one whole frame, at most once per
+  public var submit: Frame->?Frame->Void;   // one whole frame, at most once per
                                     // animation frame (frame loop, canon 19)
   public var measure: Measure;
 
@@ -133,9 +137,10 @@ enum BackendKind { BkCanvas2d; }
         cv.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       },
-      submit: function(f: Frame) {
+      submit: function(f: Frame, ?overlay: Frame) {
         ctx.clearRect(0, 0, f.w, f.h);
         for (c in f.cmds) draw(ctx, c);
+        if (overlay != null) for (c in overlay.cmds) draw(ctx, c);
       },
       measure: measure
     };
@@ -167,6 +172,8 @@ enum BackendKind { BkCanvas2d; }
         ctx.strokeStyle = Tok.color(color);
         ctx.lineWidth = 1;
         ctx.stroke();
+      case DAlpha(half):
+        ctx.globalAlpha = half ? 0.5 : 1.0;
     }
   }
 
@@ -312,8 +319,33 @@ class Tok {
     return Reflect.field(Reflect.field(p, name), key);
   }
 
-  // Every key this module can ask for, so a test can prove the whole role set
-  // resolves rather than spot-checking the roles a fixture happens to use.
+	public static function bezelBand(): Int {
+		return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "bezel"), "band");
+	}
+
+	public static function bezelRadius(frame: String): Int {
+		var bezel = Reflect.field(Reflect.field(data(), "workbench"), "bezel");
+		return Reflect.field(Reflect.field(bezel, frame), "radius");
+	}
+
+	public static function gutter(): Int {
+		return Reflect.field(Reflect.field(data(), "workbench"), "gutter");
+	}
+
+	public static function timeline(key: String): Int {
+		return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "timeline"), key);
+	}
+
+	// The margin scale is ratios of the base spacing unit (D40): the page edge
+	// takes three, a panel's inner gutter one. The derivation belongs to
+	// ds/Emit.hx as workbench.margin.* tokens; until they are emitted this is
+	// the consuming side of that contract, computed where it is spent.
+	public static function margin(key: String): Int {
+		return unit() * (switch key { case "page": 3; case "panel": 1; case _: 0; });
+	}
+
+	// Every key this module can ask for, so a test can prove the whole role set
+	// resolves rather than spot-checking the roles a fixture happens to use.
   public static final colors: Array<ColorRole> = [
     CDesk, CRaised, CText, CTextDim, CGrammar, CGrammarSoft,
     CAlive, CRefuseSoft, CDot, CHair, CRing

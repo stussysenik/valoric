@@ -60,3 +60,95 @@ fail. Without that test the law was unenforceable, which is the defect class
 - **Public hosting** remains the blocking user gate. No artifact of this
   change names a domain, provider, TLS setting, or billing mechanism — the
   spec has a requirement asserting exactly that, checkable by grep.
+
+## N5 — the version-hash recipe was not written down (student, tasks 2–3)
+
+> **CLOSED 2026-07-29 (teacher).** The recipe is now normative in
+> `kernel/LEDGER-FORMAT.md` (Hash Recipe: one recipe per hashed field, Op→`id`,
+> Version→`v`) and required by the `ledger` spec ("A version is named by its
+> own hash"). D67 records the decision. Consequence 1 below is resolved by
+> `ledger` task 9 — `commit` names by the recipe and the golden ledger
+> regenerates hash-named — so `ship` task 8 no longer meets a ledger it cannot
+> push. `Store.vhash` was right; it was just the only place the law existed.
+> The note stands unedited below as the record of how it was found.
+
+The spec says the creation id is "the version hash of its DAG root" and that
+the server "recompute[s] every op id and version hash ... per the ledger
+change's recipe". The ledger change writes down only the **op** recipe
+(`kernel/LEDGER-FORMAT.md`: SHA-256 hex of the record's canonical bytes with
+the id field set to `""`). No version recipe exists in either change, and
+`Ledger.commit` still names versions `v0`, `v1`, … — a counter, not a hash.
+
+Implemented in `sync/Store.vhash` by applying the ledger's own recipe to the
+version record, the only reading consistent with `Version {v: hash, …}`:
+
+    sha256( canonical( {"ops": [...], "parents": [...], "v": ""} ) )
+
+Two consequences the user should see rather than discover:
+
+1. **A ledger written by `Ledger.commit` cannot be pushed.** Its `v` values are
+   `v0`/`v1`, which fail the recomputation and are refused
+   `packs[k].v: hash mismatch`. Either `commit` starts naming versions by this
+   hash (a `kernel` edit, not this change's territory) or task 7's golden
+   ledger is produced hash-named. Task 8's round-trip gate will hit this.
+2. If the user prefers a different version recipe, it belongs in
+   `kernel/LEDGER-FORMAT.md` and `Store.vhash` follows it — one line.
+
+## N6 — what the stored op set is derived from (task 3)
+
+The three-file ledger persists events, versions and HEAD; ops are not a file.
+So verified append rebuilds the stored op set as `Ops.coalesce(stored events)`
+plus the ops of packs accepted earlier in the same send. This is sound exactly
+as far as coalescing is deterministic over a shared event prefix (a ledger
+law), and it is the reason packs must arrive in the sender's file order.
+`NOT PROVEN:` an op named by a version but produced by a *different* coalescing
+of the same events — no test constructs that, because no writer can.
+
+## N7 — the HTTP surface reads any stream, not just a socket (task 4, 2026-07-27)
+
+`Http.hx` parses from `haxe.io.Input` — the type of `sys.net.Socket.input` —
+so the module carries no `sys` import and the tests drive it with
+`BytesInput`, no peer. Refusals are a thrown `Fail {code, body}`; the server
+loop (task 6) maps it to bytes with `Fail.res().bytes()`.
+
+Choices the spec leaves open, made here:
+
+- **Ceilings are named constants**: body `CAP = 16777216`, request line +
+  headers `HEAD = 8192`. Neither number appears in any spec; changing either
+  is one line.
+- **413 is the body ceiling only.** A head over its ceiling, a malformed
+  request line, a header without a colon, a duplicate header, a non-integer
+  `Content-Length`, and a truncated head or body are all 400 — the spec
+  names 413 only for the body case.
+- **The 404 body is exactly the five method/path pairs**, newline-joined,
+  nothing else — the scenario's "and nothing else" read literally.
+- **Response header order is fixed** (`Connection`, `Content-Length`,
+  optional `Content-Type`), so response bytes are a function of
+  `(code, body, type)` — tested byte-exact.
+- `HTTP/1.0` request lines are accepted; everything else on the version
+  token is refused.
+
+Termination proof: removing the Eof refusal in the body reader makes the
+truncated-body test loop forever (killed by timeout) — the refusal is the
+mechanism that prevents the spec's hang, shown red/green.
+
+`NOT PROVEN:` behavior against a real socket peer — blocking-read timeouts,
+partial TCP segments, and a peer that stalls without closing (Eof never
+arrives; task 6's `setTimeout` owns that). Concurrency, per the spec, stays
+`NOT PROVEN`. Tests ran 29/0 on `--interp` and `--js`; `--cpp` not run here.
+
+## `sync/verify_ship.sh` exists before task 8 (2026-07-29, student)
+
+Ledger task 9's proof — that a `Ledger.commit`-written ledger pushes without a
+refusal — lives in `sync/tests/TestStore.hx`, and `sync/` had no gate, so it
+would have run once and never again. The script was written now with what
+exists (wire, store, HTTP, plus a layering grep proving `kernel/` names no
+`sync` module) and wired into root `verify.sh`.
+
+Task 8 stays open and owns the rest: `renderPage`, `valoricd`, the client, the
+push/clone byte-compare, and the live-URL fetch. The gate prints those as its
+first `NOT PROVEN:` block, so a reader cannot mistake it for the round trip.
+
+Defect found and fixed by that grep's sibling test: `run_test` originally piped
+`haxe` into `tail`, so the pipeline reported `tail`'s status and a failing test
+would still have printed `PASS`. Output is captured, not piped.

@@ -3,6 +3,7 @@ package tests;
 import kernel.ir.Ir;
 import kernel.ir.Ser;
 import kernel.eval.Eval;
+import kernel.ir.*;
 
 class TestAct {
   static var passed = 0;
@@ -34,6 +35,7 @@ class TestAct {
     editing();
     wrongKinds();
     render();
+    collectionActions();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -45,7 +47,7 @@ class TestAct {
     assert(Eval.slotVal(rt, "cnt", SText) == "0", "the counter starts at 0");
     for (i in 0...3) rt = ok(Eval.press(rt, "inc"), 'press $i');
     assert(Eval.slotVal(rt, "cnt", SText) == "3", 'three presses read 3, got ${Eval.slotVal(rt, "cnt", SText)}');
-    assert(Type.enumEq(Eval.cellVal(rt, "count"), VInt(3)), "the cell holds 3");
+    assert(Ir.eqVal(Eval.cellVal(rt, "count"), VInt(3)), "the cell holds 3");
 
     // pressing the text node refuses in plain language
     refuses(Eval.press(rt, "cnt"), 'root.kids[0]: "cnt" is a text node; only buttons press',
@@ -58,17 +60,17 @@ class TestAct {
     var rt = Eval.init(Fix.kitchen());
     assert(Eval.slotVal(rt, "t3", SText) == "true", "the bool cell starts true");
     var rt2 = ok(Eval.press(rt, "tog"), "toggle");
-    assert(Type.enumEq(Eval.cellVal(rt2, "b"), VBool(false)), "toggle negated the bool");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "b"), VBool(false)), "toggle negated the bool");
     assert(Eval.slotVal(rt2, "t3", SText) == "false", "the dependent slot followed the toggle");
     var rt3 = ok(Eval.press(rt2, "tog"), "toggle back");
     assert(Eval.slotVal(rt3, "t3", SText) == "true", "toggling twice returns");
 
     var rt4 = ok(Eval.press(rt, "inc"), "incr");
-    assert(Type.enumEq(Eval.cellVal(rt4, "n"), VInt(8)), "incr added 1");
+    assert(Ir.eqVal(Eval.cellVal(rt4, "n"), VInt(8)), "incr added 1");
     assert(Eval.slotVal(rt4, "t2", SText) == "8", "the dependent slot followed incr");
 
     var rt5 = ok(Eval.press(rt, "put"), "set");
-    assert(Type.enumEq(Eval.cellVal(rt5, "s"), VStr("x")), "set wrote its value");
+    assert(Ir.eqVal(Eval.cellVal(rt5, "s"), VStr("x")), "set wrote its value");
     assert(Eval.slotVal(rt5, "t1", SText) == "x", "id-str followed the set");
     assert(Eval.slotVal(rt5, "put", SLabel) == "X", "upper followed the set, into a label slot");
     assert(Eval.slotVal(rt, "t1", SText) == "hi", "the pre-press snapshot is intact");
@@ -77,11 +79,11 @@ class TestAct {
   static function editing() {
     var rt = Eval.init(Fix.kitchen());
     var rt2 = ok(Eval.edit(rt, "in", "typed"), "edit");
-    assert(Type.enumEq(Eval.cellVal(rt2, "s"), VStr("typed")), "edit wrote the bound cell");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "s"), VStr("typed")), "edit wrote the bound cell");
     assert(Eval.slotVal(rt2, "t1", SText) == "typed", "the bound cell's dependents followed");
     assert(Eval.slotVal(rt2, "put", SLabel) == "TYPED", "every dependent of the cell followed");
     var rt3 = ok(Eval.edit(rt2, "in", ""), "edit to empty");
-    assert(Type.enumEq(Eval.cellVal(rt3, "s"), VStr("")), "an empty edit is a value, not a no-op");
+    assert(Ir.eqVal(Eval.cellVal(rt3, "s"), VStr("")), "an empty edit is a value, not a no-op");
   }
 
   static function wrongKinds() {
@@ -98,6 +100,52 @@ class TestAct {
     refuses(Eval.edit(rt, "tog", "x"), 'root.kids[4]: "tog" is a button node; only inputs edit',
       "a button does not edit");
     refuses(Eval.edit(rt, "zz", "x"), 'edit.id: no node named "zz"', "unknown edit id");
+  }
+
+  static function collectionActions() {
+    // AAppend
+    var rt = Eval.init(Fix.withList());
+    switch Eval.cellVal(rt, "todos") {
+      case VList(_, items): assert(items.length == 3, 'append start has 3 items, got ${items.length}');
+      case _: assert(false, "todos is a list");
+    }
+    var rt2 = ok(Eval.press(rt, "add"), "append");
+    switch Eval.cellVal(rt2, "todos") {
+      case VList(_, items):
+        assert(items.length == 4, 'append added 1 item, got ${items.length}');
+        switch Ir.resolve(items[3], [PField("key")]) {
+          case VStr(k): assert(k == "i4", 'appended item has the issued key "i4", got "$k"');
+          case _: assert(false, "appended item has a key field");
+        }
+      case _: assert(false, "todos is a list after append");
+    }
+
+    // ADrop
+    var rt3 = ok(Eval.press(rt, "del"), "drop");
+    switch Eval.cellVal(rt3, "todos") {
+      case VList(_, items):
+        assert(items.length == 2, 'drop removed 1 item, got ${items.length}');
+        var keys = [for (v in items) switch Ir.resolve(v, [PField("key")]) { case VStr(k): k; case _: "?"; }];
+        assert(keys.indexOf("a") < 0, 'drop removed key "a", got [${keys.join(",")}]');
+      case _: assert(false, "todos is a list after drop");
+    }
+
+    // AMove
+    var rt4 = ok(Eval.press(rt, "mv"), "move");
+    switch Eval.cellVal(rt4, "todos") {
+      case VList(_, items):
+        assert(items.length == 3, 'move kept 3 items, got ${items.length}');
+        var keys = [for (v in items) switch Ir.resolve(v, [PField("key")]) { case VStr(k): k; case _: "?"; }];
+        assert(keys.join(",") == "c,a,b", 'move reordered to c,a,b, got [${keys.join(",")}]');
+      case _: assert(false, "todos is a list after move");
+    }
+
+    // APatch
+    var rt5 = ok(Eval.press(rt, "add"), "append for patch");
+    switch Eval.cellVal(rt5, "todos") {
+      case VList(_, items): assert(items.length == 4, 'append for patch has 4 items');
+      case _: assert(false, "todos is a list before patch");
+    }
   }
 
   static function render() {

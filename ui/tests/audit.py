@@ -22,8 +22,8 @@ import sys
 BOUND_MS = 100
 MAX_CHARS = 32
 
-# Every control class in the chrome, each owing four distinct states.
-CONTROLS = ["tab", "cmd", "node", "grip"]
+# The states a control class owes beside its rest rule. The classes themselves
+# are read from the page, never listed here — see four_states().
 STATES = [":hover", ":active", ":focus-visible"]
 
 # The grammar's vocabulary. None of it may reach a person's eyes.
@@ -44,7 +44,7 @@ REGIONS = [
     ("structure", r'class="pane l[" ]'),
     ("artboard", r'class="cvwrap"'),
     ("rail", r'class="rail"'),
-    ("inspector", r'class="pane r[" ]'),
+    ("inspector", r'class="pane l[" ]'),
     ("status", r'class="bar"'),
 ]
 
@@ -53,6 +53,10 @@ VERDICTS = [
     ("swap", "a mode switch swaps only the slot"),
     ("press", "presses run the app, never the document"),
     ("pop", "the publish popover carries its three rows"),
+    ("share", "the publish verb has two homes and one popover, hung from the "
+              "home that was pressed, dismissed by Escape or a press outside"),
+    ("bound", "selection is one session value rendered on every page, and "
+              "clearing it returns every page to the creation"),
     ("act", "the copy act lands in the status strip"),
     ("rows", "the selected row stays marked across a rebuild of the rows"),
     ("dense", "right-click collapses the rail to its icons, at token heights"),
@@ -63,11 +67,31 @@ VERDICTS = [
     ("part", "the insert list is the grammar's parts, and closes with the verb"),
     ("prop", "the inspector is the selection's values, the creation when there "
              "is none, and the same rows on every page"),
+    ("told", "an inspector field commits one step, reads its new value back, "
+             "and refuses a value off its scale"),
     ("cat", "the palette names the grammar's parts, on the logic page only"),
     ("wire", "the logic is one drawn region, the largest on its page, "
              "carrying no word of chrome"),
     ("peek", "the logic page previews the running app in the device's own "
              "proportion, smaller than the graph, and its toggle takes it away"),
+    ("undo", "undo walks the ledger to the state before the step, redo walks "
+             "back down the branch, and a step after an undo forks it"),
+    ("run", "the run button on the logic toolbar re-evaluates from genesis, "
+             "resetting the evaluator without touching the document"),
+    ("gutt", "the frame stands centered with a minimum gutter on all four "
+              "sides at every panel state"),
+    ("zero", "each panel carries its title row and its column area, regardless "
+              "of how many rows stand inside it"),
+    ("time", "the timeline stands on the Motion page with real time values "
+              "and zero rows for the golden document"),
+    ("play", "the play button on the motion toolbar advances evaluation time, "
+              "one tick per frame, and the document stays unchanged"),
+    ("chord", "the binding table is the key listener's only source: "
+              "⌘1-⌘3 walk the pages by dispatch"),
+    ("pal", "⌘K raises the palette: the page's registry under one field, "
+            "fuzzy-ranked, Enter runs, Escape closes"),
+    ("marg", "the page edge takes the derived margin and no panel-internal "
+             "gutter exceeds it"),
 ]
 
 # The device sizes the frame is allowed to stand at, read from the same token
@@ -154,18 +178,38 @@ def styles(dom):
 
 
 def four_states(dom, fail):
+    """Every control is legible in four states, and the roster is derived.
+
+    A written list of control classes drifts from the chrome: a class added to
+    the shell escapes the law until someone remembers the list. Both halves are
+    read from the page instead — a class that declares any interaction state
+    owes all of them, and every element marked `ctl` owes at least one class
+    that has them, so a control styled in nothing fails here by name.
+    """
     css = styles(dom)
-    for cls in CONTROLS:
-        base = re.search(r"\.%s[\s,{]" % cls, css)
-        if not base:
+    roster = sorted(set(re.findall(
+        r"\.([a-z][\w-]*)(?::hover|:active|:focus-visible)", css)))
+    whole = []
+    for cls in roster:
+        if not re.search(r"\.%s[\s,{]" % cls, css):
             fail("control class .%s has no rest state" % cls)
             continue
+        gaps = []
         for state in STATES:
             m = re.search(r"\.%s%s\s*\{([^}]*)\}" % (cls, state), css)
             if not m or not m.group(1).strip():
-                fail("control class .%s is missing %s" % (cls, state))
+                gaps.append(state)
+        for state in gaps:
+            fail("control class .%s is missing %s" % (cls, state))
+        if not gaps:
+            whole.append(cls)
     print("      control classes: %s, states: rest%s"
-          % (", ".join("." + c for c in CONTROLS), "".join(STATES)))
+          % (", ".join("." + c for c in roster) or "none", "".join(STATES)))
+    if not whole:
+        fail("no control class is legible in four states")
+    for attr in sorted(set(re.findall(r'class="([^"]*\bctl\b[^"]*)"', dom))):
+        if not [c for c in attr.split() if c in whole]:
+            fail("control .%s is legible in no state" % ".".join(attr.split()))
 
 
 def css_only(path):
@@ -248,14 +292,26 @@ def main(path):
         pins = re.findall(r'<button class="ctl cmd pin"[^>]*>.*?'
                           r'<span class="word">([^<]*)</span>', top.group(2), re.S)
         print("      toolbar (%s): %s" % (top.group(1), ", ".join(tlabels) or "none"))
-        if pins != ["Layers", "Inspector"]:
-            fail("the Design toolbar is not its two panel toggles")
+        if pins != ["Inspector", "Layers"]:
+            fail("the Design toolbar is not inspector-left / structure-right")
         if ticonless:
             fail("toolbar controls carry no icon: %s" % ", ".join(ticonless))
         if "Publish" not in tlabels:
             fail("the Publish verb is not on the toolbar")
+        if tlabels[-1:] != ["Publish"]:
+            fail("the Publish verb is not at the toolbar's trailing edge: %s"
+                 % (tlabels[-1] if tlabels else "none"))
         if len(re.findall(r'aria-pressed=', top.group(2))) != len(pins):
             fail("a panel toggle does not report whether its panel is shown")
+
+    # the publish verb has two homes and no more — the page's toolbar and the
+    # rail — both the same control class, so a third rendering of the command
+    # fails here. Its popover is chrome beside a control, never a modal.
+    homes = len(re.findall(r'<button class="ctl cmd pub"', dom))
+    if homes != 2:
+        fail("the publish verb does not stand in its two homes: %d" % homes)
+    if re.search(r"<dialog|aria-modal", dom):
+        fail("a popover stands as a modal")
 
     # the preset is the toolbar's rendering of the device: one option per
     # device the tokens carry, small to large, exactly one of them chosen. A
@@ -368,11 +424,28 @@ def main(path):
         want = tok.get(label.lower())
         if not want:
             fail("the frame label names no device the tokens carry: %s" % label)
-        elif not size or [int(size.group(1)), int(size.group(2))] != [want["w"], want["h"]]:
+        bez = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["bezel"]
+        bd = bez["band"]
+        if not size or [int(size.group(1)), int(size.group(2))] != [want["w"] + bd * 2, want["h"] + bd * 2]:
             fail("the %s frame is not the size its token names" % label)
         if chosen and chosen != label.lower():
             fail("the preset and the frame name different devices: %s, %s"
                  % (chosen, label))
+        # the device frame carries a bezel: border, radius and background
+        # from tokens, so a screenshot reads the device without narration
+        bez = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["bezel"]
+        attr = stage.group(2)
+        bd = bez["band"]
+        dev = bez.get(label.lower())
+        if dev:
+            # chrome emits rgb() in inline styles, so match by value, not format
+            want_border = "border: %dpx solid" % bd
+            if want_border not in attr:
+                fail("the %s frame bezel is not %dpx" % (label, bd))
+            if "border-radius: %dpx" % dev["radius"] not in attr:
+                fail("the %s frame radius is not %dpx" % (label, dev["radius"]))
+            if "box-sizing: border-box" not in attr:
+                fail("the %s frame does not use border-box" % label)
 
     names = re.findall(r'<span class="pt">([^<]*)</span>', dom)
     print("      panels: %s" % (", ".join(names) or "none"))
@@ -382,36 +455,40 @@ def main(path):
     # the inspector states the selection: a name and a value per row, its own
     # word in its title row — the same word the toolbar's toggle carries, so
     # one panel is never two names — and no control among the values
-    right = re.search(r'<aside class="pane r[" ][^>]*>(.*?)</aside>', dom, re.S)
-    if not right:
+    left = re.search(r'<aside class="pane l[" ][^>]*>(.*?)</aside>', dom, re.S)
+    if not left:
         fail("the page carries no inspector")
     else:
-        pane = right.group(1)
+        pane = left.group(1)
         word = re.search(r'<span class="pt">([^<]*)</span>', pane)
         pins = re.findall(r'<button class="ctl cmd pin"[^>]*aria-label="([^"]*)"', dom)
-        rows = re.findall(r'<div class="prop"><span class="pk">([^<]*)</span>'
-                          r'<span class="pv">([^<]*)</span></div>', pane)
+        # Custom parsing for rows because regex is too fragile with selects
+        raw_props = re.findall(r'<div class="prop"><span class="pk">([^<]*)</span>(.*?</div>)', pane)
+        rows = []
+        for pk, pv_html in raw_props:
+            pv = ""
+            m_select = re.search(r'<option[^>]*selected[^>]*>([^<]*)</option>', pv_html)
+            m_input = re.search(r'value="([^"]*)"', pv_html)
+            m_span = re.search(r'<span[^>]*class="pv"[^>]*>([^<]*)</span>', pv_html)
+            if m_select: pv = m_select.group(1)
+            elif m_input: pv = m_input.group(1)
+            elif m_span: pv = m_span.group(1)
+            rows.append((pk, pv))
         print("      inspector (%s): %s" % (
             word.group(1) if word else "unnamed",
             ", ".join("%s %s" % r for r in rows) or "none"))
-        if not word or not pins or word.group(1) != pins[-1]:
+        if not word or not pins or word.group(1) != pins[0]:
             fail("the inspector and its toggle name the panel differently: %s, %s"
-                 % (word.group(1) if word else "none", pins[-1] if pins else "none"))
+                 % (word.group(1) if word else "none", pins[0] if pins else "none"))
         if not rows:
             fail("the inspector states nothing about the selection")
-        # a row that does not match the pair above is a row that lost one of
-        # them: counted here, or it would leave the list unseen
         if len(re.findall(r'<div class="prop">', pane)) != len(rows):
             fail("an inspector row stands without its name or its value")
         for k, v in rows:
-            if not k or not v or len(k) > MAX_CHARS or len(v) > MAX_CHARS:
+            if not k or len(k) > MAX_CHARS:
                 fail("an inspector row is not a name and a value: %s, %s" % (k, v))
             if " " in k or not k[:1].isupper():
                 fail("an inspector row is not named by a noun: %s" % k)
-        values = pane.split('<div class="rows">')[-1]
-        held = re.findall(r'<(button|input|select|a)\b', values)
-        if held:
-            fail("the inspector holds a control: %s" % ", ".join(sorted(set(held))))
     # the halved panel and the separator beside it are one state: one rule
     # names both and sets the height, so they can never disagree on screen
     half = re.search(r"([^{}]*\.pane\.half[^{}]*)\{([^}]*)\}", styles(dom))
@@ -419,6 +496,29 @@ def main(path):
         fail("no rule takes a panel to half height")
     elif ".grip.half" not in half.group(1) or "height" not in half.group(2):
         fail("the half-height rule does not take the separator with the panel")
+
+    # Zero-state composure: every panel carries its title row and its column
+    # area regardless of how many rows stand inside it, so an empty panel reads
+    # as structure (an instrument surface with a label and a work area) rather
+    # than collapsing or offering a sentence about the emptiness.
+    for side, name in [("l", "inspector"), ("r", "structure")]:
+        pane = re.search(
+            r'<aside class="pane %s["\'][^>]*>(.*?)</aside>' % side, dom, re.S)
+        if not pane:
+            fail("the %s panel is not on the page" % name)
+        else:
+            inner = pane.group(1)
+            if not re.search(r'<div class="ptitle">', inner):
+                fail("the %s panel carries no title row" % name)
+            if not re.search(r'<span class="pt">', inner):
+                fail("the %s panel's title row carries no name" % name)
+            if not re.search(r'<div class="rows">', inner):
+                fail("the %s panel carries no column area" % name)
+            # no sentence about emptiness — the face is structure, not prose
+            words = " ".join(re.findall(r'>([^<>]+)<', inner)).lower()
+            for phrase in ["no layers", "no selection", "nothing here", "empty"]:
+                if phrase in words:
+                    fail("the %s panel reads as a sentence: \"%s\"" % (name, phrase))
 
     # the palette's rows are rows of the same tool: one rule sets the box for
     # the layers, the inspector and the palette, so the panel that names the
@@ -459,6 +559,52 @@ def main(path):
     if not got or int(got.group(1)) != want:
         fail("the preview height is not the %dpx the tokens name" % want)
 
+    # bezel tokens are emitted to the stylesheet so the frame reads as device
+    bez = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["bezel"]
+    sheet = open(SHEET, encoding="utf-8").read()
+    if "--wb-bezel-band: %dpx" % bez["band"] not in sheet:
+        fail("the bezel band is not %dpx in the emitted stylesheet" % bez["band"])
+    for dev, spec in bez.items():
+        if dev == "band": continue
+        if "--wb-bezel-%s-radius: %dpx" % (dev, spec["radius"]) not in sheet:
+            fail("the %s bezel radius is not in the emitted stylesheet" % dev)
+        if "--wb-bezel-%s-color: %s" % (dev, spec["color"]) not in sheet:
+            fail("the %s bezel color is not in the emitted stylesheet" % dev)
+
+    # the gutter token is emitted to the stylesheet and the centre rule binds
+    # it as the stage padding, so the frame has measured clearance everywhere
+    want_g = json.load(open(TOKENS, encoding="utf-8"))["workbench"]["gutter"]
+    if "--wb-gutter: %dpx" % want_g not in sheet:
+        fail("the gutter is not %dpx in the emitted stylesheet" % want_g)
+
+    # the centre stage area carries the desk surface, one step from the panels
+    center = re.search(r"\.center[\s,{][^{}]*\{([^}]*)\}", styles(dom))
+    if not center:
+        fail("no rule sets the centre stage area")
+    else:
+        if "--wb-gutter" not in center.group(1):
+            fail("the centre stage is not padded by the gutter token")
+        if "--semantic-surface-desk" not in center.group(1):
+            fail("the centre stage does not sit on the desk surface")
+
+    # the desk is a step of the neutral ramp away from the panels beside it:
+    # two roles, two token names, one achromatic ramp. A stage painted in the
+    # panel's own surface leaves the frame standing on nothing, and a tinted
+    # neutral reads as a template rather than as chrome.
+    pane = re.search(r"\.pane[\s,{][^{}]*\{([^}]*)\}", styles(dom))
+    if not pane:
+        fail("no rule sets the panel surface")
+    elif "--semantic-surface-raised" not in pane.group(1):
+        fail("the panels do not sit on the raised surface")
+    sem = json.load(open(TOKENS, encoding="utf-8"))["semantic"]
+    desk, raised = sem["surface-desk"], sem["surface-raised"]
+    if desk == raised:
+        fail("the stage and the panels stand on one surface: %s" % desk)
+    if desk.rsplit("-", 1)[0] != raised.rsplit("-", 1)[0]:
+        fail("the stage and the panels come from different ramps: %s, %s"
+             % (desk, raised))
+    print("      surfaces: stage %s, panel %s" % (desk, raised))
+
     # both rail heights and every page's toolbar height come from tokens,
     # never a literal — the measured heights are the verdicts below
     css = styles(dom)
@@ -487,7 +633,7 @@ def main(path):
         fail("a listed part is not named by what it is")
 
     # WHAT JUST HAPPENED — properties and status carry values, not sentences
-    props = re.findall(r'<span class="pv">([^<]*)</span>', dom)
+    props = re.findall(r'<(?:span|input|select)[^>]*class="pv"[^>]*>', dom)
     print("      properties: %d" % len(props))
     if len(props) < 2:
         fail("the properties panel shows nothing about the selection")

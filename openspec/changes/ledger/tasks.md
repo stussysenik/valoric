@@ -25,3 +25,14 @@ improvise around it.
       root script; it sources `kernel/verify_m10.sh` and `ds/verify_ds.sh` if
       present). Write `kernel/LEDGER-FORMAT.md`. Run full gate from a clean
       shell; paste gate output (including `NOT PROVEN:` lines) into NOTES.md.
+- [x] 9. **Version names become hashes.** `kernel/ledger/Ledger.hx`: `commit`
+      names the version by the recipe (`sha256(canonical({ops, parents,
+      v: ""}))`) instead of `"v" + versions.length`; the `name` parameter goes,
+      since a derived name has no caller to choose it. Regenerate the golden
+      ledger hash-named. Delete `sync/Store.vhash`'s local definition and read
+      the kernel's. Test: the name equals the recomputed hash, no version
+      matches `^v[0-9]+$`, a tampered `ops` list is refused naming `v`, two
+      commits of the same history from genesis are byte-identical, and
+      `ship`'s round-trip gate pushes a `Ledger.commit`-written ledger without
+      a `hash mismatch` refusal. Red/green: the pre-fix tree must fail the
+      last of these.

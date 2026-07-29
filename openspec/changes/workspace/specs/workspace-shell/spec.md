@@ -102,20 +102,22 @@ additional chrome, and none omitted.
 
 **Motion page:**
 - Toolbar SHALL carry: creation name · device preset dropdown · Play ▶
-  button (starts scrubbing time) · layers panel toggle · inspector panel
-  toggle · Publish.
+  button · layers panel toggle · inspector panel toggle · Publish. What
+  `Play` advances, and when it is present at all, is normative in the `clock`
+  change's `motion-clock` capability — not here. This spec owns its placement
+  and its two states; it does not define time.
 - Left panel SHALL be `Layers` (same component as Design page's layers panel
   — one rendering of selection).
 - Center region SHALL be the **device frame** canvas — the dominant region.
   Identical to Design page's canvas in rendering; the frame label appears
   the same way.
-- Bottom panel SHALL be the **Timeline** — a time ruler with real time
-  values (unit from motion tokens) and one track row per motion-carrying
-  node. Zero motion nodes → ruler + track column header + zero rows (Face
-  Law: structure, never a sentence). The timeline panel is resizable between
-  `workbench.timeline.min` and `workbench.timeline.max` heights. v0 is
-  read-only — no keyframe placement, no scrubber interaction beyond Play
-  ▶ triggering evaluation time advance.
+- Bottom panel SHALL be the **Timeline** — a time ruler and one track row per
+  motion-carrying node. Zero motion nodes → ruler + track column header +
+  zero rows (Face Law: structure, never a sentence). Which nodes are
+  motion-carrying, and what the ruler's values are, are normative in
+  `motion-clock`; this spec owns the panel's anatomy and its resize bounds
+  (`workbench.timeline.min`–`workbench.timeline.max`). v0 is read-only — no
+  keyframe placement, no scrubber interaction beyond `Play`.
 
 #### Scenario: Each page has one dominant region
 - **GIVEN** any page at 1440×900 viewport with default tokens
@@ -143,6 +145,33 @@ the runtime snapshot.
 - **GIVEN** the golden counter document on the Logic page
 - **WHEN** the `+1` button on the device preview frame is clicked twice
 - **THEN** the preview shows 2 and `Ser.serializeApp` equals the committed fixture throughout
+
+### Requirement: The device frame reads as a device
+The frame SHALL carry a device-class signifier — a token-derived bezel band
+(`workbench.bezel`) and per-class corner radius with the preset's name
+centered above — so a screenshot reads as production-app design without
+narration (D24 acceptance; user review 2026-07-27). The frame SHALL stand
+centered in the stage with a minimum gutter (`workbench.gutter`) on all four
+sides at every panel state. The stage surface (`semantic.surface-desk`) and
+panel surfaces (`semantic.surface-raised`) SHALL resolve to distinct keys of
+the one `paper` ramp, at least two keys apart with the desk the darker — the
+adjacent pair is #FFFFFF against #FCFCFC, a separation that does not survive a
+low-contrast display, so adjacency is forbidden rather than required. Neither
+surface may introduce a value outside that ramp. All values are tokens; the signifier is achromatic
+and carries no imagery or branding. One frame builder serves the artboard
+and the Logic preview alike.
+
+#### Scenario: Signifier and gutter are measured
+- **GIVEN** the Design page at 1440×900 with the Phone preset
+- **THEN** the frame's bezel and radius equal the tokens' values and the
+  label is centered above the frame
+- **WHEN** both side panels are toggled closed, then open, then halved
+- **THEN** the frame remains centered with at least `workbench.gutter` of
+  stage on all four sides in each state
+
+#### Scenario: Desk and panel are separable on the ramp
+- **GIVEN** `ds/tokens.json`
+- **THEN** `semantic.surface-desk` and `semantic.surface-raised` both name keys of `paper`, the two keys differ by at least two positions on that ramp, and the desk key is the darker of the two
 
 ### Requirement: Publish is a toolbar verb with a popover
 Unchanged from D19: `Publish` SHALL be a command control in every page's
@@ -220,6 +249,88 @@ test is a mechanical floor the code must clear before the review.
   `SCAN OK` for each page
 - **THEN** the gate prints `NOT PROVEN: visual quality — the user's live
   review is the gate` and the four kid-bar scenarios
+
+### Requirement: Command surfaces are renderings of one registry (D38)
+Every workspace action SHALL be a named command with a hierarchical string
+id (`page.design`, `panel.layers`, `view.zoom`) in one registry; menu items,
+shortcuts, and the palette SHALL be renderings of that registry, never
+second implementations (READINGS: *VS Code — command IDs as the contract*:
+the id is the contract shared by menus, palette, bindings). The shell SHALL
+provide a command palette (⌘K) — one text field fuzzy-matching command
+titles, invoking on Enter, Esc to close; every registry command SHALL be
+palette-reachable even when unbound (READINGS: *Alfred / Raycast — palette
+anatomy*: one surface exposes the whole command set including the unbound
+long tail). Default bindings SHALL ship the target class's conventions:
+`⌘1/⌘2/⌘3` switch Design/Logic/Motion (READINGS: *⌘-number conventions in
+pro macOS tools*: ⌘1–9 selects views; users arrive with this expectation).
+A binding row SHALL be data `{chord, command}` — a chord binds to a command
+id, never to another chord (READINGS: *which-key.nvim*: raw key-sequence
+targets cascade on remap; command targets cannot).
+
+#### Scenario: Palette reaches an unbound command
+- **WHEN** the user presses ⌘K and types `log`
+- **THEN** the palette lists `Logic` (the `page.logic` command); Enter
+  switches to the Logic page and closes the palette
+- **WHEN** the user presses ⌘3
+- **THEN** the Motion page activates — same command, second rendering
+
+#### Scenario: Bindings are data
+- **GIVEN** the default binding table
+- **THEN** every row is `{chord, command-id}`; a row whose target is not a
+  registry id fails the gate
+
+### Requirement: Shell state is one statechart (D45)
+Shell state SHALL be a single parent/children state machine: one root with
+a page region (`PDesign | PLogic | PMotion` — the existing enum becomes the
+region's states) and parallel regions for panel visibility and popover
+state; every rendered surface SHALL derive from the active configuration,
+and a state outside the active configuration SHALL have no DOM, no
+listeners, and no per-frame cost (D44: what is displayed is exactly what is
+active; D45: inactive subtrees cost zero). Transitions SHALL be the only
+way shell state changes; a scattered boolean outside the machine is a
+defect. Exhaustive matching over states is enforced by the compiler
+(canon 3).
+
+#### Scenario: Off-branch costs nothing
+- **GIVEN** the Design page active
+- **THEN** Logic and Motion page structures have no DOM nodes and no
+  event listeners; switching pages tears down and builds via transition,
+  and the frame loop ticks only the active configuration
+
+#### Scenario: State lives only in the machine
+- **GIVEN** the shell source
+- **THEN** page, panel-visibility, and popover state exist only as machine
+  states; the gate fails a mutable shell boolean declared outside it
+
+### Requirement: Margins are editorial, derived, and gated (D40)
+Page-edge spacing SHALL be derived, never hand-picked: a margin scale
+computed from the base spacing unit by fixed ratios (asymmetric where the
+layout is — READINGS: *Müller-Brockmann — grid systems*: equal margins read
+as default; margin ratios and module counts derive from one baseline unit),
+carried as tokens (`workbench.margin.*`, ADDED). Density lives inside the
+panel; generosity lives at the page edge. The scan test SHALL gain a margin
+criterion: every page-edge gutter matches its token, and no panel-internal
+spacing exceeds the page-edge gutter.
+
+#### Scenario: Margin criterion is mechanical
+- **GIVEN** the rendered DOM of each page at default tokens
+- **WHEN** the scan test runs
+- **THEN** measured page-edge gutters equal `workbench.margin.*` values and
+  the criterion prints pass/fail per page
+
+### Requirement: Chrome is blocks from one library (D40)
+Every chrome piece SHALL be an instance of a block defined once in one
+library — rail, toolbar, panel, row, popover alike; a second definition of
+an existing block is a defect (READINGS: *Notion — block as
+the universal data type*: one record shape makes every operation one generic
+op; per-kind invariants live in Valoric's compiler where Notion pays in app
+code). The gate SHALL verify no duplicated block markup: a chrome structure
+appearing in two places must originate from one definition.
+
+#### Scenario: One definition, many placements
+- **GIVEN** the panel toggle appearing on three page toolbars
+- **THEN** all three render from the single toggle component; a copy-pasted
+  variant fails the gate
 
 ### Requirement: Gates print what they did not prove
 The workspace gate SHALL verify mechanically: lint over `ui/` · bottom rail

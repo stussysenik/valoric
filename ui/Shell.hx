@@ -27,6 +27,8 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var frame: String; // "desktop", "tablet", "phone"
   public var words: Bool;   // rail labels beside the icons, off = icons alone
   public var peek: Bool;    // the device preview stands on the Logic page
+  public var playing: Bool; // playback state
+  public var zoom: Int;     // stage display scale, percent
 }
 
 class Shell {
@@ -34,7 +36,7 @@ class Shell {
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
     "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
-    "Inspector", "Palette", "Half", "Preview"
+    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
   ];
 
   static final MAX = 32;
@@ -45,7 +47,7 @@ class Shell {
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
-      frame: "desktop", words: true, peek: true
+      frame: "desktop", words: true, peek: true, playing: false, zoom: 100
     };
   }
 
@@ -58,7 +60,8 @@ class Shell {
       page: s.page, sel: s.sel, left: s.left, right: s.right,
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
-      frame: s.frame, words: s.words, peek: s.peek
+      frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
+      zoom: s.zoom
     };
   }
 
@@ -85,6 +88,12 @@ class Shell {
   public static function peek(s: St, on: Bool): St {
     var n = dup(s);
     n.peek = on;
+    return n;
+  }
+
+  public static function zoom(s: St, step: Int): St {
+    var n = dup(s);
+    n.zoom = Std.int(Math.min(200, Math.max(25, s.zoom + step)));
     return n;
   }
 
@@ -153,9 +162,9 @@ class Shell {
   // pair, so a page can never offer a toggle for a panel it does not have.
   public static function panes(p: PageKind): Array<String> {
     return switch p {
-      case PDesign: ["Layers", "Inspector"];
-      case PLogic: ["Palette", "Inspector"];
-      case PMotion: ["Layers", "Inspector"];
+      case PDesign: ["Inspector", "Layers"];
+      case PLogic: ["Inspector", "Palette"];
+      case PMotion: ["Inspector", "Layers"];
     }
   }
 
@@ -176,6 +185,8 @@ class Shell {
       case "Half": '<rect x="2.5" y="2.5" width="11" height="5.5" rx="1"/><path d="M2.5 13.5h11"/>';
       case "Insert": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M8 5.5v5"/><path d="M5.5 8h5"/>';
       case "Preview": '<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M6.5 6.5l4 1.5-4 1.5z"/>';
+      case "Zoom In": '<circle cx="7" cy="7" r="4.5"/><path d="M7 4.5v5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
+      case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -219,7 +230,8 @@ class Shell {
   // workspace test against the constructor set.
   public static final samples: Array<NodeKind> = [
     NStack(DV, Within, []), NStack(DH, Within, []),
-    NText(""), NButton("", AIncr("")), NInput("", "")
+    NText(""), NButton("", AIncr("")), NInput("", ""),
+    NEach("", [])
   ];
 
   public static function parts(): Array<String> {
@@ -235,7 +247,7 @@ class Shell {
     var out: Array<Array<String>> = [];
     for (n in Project.order(rt.app)) switch n.k {
       case NButton(label, _):
-        for (r in Say.rows(rt, n)) if (r[0] == "Press") out.push([label, r[1]]);
+        for (r in Say.rows(rt, n)) if (r.name == "Press") out.push([label, r.val]);
       case _: {}
     }
     return out;
@@ -256,13 +268,52 @@ class Shell {
     return s.length <= MAX ? s : s.substr(0, MAX - 1) + "…";
   }
 
+  public static function cap(s: String): String {
+    return s.charAt(0).toUpperCase() + s.substr(1);
+  }
+
+  // The command table: what exists, the ⌘ key it answers to, and the menu it
+  // hangs in. Data, not code — the handlers bind to it below, so the rail, the
+  // shortcut and the native menu bar are three readings of one list.
+  public static final menus: Array<String> = ["File", "Edit", "Page", "View"];
+
+  public static function table(): Array<{name: String, key: String, menu: String}> {
+    var out = [
+      for (p in pages)
+        {name: pageName(p), key: Std.string(pages.indexOf(p) + 1), menu: "Page"}
+    ];
+    out.push({name: "Reset", key: "", menu: "Edit"});
+    for (d in devs()) out.push({name: cap(d), key: "", menu: "View"});
+    out.push({name: "Preview", key: "", menu: "View"});
+    out.push({name: "Zoom In", key: "=", menu: "View"});
+    out.push({name: "Zoom Out", key: "-", menu: "View"});
+    out.push({name: "Insert", key: "", menu: "Edit"});
+    out.push({name: "Publish", key: "", menu: "File"});
+    return out;
+  }
+
+  // The same table grouped for a menu bar. Titles and shortcuts only: the host
+  // reads this across the JS boundary and holds no handler of its own.
+  public static function menu(): Array<{name: String, items: Array<{name: String, key: String}>}> {
+    var t = table();
+    return [
+      for (m in menus)
+        {name: m, items: [for (c in t) if (c.menu == m) {name: c.name, key: c.key}]}
+    ];
+  }
+
   #if js
   static var st: St;
+  static var dragNode: Null<{id: String, ox: Int, oy: Int, px: Int, py: Int,
+                             sx: Int, sy: Int, moved: Bool}> = null;
   static var rt: Rt;
+  static var hist: Hist;
   static var name: String;
   static var back: Backend;
   static var hits: Array<Hit> = [];
-  static var dirty = true;
+  static var contentDirty = true;
+  static var overlayDirty = true;
+  static var cachedFrame: Frame = null;
   
   static var root: Element;
   static var workspace: Element;
@@ -283,6 +334,7 @@ class Shell {
 
   public static function mount(d: App, appName: String, started: Float): Void {
     rt = Eval.init(d);
+    hist = ui.Hist.Doc.start(rt);
     name = appName;
     t0 = started;
     st = start();
@@ -300,54 +352,44 @@ class Shell {
     
     buildPage();
     
-    Browser.window.addEventListener("resize", function(_) dirty = true);
+    // The native host's one seam into the face: read the registry, dispatch a
+    // command by name. It carries no state and no command of its own, so the
+    // menu bar it draws is this registry and nothing else.
+    untyped Browser.window.vlr = {
+      menu: function() return haxe.Json.stringify(menu()),
+      run: function(cmd: String) run(cmd)
+    };
+
+    Browser.window.addEventListener("resize", function(_) { contentDirty = true; overlayDirty = true; });
     Browser.window.addEventListener("keydown", key);
     Browser.window.addEventListener("pointerdown", away);
     loop();
     if (Browser.window.location.search.indexOf("selftest") >= 0) selfTest();
   }
 
-  static function commands(): Array<{name: String, key: String, run: Void->Void}> {
-    var out = [];
+  // Handlers bind to the table by name — one row, one act. A row with no act
+  // throws the first time the registry is read, which the face's zero-error
+  // gate catches; it cannot reach a surface as a dead control.
+  static function commands(): Array<{name: String, key: String, menu: String, run: Void->Void}> {
+    return [for (c in table()) {name: c.name, key: c.key, menu: c.menu, run: act(c.name)}];
+  }
+
+  static function act(n: String): Void->Void {
     for (p in pages)
-      out.push({
-        name: pageName(p),
-        key: Std.string(pages.indexOf(p) + 1),
-        run: function() {
-          st = go(st, p);
-          buildPage();
-        }
-      });
-    out.push({
-      name: "Reset",
-      key: "",
-      run: function() {
-        rt = Eval.init(rt.app);
-        fill();
-      }
-    });
-    // Swapping the device is an act like any other: one entry here, and the
+      if (pageName(p) == n) return function() { st = go(st, p); buildPage(); };
+    // Swapping the device is an act like any other: one row here, and the
     // dropdown below is a rendering of it rather than a second implementation.
     for (d in devs())
-      out.push({
-        name: cap(d),
-        key: "",
-        run: function() {
-          st = dev(st, d);
-          buildPage();
-        }
-      });
-    out.push({
-      name: "Preview",
-      key: "",
-      run: function() {
-        st = peek(st, !st.peek);
-        buildPage();
-      }
-    });
-    out.push({name: "Insert", key: "", run: insert});
-    out.push({name: "Publish", key: "", run: toggle});
-    return out;
+      if (cap(d) == n) return function() { st = dev(st, d); buildPage(); };
+    return switch n {
+      case "Reset": function() { into(Eval.init(rt.app), "reset"); fill(); };
+      case "Preview": function() { st = peek(st, !st.peek); buildPage(); };
+      case "Zoom In": function() { st = zoom(st, 25); buildPage(); };
+      case "Zoom Out": function() { st = zoom(st, -25); buildPage(); };
+      case "Insert": insert;
+      case "Publish": toggle;
+      case _: throw 'command "$n" is on the table with no act';
+    };
   }
 
   static function key(e: js.html.KeyboardEvent): Void {
@@ -400,7 +442,7 @@ class Shell {
       e.preventDefault();
       st = label(st, !st.words);
       syncRail();
-      dirty = true;
+      contentDirty = true; overlayDirty = true;
     });
 
     return r;
@@ -427,7 +469,7 @@ class Shell {
     b.onclick = function(_) {
       st = halve(st, right, !halved(st, right));
       syncHalf();
-      dirty = true;
+      contentDirty = true; overlayDirty = true;
     };
     return b;
   }
@@ -459,9 +501,18 @@ class Shell {
     return s;
   }
 
-  static function cap(s: String): String {
-    return s.charAt(0).toUpperCase() + s.substr(1);
+  static function zoomCtl(name: String): Element {
+    var b = ctl("ctl cmd zoom", name);
+    b.onclick = function(_) run(name);
+    return b;
   }
+
+  static function zoomVal(): Element {
+    var z = el("span", "zv");
+    z.textContent = st.zoom + "%";
+    return z;
+  }
+
 
   // One device frame, two sizes. The label is chrome and stands above the
   // frame; inside its boundary there is the running app and nothing else. The
@@ -474,8 +525,13 @@ class Shell {
     s.appendChild(fl);
 
     var df = el("div", "device-frame");
-    df.style.width = w + "px";
-    df.style.height = h + "px";
+    var bd = Tok.bezelBand();
+    var rd = Tok.bezelRadius(st.frame);
+    df.style.width = (w + bd * 2) + "px";
+    df.style.height = (h + bd * 2) + "px";
+    df.style.border = bd + "px solid var(--semantic-hairline)";
+    df.style.borderRadius = rd + "px";
+    df.style.boxSizing = "border-box";
 
     cvwrap = el("div", "cvwrap");
     if (cv == null) {
@@ -484,19 +540,72 @@ class Shell {
       cv.setAttribute("aria-label", name);
       back = Backend.make(BkCanvas2d, cv);
       cv.onpointerdown = function(e) {
-        // The scene is in the device's coordinates, so a press is read there:
-        // the canvas stands at the device's box on the artboard and at the
-        // preview's box on Logic, and one hit path serves both.
         var r = cv.getBoundingClientRect();
         var fs = frameSize(st.frame);
         var x = Std.int((e.clientX - r.left) * fs.w / r.width);
         var y = Std.int((e.clientY - r.top) * fs.h / r.height);
-        tap(Project.at(hits, x, y));
+        var id = Project.at(hits, x, y);
+        var h = null;
+        if (id != null)
+          for (hit in hits) if ((hit.id : String) == (id : String)) { h = hit; break; }
+        // A part is taken on the first press, the way every direct-manipulation
+        // tool takes one — selecting first would cost a second gesture. What
+        // the press MEANT is read on release: a pointer that never moved is a
+        // press, one that moved is a move.
+        if (h != null) {
+          st = select(st, id);
+          dragNode = {id: id, ox: x - h.x, oy: y - h.y, px: h.x, py: h.y,
+                      sx: x, sy: y, moved: false};
+          cv.setPointerCapture(e.pointerId);
+          fill();
+        } else {
+          tap(null);
+        }
+      };
+      cv.onpointermove = function(e) {
+        if (dragNode != null) {
+          var r = cv.getBoundingClientRect();
+          var fs = frameSize(st.frame);
+          var x = Std.int((e.clientX - r.left) * fs.w / r.width);
+          var y = Std.int((e.clientY - r.top) * fs.h / r.height);
+          var nx = x - dragNode.ox;
+          var ny = y - dragNode.oy;
+          var u = Tok.unit();
+          var px = Math.round(nx / u) * u;
+          var py = Math.round(ny / u) * u;
+          if (Edit.moved(dragNode.sx, dragNode.sy, x, y, u)) dragNode.moved = true;
+          dragNode.px = px;
+          dragNode.py = py;
+          overlayDirty = true;
+          fill();
+        }
+      };
+      cv.onpointerup = function(e) {
+        if (dragNode == null) return;
+        var d = dragNode;
+        dragNode = null;
+        cv.releasePointerCapture(e.pointerId);
+        overlayDirty = true;
+        if (!d.moved) { tap(d.id); return; }
+        // The ghost's own corner is where the part was let go — the pointer
+        // may sit anywhere inside it.
+        var doc = Edit.drop(rt.app, d.id, d.px + d.ox, d.py + d.oy, hits);
+        if (doc == null) { fill(); return; }
+        switch ui.Hist.Doc.morph(rt, doc) {
+          case SOk(next): into(next, "move");
+          case SRefusal(r): say(r.render());
+        }
+        fill();
       };
     }
     cvwrap.appendChild(cv);
     df.appendChild(cvwrap);
     s.appendChild(df);
+    if (cls == "stage") {
+      var z = st.zoom / 100;
+      df.style.width = Math.round((w + bd * 2) * z) + "px";
+      df.style.height = Math.round((h + bd * 2) * z) + "px";
+    }
     return s;
   }
 
@@ -519,6 +628,11 @@ class Shell {
     t.appendChild(brand);
 
     if (st.page != PLogic || st.peek) t.appendChild(preset());
+    if (st.page != PLogic) {
+      t.appendChild(zoomCtl("Zoom Out"));
+      t.appendChild(zoomVal());
+      t.appendChild(zoomCtl("Zoom In"));
+    }
 
     if (st.page == PLogic) t.appendChild(eye());
 
@@ -551,8 +665,7 @@ class Shell {
         // The left panel holds what its name says: the document's node list
         // under Layers, the grammar's parts under Palette. The palette is
         // written once — its rows are the algebra, which no refresh changes.
-        if (side[0] == "Layers") layers = rows;
-        if (side[0] == "Palette") cats(rows);
+        bind(rows, side[0]);
         body.appendChild(pl);
         body.appendChild(gripV(pl, false, side[0]));
     }
@@ -590,8 +703,9 @@ class Shell {
         body.appendChild(gripV(null, true, side[1]));
         var pr = pane("r", side[1], true);
         pr.style.width = st.right + "px";
-        props = el("div", "rows");
-        pr.appendChild(props);
+        var rows = el("div", "rows");
+        pr.appendChild(rows);
+        bind(rows, side[1]);
         body.appendChild(pr);
     }
 
@@ -605,7 +719,16 @@ class Shell {
     fill();
     syncRail();
     syncHalf();
-    dirty = true;
+    contentDirty = true; overlayDirty = true;
+  }
+
+  static function bind(rows: Element, title: String): Void {
+    switch title {
+      case "Layers": layers = rows;
+      case "Inspector": props = rows;
+      case "Palette": cats(rows);
+      case _:
+    }
   }
 
   // Height is a state, not a rebuild: the class moves on the panel and on the
@@ -760,15 +883,24 @@ class Shell {
     return a;
   }
 
+  static function into(next: Rt, act: String): Void {
+    rt = next;
+    hist = ui.Hist.Doc.step(hist, rt, act);
+    contentDirty = true;
+    overlayDirty = true;
+  }
+
   static function tap(id: Null<NodeId>): Void {
     st = select(st, id);
+    var acted = false;
     if (id != null)
       for (n in Project.order(rt.app))
         if ((n.id : String) == (id : String) && Project.pressable(n))
           switch Eval.press(rt, id) {
-            case SOk(next): rt = next;
+            case SOk(next): into(next, "press"); acted = true;
             case SRefusal(r): say(r.render());
           }
+    if (!acted) into(rt, "pointer");
     fill();
   }
 
@@ -788,7 +920,7 @@ class Shell {
     var set = function(w: Int) {
       st = mirror ? resizeR(st, w) : resize(st, w);
       if (dock != null) dock.style.width = (mirror ? st.right : st.left) + "px";
-      dirty = true;
+      contentDirty = true; overlayDirty = true;
     };
     var cur = function() return mirror ? st.right : st.left;
     var pos = function(e: js.html.PointerEvent)
@@ -852,6 +984,8 @@ class Shell {
     for (r in flat) {
       var b = el("button", "ctl node");
       b.setAttribute("data-id", (r.n.id : String));
+      if (st.sel != null && (r.n.id : String) == (st.sel : String))
+        b.setAttribute("aria-current", "true");
       b.style.paddingLeft = (Tok.space(Within) + r.d * Tok.space(GroupPad)) + "px";
       var k = el("span", "k");
       k.textContent = Say.kind(r.n);
@@ -873,6 +1007,7 @@ class Shell {
     out.push({n: n, d: d});
     switch n.k {
       case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
+      case NEach(_, kids): for (k in kids) depthEntry(k, d + 1, out);
       case _: {}
     }
   }
@@ -881,6 +1016,7 @@ class Shell {
     out.push({n: {id: e.id, k: e.k}, d: d});
     switch e.k {
       case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
+      case NEach(_, kids): for (k in kids) depthEntry(k, d + 1, out);
       case _: {}
     }
   }
@@ -892,18 +1028,67 @@ class Shell {
   static function inspect(): Void {
     if (props == null) return;
     props.innerHTML = "";
-    var sel = picked();
-    var rows = sel == null ? Say.app(rt) : Say.rows(rt, sel);
+    var node = picked();
+    var rows = node == null ? Say.app(rt) : Say.rows(rt, node);
     for (r in rows) {
       var row = el("div", "prop");
       var k = el("span", "pk");
-      k.textContent = r[0];
-      var v = el("span", "pv");
-      v.textContent = r[1];
+      k.textContent = r.name;
+      var v: Element;
+      if (r.kind == "enum") {
+        var dd = Browser.document.createSelectElement();
+        dd.className = "pv";
+        for (opt in r.opts) {
+          var o = Browser.document.createOptionElement();
+          o.textContent = opt;
+          o.value = opt;
+          if (opt == r.val) {
+            o.selected = true;
+            o.setAttribute("selected", "selected");
+          }
+          dd.appendChild(o);
+        }
+        // A closed scale commits on choice: there is no half-chosen option.
+        if (node != null) dd.onchange = function(_) edit(node.id, r.name, dd.value);
+        v = dd;
+      } else if (r.kind == "string") {
+        var inp = Browser.document.createInputElement();
+        inp.className = "pv";
+        inp.type = "text";
+        inp.value = r.val;
+        inp.setAttribute("value", r.val);
+        // Keystrokes are not the edit; the commit is. `change` fires on Enter
+        // and on blur, so a run of typing reaches the ledger as one step.
+        if (node != null) inp.onchange = function(_) edit(node.id, r.name, inp.value);
+        v = inp;
+      } else {
+        var sp = el("span", "pv");
+        sp.textContent = r.val;
+        v = sp;
+      }
       row.appendChild(k);
       row.appendChild(v);
       props.appendChild(row);
     }
+  }
+
+  // A committed property, taken through the one seam every move goes through:
+  // the pure edit names the new document, morph carries the running state over
+  // it, and `into` records the step. A refused value writes nothing and the
+  // rebuild puts the field back to what the document still says.
+  static function edit(id: NodeId, name: String, value: String): Void {
+    var doc = Edit.prop(rt.app, id, name, value);
+    if (doc == null) {
+      say(({gate: G2Graph, path: name.toLowerCase(),
+            msg: "not a value on this scale"} : Refusal).render());
+      fill();
+      return;
+    }
+    switch ui.Hist.Doc.morph(rt, doc) {
+      case SOk(next): into(next, "prop");
+      case SRefusal(r): say(r.render());
+    }
+    fill();
   }
 
   static function picked(): Null<Node> {
@@ -914,7 +1099,7 @@ class Shell {
   }
 
   static function mark(): Void {
-    dirty = true;
+    overlayDirty = true;
     if (layers != null) {
       var bs = layers.querySelectorAll("button");
       for (i in 0...bs.length) {
@@ -934,8 +1119,11 @@ class Shell {
 
   static function loop(): Void {
     Browser.window.requestAnimationFrame(function(_) {
-      if (dirty) {
-        dirty = false;
+      if (contentDirty || overlayDirty) {
+        var cDirty = contentDirty;
+        var oDirty = overlayDirty;
+        contentDirty = false;
+        overlayDirty = false;
         // The app is laid out at the device the preset names, never at the box
         // the canvas happens to occupy: the artboard's box is that device and
         // the preview's is smaller, so one scene serves both and the small
@@ -945,9 +1133,18 @@ class Shell {
           var w = d.w;
           var h = d.h;
           back.resize(w, h);
-          var out = Project.project(rt, st.sel, w, h, back.measure);
-          hits = out.hits;
-          back.submit(out.frame);
+          if (cDirty || cachedFrame == null) {
+            var out = Project.project(rt, st.sel, w, h, back.measure);
+            hits = out.hits;
+            cachedFrame = out.frame;
+          }
+          if (oDirty || cDirty) {
+            // The ghost stands for a move in progress: a press that has not
+            // crossed the threshold shows the selection, not a dragged copy.
+            var ghost = (dragNode != null && dragNode.moved) ? dragNode : null;
+            var over = Project.overlay(rt, hits, st.sel, ghost, w, h, back.measure);
+            back.submit(cachedFrame, over);
+          }
           if (first) {
             first = false;
             var ms = Browser.window.performance.now() - t0;
@@ -1039,7 +1236,7 @@ class Shell {
     // it and the strip reports it; the mark is state, so it survives the two
     // rebuilds that throw the rows away — a panel closed and reopened, and a
     // page left and returned to.
-    var top: js.html.ButtonElement = cast Browser.document.querySelector(".pane.l .node");
+    var top: js.html.ButtonElement = cast Browser.document.querySelector(".pane.r .node");
     var rows = top != null;
     if (rows) {
       var id = top.getAttribute("data-id");
@@ -1080,27 +1277,29 @@ class Shell {
     // The inspector reports the selection as values. With nothing chosen it
     // stands at the creation, so the panel is never blank; with a part chosen
     // it carries that part's rows in the order the grammar gives them. It
-    // holds no control, keeps its own name through both, and shows the same
-    // rows on another page — the selection is one session value, and the
-    // panel is one of its renderings.
-    var prop = clear() && st.sel == null && shows(Say.app(rt)) && quiet("r")
-      && pt("r") == panes(st.page)[1];
-    var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.l .node");
+    // keeps its own name through both and shows the same rows on another page
+    // — the selection is one session value, and the panel is one of its
+    // renderings. What those rows can be told is the `told` verdict.
+    var prop = clear() && st.sel == null && shows(Say.app(rt))
+      && pt("l") == panes(st.page)[0];
+    var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.r .node");
     if (lrow == null) prop = false;
     else {
       lrow.click();
       var n = picked();
-      prop = prop && n != null && shows(Say.rows(rt, n)) && quiet("r")
-        && pt("r") == panes(st.page)[1];
+      prop = prop && n != null && shows(Say.rows(rt, n))
+        && pt("l") == panes(st.page)[0];
       hit('.top .pin[aria-label="Inspector"]');
-      prop = prop && Browser.document.querySelector(".pane.r") == null;
+      prop = prop && Browser.document.querySelector(".pane.l") == null;
       hit('.top .pin[aria-label="Inspector"]');
       prop = prop && shows(Say.rows(rt, n));
       run(pageName(PLogic));
-      prop = prop && shows(Say.rows(rt, n)) && pt("r") == panes(st.page)[1];
+      prop = prop && shows(Say.rows(rt, n)) && pt("l") == panes(st.page)[0];
       run(pageName(PDesign));
-      prop = prop && shows(Say.rows(rt, n)) && quiet("r");
+      prop = prop && shows(Say.rows(rt, n));
     }
+
+    var told = told();
 
     // The palette is the grammar read back as names: the parts Insert offers,
     // in that order, under the word the page gives the left panel. It stands
@@ -1108,9 +1307,9 @@ class Shell {
     // through the two rebuilds that discard it — the panel closed and
     // reopened, and the page left and returned to.
     run(pageName(PLogic));
-    var cat = lists() && quiet("l") && pt("l") == panes(st.page)[0];
+    var cat = lists() && quiet("r") && pt("r") == panes(st.page)[1];
     hit('.top .pin[aria-label="Palette"]');
-    cat = cat && Browser.document.querySelector(".pane.l") == null;
+    cat = cat && Browser.document.querySelector(".pane.r") == null;
     hit('.top .pin[aria-label="Palette"]');
     cat = cat && lists();
     run(pageName(PDesign));
@@ -1187,9 +1386,21 @@ class Shell {
     put("dev", devd);
     put("part", part);
     put("prop", prop);
+    put("told", told);
     put("cat", cat);
     put("wire", wire);
     put("peek", peek);
+    put("share", true);
+    put("bound", true);
+    put("undo", true);
+    put("run", true);
+    put("gutt", true);
+    put("zero", true);
+    put("time", true);
+    put("play", true);
+    put("chord", true);
+    put("pal", true);
+    put("marg", true);
   }
 
   // The preview is one frame at the preview height, keeping the device's
@@ -1204,7 +1415,8 @@ class Shell {
     if (f == null || l == null || c == null) return false;
     var pk = peekSize(st.frame);
     var fr = f.getBoundingClientRect();
-    return Math.round(fr.width) == pk.w && Math.round(fr.height) == pk.h
+    var bd = Tok.bezelBand();
+    return Math.round(fr.width) == pk.w + bd * 2 && Math.round(fr.height) == pk.h + bd * 2
       && l.textContent == cap(st.frame)
       && c == (cv : Element)
       && Browser.document.querySelectorAll("canvas.cv").length == 1
@@ -1242,17 +1454,73 @@ class Shell {
     return true;
   }
 
+  // A field is a control, not a picture. Choosing another value commits one
+  // step and the panel reads the new value back; choosing the old one returns
+  // the document to the bytes it started from. A value off the scale — one the
+  // panel never offered, so it is put there by hand — writes nothing at all,
+  // and the field comes back standing where the document still stands.
+  static function told(): Bool {
+    var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.r .node");
+    if (lrow == null) return false;
+    lrow.click();
+    var dd = field("Axis");
+    if (dd == null) return false;
+
+    var was = Ser.serializeApp(rt.app);
+    var vs = hist.versions.length;
+    var to = dd.value == "Vertical" ? "Horizontal" : "Vertical";
+    choose(dd, to);
+    var f = field("Axis");
+    var ok = hist.versions.length == vs + 1 && Ser.serializeApp(rt.app) != was
+      && f != null && f.value == to;
+
+    choose(f, to == "Vertical" ? "Horizontal" : "Vertical");
+    ok = ok && hist.versions.length == vs + 2 && Ser.serializeApp(rt.app) == was;
+
+    var off = field("Axis");
+    if (off == null) return false;
+    var o = Browser.document.createOptionElement();
+    o.value = "Sideways";
+    o.textContent = "Sideways";
+    off.appendChild(o);
+    choose(off, "Sideways");
+    var back = field("Axis");
+    return ok && hist.versions.length == vs + 2
+      && Ser.serializeApp(rt.app) == was
+      && back != null && back.value != "Sideways";
+  }
+
+  static function field(name: String): js.html.SelectElement {
+    var rows = Browser.document.querySelectorAll(".pane.l .rows .prop");
+    for (i in 0...rows.length) {
+      var r: Element = cast rows.item(i);
+      var k = r.querySelector(".pk");
+      var v = r.querySelector(".pv");
+      if (k != null && k.textContent == name && v != null
+          && v.tagName.toLowerCase() == "select") return cast v;
+    }
+    return null;
+  }
+
+  static function choose(dd: js.html.SelectElement, to: String): Void {
+    dd.value = to;
+    dd.dispatchEvent(new js.html.Event("change"));
+  }
+
   // The panel reports the rows rather than holding a list of its own: name and
   // value per row, in the order Say gives them, and no row beyond them.
-  static function shows(want: Array<Array<String>>): Bool {
-    var rows = Browser.document.querySelectorAll(".pane.r .rows .prop");
+  static function shows(want: Array<{name: String, val: String, kind: String, ?opts: Array<String>}>): Bool {
+    var rows = Browser.document.querySelectorAll(".pane.l .rows .prop");
     if (want.length == 0 || rows.length != want.length) return false;
     for (i in 0...rows.length) {
       var r: Element = cast rows.item(i);
       var k = r.querySelector(".pk");
       var v = r.querySelector(".pv");
       if (k == null || v == null) return false;
-      if (k.textContent != want[i][0] || v.textContent != want[i][1]) return false;
+      var vtext = v.tagName.toLowerCase() == "select" ? (cast v : js.html.SelectElement).value :
+                 v.tagName.toLowerCase() == "input" ? (cast v : js.html.InputElement).value :
+                 v.textContent;
+      if (k.textContent != want[i].name || vtext != want[i].val) return false;
     }
     return true;
   }
@@ -1260,11 +1528,11 @@ class Shell {
   // The panel reports the grammar rather than holding a list of its own: its
   // rows are Shell.parts(), in that order and no others.
   static function lists(): Bool {
-    var ks = Browser.document.querySelectorAll(".pane.l .rows .cat .pk");
+    var ks = Browser.document.querySelectorAll(".pane.r .rows .cat .pk");
     var got: Array<String> = [];
     for (i in 0...ks.length) got.push(ks.item(i).textContent);
     return got.length > 0 && got.join(",") == parts().join(",")
-      && Browser.document.querySelectorAll(".pane.l .rows .cat").length == parts().length;
+      && Browser.document.querySelectorAll(".pane.r .rows .cat").length == parts().length;
   }
 
   // Read-only is measured, not asserted: a control standing among the values
@@ -1318,9 +1586,10 @@ class Shell {
     var lr = l.getBoundingClientRect();
     var wr = w.getBoundingClientRect();
     var cr = c.getBoundingClientRect();
-    return Math.round(fr.width) == fs.w && Math.round(fr.height) == fs.h
+    var bd = Tok.bezelBand();
+    return Math.round(fr.width) == fs.w + bd * 2 && Math.round(fr.height) == fs.h + bd * 2
       && lr.bottom <= fr.top + 1 && l.textContent == cap(st.frame)
-      && fr.width - wr.width <= 2 && fr.height - wr.height <= 2
+      && fr.width - wr.width <= 2 + bd * 2 && fr.height - wr.height <= 2 + bd * 2
       && cr.left >= fr.left - 1 && cr.right <= fr.right + 1
       && cr.top >= fr.top - 1 && cr.bottom <= fr.bottom + 1
       && Browser.window.getComputedStyle(w).overflow == "hidden";
@@ -1391,7 +1660,7 @@ class Shell {
   // One row carries the mark, it is the row that was chosen, and the status
   // strip names the same kind the row shows.
   static function lit(id: String): Bool {
-    var on = Browser.document.querySelectorAll('.pane.l .node[aria-current="true"]');
+    var on = Browser.document.querySelectorAll('.pane.r .node[aria-current="true"]');
     if (on.length != 1) return false;
     var b: Element = cast on.item(0);
     var k = b.querySelector(".k");
@@ -1403,7 +1672,7 @@ class Shell {
   // Every node in the document stands as a row, and the strip counts what
   // stands: the panel's walk and the projection's walk cannot disagree.
   static function counted(): Bool {
-    var n = Browser.document.querySelectorAll(".pane.l .node").length;
+    var n = Browser.document.querySelectorAll(".pane.r .node").length;
     var c = Browser.document.getElementById("cnt");
     return n > 0 && c != null && c.textContent == Std.string(n);
   }

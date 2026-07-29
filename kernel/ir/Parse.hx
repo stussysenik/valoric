@@ -2,6 +2,8 @@ package kernel.ir;
 
 import kernel.canonical.*;
 import kernel.ir.Ir;
+import kernel.scale.Scale;
+import kernel.scale.Scale.Style;
 
 // Two gates. Gate 1 is shape: strict keys, exact JSON types, closed enum
 // spellings, id charset, integers only. Nothing is coerced and nothing is
@@ -66,34 +68,42 @@ class Parse {
       var c = a.cells[i];
       var cid: String = c.id;
       if (cellTy.exists(cid)) g2('cells[$i].id', 'cell "$cid" is already declared');
-      if (Ir.tyOf(c.init) != c.ty) {
+      if (!Ir.eqTy(Ir.tyOf(c.init), c.ty)) {
         g2('cells[$i].init',
           'cell "$cid" is ${Ir.tyName(c.ty)}, init holds ${Ir.tyName(Ir.tyOf(c.init))}');
       }
+      checkVal(c.init, c.ty, 'cells[$i].init');
+      checkTy(c.ty, 'cells[$i].ty');
       cellTy.set(cid, c.ty);
     }
 
     var kinds = new Map<String, NodeKind>();
     index(a.root, kinds);
 
+    var inEach = new Map<String, Bool>();
+    indexInsideEach(a.root, inEach, false);
+
     var writer = new Map<String, Bool>();
     for (i in 0...a.edges.length) {
       var e = a.edges[i];
       var p = 'edges[$i]';
       var dst: String = e.dst;
-      var src: String = e.src;
       var slot = Ir.slotName(e.slot);
       if (!kinds.exists(dst)) g2('$p.dst', 'no node named "$dst"');
-      if (!cellTy.exists(src)) g2('$p.src', 'no cell named "$src"');
-      var s = Ir.sig(e.fn);
-      var held = cellTy.get(src);
-      if (held != s.inn) {
-        g2('$p.fn',
-          '${Ir.fnName(e.fn)} wants ${aTy(s.inn)} source, cell "$src" holds ${Ir.tyName(held)}');
-      }
-      if (s.outt != Ir.slotTy(e.slot)) {
-        g2('$p.slot',
-          '${Ir.fnName(e.fn)} yields ${Ir.tyName(s.outt)}, slot $slot wants ${Ir.tyName(Ir.slotTy(e.slot))}');
+      switch e.src {
+        case SCell(src):
+          if (!cellTy.exists(src)) g2('$p.src', 'no cell named "$src"');
+          var held = cellTy.get(src);
+          switch Ir.check(e.fn, held) {
+            case CRefusal(m): g2('$p.fn', '$m, cell "$src" holds ${Ir.tyName(held)}');
+            case COk(outt):
+              if (!Ir.eqTy(outt, Ir.slotTy(e.slot))) {
+                g2('$p.slot',
+                  '${Ir.fnName(e.fn)} yields ${Ir.tyName(outt)}, slot $slot wants ${Ir.tyName(Ir.slotTy(e.slot))}');
+              }
+          }
+        case SField(name):
+          if (!inEach.exists(dst)) g2('$p.src', 'field source ".$name" has no enclosing NEach');
       }
       var k = kinds.get(dst);
       if (!Ir.ownsSlot(k, e.slot)) {
@@ -110,12 +120,51 @@ class Parse {
     return a;
   }
 
+  // Gate 2 applicability: bg, pad, radius bind everywhere; fg and step to
+  // text-bearing kinds; motion to interactive kinds. Fields visited in
+  // canonical style key order.
+  static function applies(k: NodeKind, s: Style, path: String): Void {
+    switch s.fg {
+      case Some(_): switch k {
+        case NStack(_, _, _):
+          g2('$path.style.fg', 'a stack bears no type; fg belongs to text-bearing nodes (text, button, input)');
+        case NText(_) | NButton(_, _) | NInput(_, _):
+        case NEach(_, _):
+          g2('$path.style.fg', 'a repeater bears no type; fg belongs to text-bearing nodes (text, button, input)');
+      }
+      case None:
+    }
+    switch s.motion {
+      case Some(_): switch k {
+        case NStack(_, _, _):
+          g2('$path.style.motion', 'a stack has no state flips; motion belongs to interactive nodes (button, input)');
+        case NText(_):
+          g2('$path.style.motion', 'a text node has no state flips; motion belongs to interactive nodes (button, input)');
+        case NButton(_, _) | NInput(_, _):
+        case NEach(_, _):
+          g2('$path.style.motion', 'a repeater has no state flips; motion belongs to interactive nodes (button, input)');
+      }
+      case None:
+    }
+    switch s.step {
+      case Some(_): switch k {
+        case NStack(_, _, _):
+          g2('$path.style.step', 'a stack bears no type; steps belong to text-bearing nodes (text, button, input)');
+        case NText(_) | NButton(_, _) | NInput(_, _):
+        case NEach(_, _):
+          g2('$path.style.step', 'a repeater bears no type; steps belong to text-bearing nodes (text, button, input)');
+      }
+      case None:
+    }
+  }
+
   // First occurrence wins; duplicates are reported by check() in tree order.
   static function index(n: Node, kinds: Map<String, NodeKind>): Void {
     var nid: String = n.id;
     if (!kinds.exists(nid)) kinds.set(nid, n.k);
     switch n.k {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _):
     }
   }
@@ -125,6 +174,28 @@ class Parse {
     if (!kinds.exists(eid)) kinds.set(eid, e.k);
     switch e.k {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NText(_) | NButton(_, _) | NInput(_, _):
+    }
+  }
+
+  static function indexInsideEach(n: Node, inEach: Map<String, Bool>, inside: Bool): Void {
+    switch n.k {
+      case NStack(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NEach(_, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, true);
+      case NText(_) | NButton(_, _) | NInput(_, _):
+    }
+  }
+
+  static function indexInsideEachEntry(e: ChildEntry, inEach: Map<String, Bool>, inside: Bool): Void {
+    if (inside) inEach.set(e.id, true);
+    switch e.k {
+      case NStack(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NEach(_, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, true);
       case NText(_) | NButton(_, _) | NInput(_, _):
     }
   }
@@ -139,20 +210,7 @@ class Parse {
       case NText(_):
         dup(n, path, seen);
       case NButton(_, act):
-        var cell: String = actCell(act);
-        if (!cellTy.exists(cell)) g2('$path.act.cell', 'no cell named "$cell"');
-        var held = cellTy.get(cell);
-        switch act {
-          case ASet(_, to):
-            if (Ir.tyOf(to) != held) {
-              g2('$path.act.to',
-                'cell "$cell" is ${Ir.tyName(held)}, to holds ${Ir.tyName(Ir.tyOf(to))}');
-            }
-          case AToggle(_):
-            if (held != TBool) g2('$path.act.cell', 'toggle needs a bool cell, "$cell" is ${Ir.tyName(held)}');
-          case AIncr(_):
-            if (held != TInt) g2('$path.act.cell', 'incr needs an int cell, "$cell" is ${Ir.tyName(held)}');
-        }
+        actTypes(act, path, cellTy);
         dup(n, path, seen);
       case NInput(cell, _):
         var cid: String = cell;
@@ -162,7 +220,19 @@ class Parse {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
         }
         dup(n, path, seen);
+      case NEach(src, kids):
+        var cid: String = src;
+        if (!cellTy.exists(cid)) g2('$path.src', 'no cell named "$cid"');
+        var held = cellTy.get(cid);
+        switch held {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.src', 'each source cell "$cid" is ${Ir.tyName(held)}, each needs a list');
+        }
+        dup(n, path, seen);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
+    applies(n.k, n.style, path);
   }
 
   static function checkEntry(e: ChildEntry, path: String, seen: Map<String, Bool>, cellTy: Map<String, Ty>): Void {
@@ -174,20 +244,7 @@ class Parse {
         for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
       case NText(_):
       case NButton(_, act):
-        var cell: String = actCell(act);
-        if (!cellTy.exists(cell)) g2('$path.act.cell', 'no cell named "$cell"');
-        var held = cellTy.get(cell);
-        switch act {
-          case ASet(_, to):
-            if (Ir.tyOf(to) != held) {
-              g2('$path.act.to',
-                'cell "$cell" is ${Ir.tyName(held)}, to holds ${Ir.tyName(Ir.tyOf(to))}');
-            }
-          case AToggle(_):
-            if (held != TBool) g2('$path.act.cell', 'toggle needs a bool cell, "$cell" is ${Ir.tyName(held)}');
-          case AIncr(_):
-            if (held != TInt) g2('$path.act.cell', 'incr needs an int cell, "$cell" is ${Ir.tyName(held)}');
-        }
+        actTypes(act, path, cellTy);
       case NInput(cell, _):
         var cid: String = cell;
         if (!cellTy.exists(cid)) g2('$path.cell', 'no cell named "$cid"');
@@ -195,7 +252,18 @@ class Parse {
         if (held != TStr) {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
         }
+      case NEach(src, kids):
+        var cid: String = src;
+        if (!cellTy.exists(cid)) g2('$path.src', 'no cell named "$cid"');
+        var held = cellTy.get(cid);
+        switch held {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.src', 'each source cell "$cid" is ${Ir.tyName(held)}, each needs a list');
+        }
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
+    applies(e.k, e.style, path);
   }
 
   static function dup(n: Node, path: String, seen: Map<String, Bool>): Void {
@@ -204,11 +272,131 @@ class Parse {
     seen.set(nid, true);
   }
 
+  // Walks a declared type down a path. A key step and a row step both select
+  // an element, so they type the same; only the row's identity differs, and
+  // identity is a runtime fact.
+  static function pathTy(t: Ty, steps: Array<Step>): Null<Ty> {
+    var cur = t;
+    for (s in steps) {
+      switch [cur, s] {
+        case [TList(of), PKey(_)] | [TList(of), PRow]: cur = of;
+        case [TRec(fs), PField(n)]: {
+          var ft: Null<Ty> = null;
+          for (f in fs) if (f.name == n) ft = f.ty;
+          if (ft == null) return null;
+          cur = ft;
+        }
+        case [_, _]: return null;
+      }
+    }
+    return cur;
+  }
+
+  // The type an operand yields, or none when only the repeater's item could
+  // say — gate 2 holds the cell table, never the row.
+  static function opTy(o: Operand, cellTy: Map<String, Ty>, path: String): Null<Ty> {
+    return switch o {
+      case OLit(v): Ir.tyOf(v);
+      case OCell(c): {
+        var cid: String = c;
+        if (!cellTy.exists(cid)) g2('$path.cell', 'no cell named "$cid"');
+        cellTy.get(cid);
+      }
+      case OField(_): null;
+    }
+  }
+
+  static function actTypes(act: ActionData, path: String, cellTy: Map<String, Ty>): Void {
+    var cell: String = actCell(act);
+    if (!cellTy.exists(cell)) g2('$path.act.cell', 'no cell named "$cell"');
+    var held = cellTy.get(cell);
+    switch act {
+      case ASet(_, to):
+        if (!Ir.eqTy(Ir.tyOf(to), held)) {
+          g2('$path.act.to',
+            'cell "$cell" is ${Ir.tyName(held)}, to holds ${Ir.tyName(Ir.tyOf(to))}');
+        }
+        checkVal(to, held, '$path.act.to');
+      case AToggle(p):
+        if (p.steps.length == 0) {
+          if (held != TBool) g2('$path.act.cell', 'toggle needs a bool cell, "$cell" is ${Ir.tyName(held)}');
+        } else switch pathTy(held, p.steps) {
+          case TBool:
+          case null: g2('$path.act.path', 'toggle path does not resolve in cell "$cell"');
+          case t: g2('$path.act.path', 'toggle needs a bool, the path holds ${Ir.tyName(t)}');
+        }
+      case AIncr(_):
+        if (held != TInt) g2('$path.act.cell', 'incr needs an int cell, "$cell" is ${Ir.tyName(held)}');
+      case AAppend(_, seq, fields):
+        var sid: String = seq;
+        if (!cellTy.exists(sid)) g2('$path.act.seq', 'no cell named "$sid"');
+        if (cellTy.get(sid) != TInt) {
+          g2('$path.act.seq', 'append counts keys with an int cell, "$sid" is ${Ir.tyName(cellTy.get(sid))}');
+        }
+        switch held {
+          case TList(TRec(fs)):
+            for (i in 0...fields.length) {
+              var f = fields[i];
+              if (f.name == "key") {
+                g2('$path.act.fields[$i].name', 'the key is issued by append, never authored');
+              }
+              var want: Null<Ty> = null;
+              for (rf in fs) if (rf.name == f.name) want = rf.ty;
+              if (want == null) {
+                g2('$path.act.fields[$i].name',
+                  'field "${f.name}" is absent, the record carries ${Ir.fieldNames(fs)}');
+              }
+              var got = opTy(f.from, cellTy, '$path.act.fields[$i].from');
+              if (got != null && !Ir.eqTy(got, want)) {
+                g2('$path.act.fields[$i].from',
+                  'field "${f.name}" is ${Ir.tyName(want)}, the operand holds ${Ir.tyName(got)}');
+              }
+            }
+          case TList(elemTy):
+            g2('$path.act.list', 'append builds a record, list "$cell" holds ${Ir.tyName(elemTy)}');
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.act.list', 'append needs a list cell, "$cell" is ${Ir.tyName(held)}');
+        }
+      case ADrop(_, k):
+        switch held {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.act.list', 'drop needs a list cell, "$cell" is ${Ir.tyName(held)}');
+        }
+        var got = opTy(k, cellTy, '$path.act.key');
+        if (got != null && got != TStr) {
+          g2('$path.act.key', 'drop names a row by key, the operand holds ${Ir.tyName(got)}');
+        }
+      case APatch(_, _):
+      case AMove(fc, tc, _, _):
+        var fcid: String = fc;
+        var tcid: String = tc;
+        if (!cellTy.exists(fcid)) g2('$path.act.from', 'no cell named "$fcid"');
+        if (!cellTy.exists(tcid)) g2('$path.act.to', 'no cell named "$tcid"');
+        var fheld = cellTy.get(fcid);
+        var theld = cellTy.get(tcid);
+        switch fheld {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.act.from', 'move needs a list source, "$fcid" is ${Ir.tyName(fheld)}');
+        }
+        switch theld {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.act.to', 'move needs a list destination, "$tcid" is ${Ir.tyName(theld)}');
+        }
+    }
+  }
+
   static function actCell(a: ActionData): CellId {
     return switch a {
       case ASet(cell, _): cell;
-      case AToggle(cell): cell;
+      case AToggle(path): path.root;
       case AIncr(cell): cell;
+      case AAppend(list, _, _): list;
+      case ADrop(list, _): list;
+      case APatch(path, _): path.root;
+      case AMove(from, _, _, _): from;
     }
   }
 
@@ -219,11 +407,59 @@ class Parse {
     }
   }
 
-  static function aTy(t: Ty): String {
-    return switch t {
-      case TInt: "an int";
-      case TStr: "a str";
-      case TBool: "a bool";
+  // A record used as a list element carries the reserved field "key" of type
+  // str: item identity is a key, never a position. Sub-types are visited in
+  // serialized order, so the refusal path names the document.
+  static function checkTy(t: Ty, path: String): Void {
+    switch t {
+      case TInt | TStr | TBool:
+      case TList(of):
+        switch of {
+          case TRec(fields):
+            var kt: Null<Ty> = null;
+            for (f in fields) if (f.name == "key") kt = f.ty;
+            if (kt == null) g2(path, 'list elements are records without the reserved field "key"');
+            if (!Ir.eqTy(kt, TStr)) g2(path, 'reserved field "key" is str, found ${Ir.tyName(kt)}');
+          case TInt | TStr | TBool | TList(_):
+        }
+        checkTy(of, '$path.of');
+      case TRec(fields):
+        var sorted = Ir.sortFields(fields);
+        for (i in 0...sorted.length) checkTy(sorted[i].ty, '$path.fields[$i].ty');
+    }
+  }
+
+  // Keys are opaque: read as bytes, never parsed, ordered or measured.
+  static function itemKey(v: Val): Null<String> {
+    return switch v {
+      case VRec(fields): switch fields.get("key") {
+        case VStr(s): s;
+        case _: null;
+      }
+      case VInt(_) | VStr(_) | VBool(_) | VList(_, _): null;
+    }
+  }
+
+  static function checkVal(v: Val, expected: Ty, path: String): Void {
+    switch [v, expected] {
+      case [VList(of, items), TList(elemTy)]:
+        // Keys identify items within one list, so the scope of uniqueness is
+        // this list alone: the same key in a sibling list is a different item.
+        var at = new Map<String, Int>();
+        for (i in 0...items.length) {
+          var itemPath = '$path.items[$i]';
+          var itemTy = Ir.tyOf(items[i]);
+          if (!Ir.eqTy(itemTy, elemTy)) {
+            g2(itemPath, 'expected ${Ir.tyName(elemTy)}, found ${Ir.tyName(itemTy)}');
+          }
+          var k = itemKey(items[i]);
+          if (k != null) {
+            if (at.exists(k)) g2(path, 'duplicate key "$k" at items[${at.get(k)}] and items[$i]');
+            at.set(k, i);
+          }
+          checkVal(items[i], elemTy, itemPath);
+        }
+      case _:
     }
   }
 
@@ -232,9 +468,7 @@ class Parse {
     keys(o, path, ["id", "init", "ty"]);
     var cid = id(str(o.get("id"), '$path.id'), '$path.id');
     var init = val(o.get("init"), '$path.init');
-    var tyName = str(o.get("ty"), '$path.ty');
-    var ty = Ir.readTy(tyName);
-    if (ty == null) g1('$path.ty', 'unknown ty "$tyName"');
+    var ty = readTyJson(o.get("ty"), '$path.ty');
     return {id: cid, ty: ty, init: init};
   }
 
@@ -248,7 +482,8 @@ class Parse {
     var slotName = str(o.get("slot"), '$path.slot');
     var slot = Ir.readSlot(slotName);
     if (slot == null) g1('$path.slot', 'unknown slot "$slotName"');
-    var src = id(str(o.get("src"), '$path.src'), '$path.src');
+    var srcRaw = str(o.get("src"), '$path.src');
+    var src: Source = if (StringTools.startsWith(srcRaw, ".")) SField(srcRaw.substring(1)) else SCell(id(srcRaw, '$path.src'));
     return {src: src, fn: fn, dst: dst, slot: slot};
   }
 
@@ -262,32 +497,108 @@ class Parse {
         var dirName = str(o.get("dir"), '$path.dir');
         var dir = Ir.readDir(dirName);
         if (dir == null) g1('$path.dir', 'unknown dir "$dirName"');
-        var gapName = str(o.get("gap"), '$path.gap');
-        var gap = Ir.readRank(gapName);
-        if (gap == null) g1('$path.gap', 'unknown gap "$gapName"');
+        var gap = rank(o.get("gap"), '$path.gap');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var kidsJson = arr(o.get("kids"), '$path.kids');
         var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
-        ({id: nid, k: NStack(dir, gap, kids)} : Node);
+        ({id: nid, k: NStack(dir, gap, kids), style: sty(o, path)} : Node);
       case "text":
         keys(o, path, ["content", "id", "k"]);
         var content = str(o.get("content"), '$path.content');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
-        ({id: nid, k: NText(content)} : Node);
+        ({id: nid, k: NText(content), style: sty(o, path)} : Node);
       case "button":
         keys(o, path, ["act", "id", "k", "label"]);
         var a = act(o.get("act"), '$path.act');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var label = str(o.get("label"), '$path.label');
-        ({id: nid, k: NButton(label, a)} : Node);
+        ({id: nid, k: NButton(label, a), style: sty(o, path)} : Node);
       case "input":
         keys(o, path, ["cell", "id", "k", "placeholder"]);
         var cell = id(str(o.get("cell"), '$path.cell'), '$path.cell');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var placeholder = str(o.get("placeholder"), '$path.placeholder');
-        ({id: nid, k: NInput(cell, placeholder)} : Node);
+        ({id: nid, k: NInput(cell, placeholder), style: sty(o, path)} : Node);
+      case "each":
+        keys(o, path, ["id", "k", "kids", "src"]);
+        var nid = id(str(o.get("id"), '$path.id'), '$path.id');
+        var src = id(str(o.get("src"), '$path.src'), '$path.src');
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        ({id: nid, k: NEach(src, kids), style: sty(o, path)} : Node);
       default: g1('$path.k', 'unknown kind "$kName"');
     }
+  }
+
+  // A rank seat refuses a number with its two nearest tokens and an unknown
+  // name with the closed set — never coerced, never rounded, never defaulted.
+  static function rank(v: JsonValue, path: String): SpaceRank {
+    if (v.kind == JInt) g1(path, Scale.offRank(v.ival));
+    var s = str(v, path);
+    var r = Ir.readRank(s);
+    if (r == null) g1(path, Scale.badRank(s));
+    return r;
+  }
+
+  // "style" is the one optional node key; its absence is the canonical form.
+  static function sty(o: JsonObject, path: String): Style {
+    var v = o.get("style");
+    return v == null ? ({} : Style) : style(v, '$path.style');
+  }
+
+  static function style(v: JsonValue, path: String): Style {
+    var o = obj(v, path);
+    var found = [for (k in o.keys()) k];
+    if (found.length == 0) {
+      g1(path, '"style":{} is not canonical; an absent style is the canonical form');
+    }
+    found.sort(Canonical.compareUtf8);
+    var s: Style = {};
+    for (k in found) {
+      var p = '$path.$k';
+      var fv = o.get(k);
+      switch k {
+        case "bg": s.bg = Some(role(fv, p));
+        case "fg": s.fg = Some(role(fv, p));
+        case "motion": s.motion = Some(motionOf(fv, p));
+        case "pad": s.pad = Some(rank(fv, p));
+        case "radius": s.radius = Some(radiusOf(fv, p));
+        case "step": s.step = Some(stepOf(fv, p));
+        default: g1(p, 'unknown key "$k"');
+      }
+    }
+    return s;
+  }
+
+  static function role(v: JsonValue, path: String): Paint {
+    var s = str(v, path);
+    var p = Scale.readPaint(s);
+    if (p == null) g1(path, Scale.badPaint(s));
+    return p;
+  }
+
+  static function stepOf(v: JsonValue, path: String): TypeStep {
+    if (v.kind == JInt) g1(path, Scale.offStep(v.ival));
+    var s = str(v, path);
+    var t = Scale.readStep(s);
+    if (t == null) g1(path, Scale.badStep(s));
+    return t;
+  }
+
+  static function radiusOf(v: JsonValue, path: String): Radius {
+    if (v.kind == JInt) g1(path, Scale.offRadius(v.ival));
+    var s = str(v, path);
+    var r = Scale.readRadius(s);
+    if (r == null) g1(path, Scale.badRadius(s));
+    return r;
+  }
+
+  static function motionOf(v: JsonValue, path: String): Motion {
+    if (v.kind == JInt) g1(path, Scale.offMotion(v.ival));
+    var s = str(v, path);
+    var m = Scale.readMotion(s);
+    if (m == null) g1(path, Scale.badMotion(s));
+    return m;
   }
 
   static function child(v: JsonValue, path: String): ChildEntry {
@@ -302,9 +613,7 @@ class Parse {
         var dirName = str(o.get("dir"), '$path.dir');
         var dir = Ir.readDir(dirName);
         if (dir == null) g1('$path.dir', 'unknown dir "$dirName"');
-        var gapName = str(o.get("gap"), '$path.gap');
-        var gap = Ir.readRank(gapName);
-        if (gap == null) g1('$path.gap', 'unknown gap "$gapName"');
+        var gap = rank(o.get("gap"), '$path.gap');
         var kidsJson = arr(o.get("kids"), '$path.kids');
         var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
         NStack(dir, gap, kids);
@@ -322,9 +631,15 @@ class Parse {
         var cell = id(str(o.get("cell"), '$path.cell'), '$path.cell');
         var placeholder = str(o.get("placeholder"), '$path.placeholder');
         NInput(cell, placeholder);
+      case "each":
+        keys(o, path, ["id", "k", "kids", "pos", "src"]);
+        var src = id(str(o.get("src"), '$path.src'), '$path.src');
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        NEach(src, kids);
       default: g1('$path.k', 'unknown kind "$kName"');
     };
-    return {id: cid, pos: pos, k: k};
+    return {id: cid, pos: pos, k: k, style: sty(o, path)};
   }
 
   static function act(v: JsonValue, path: String): ActionData {
@@ -335,24 +650,99 @@ class Parse {
       case "set":
         keys(o, path, ["a", "cell", "to"]);
         ASet(id(str(o.get("cell"), '$path.cell'), '$path.cell'), val(o.get("to"), '$path.to'));
+      // A cell is the degenerate path; the older, shorter form still reads.
       case "toggle":
-        keys(o, path, ["a", "cell"]);
-        AToggle(id(str(o.get("cell"), '$path.cell'), '$path.cell'));
+        if (o.get("path") != null) {
+          keys(o, path, ["a", "path"]);
+          AToggle(readPath(o.get("path"), '$path.path'));
+        } else {
+          keys(o, path, ["a", "cell"]);
+          AToggle({root: id(str(o.get("cell"), '$path.cell'), '$path.cell'), steps: []});
+        }
       case "incr":
         keys(o, path, ["a", "cell"]);
         AIncr(id(str(o.get("cell"), '$path.cell'), '$path.cell'));
+      case "append":
+        keys(o, path, ["a", "fields", "list", "seq"]);
+        var fj = arr(o.get("fields"), '$path.fields');
+        AAppend(id(str(o.get("list"), '$path.list'), '$path.list'),
+          id(str(o.get("seq"), '$path.seq'), '$path.seq'),
+          [for (i in 0...fj.length) readAField(fj[i], '$path.fields[$i]')]);
+      case "drop":
+        keys(o, path, ["a", "key", "list"]);
+        ADrop(id(str(o.get("list"), '$path.list'), '$path.list'),
+          readOperand(o.get("key"), '$path.key'));
+      case "patch":
+        keys(o, path, ["a", "path", "to"]);
+        APatch(readPath(o.get("path"), '$path.path'), val(o.get("to"), '$path.to'));
+      case "move":
+        keys(o, path, ["a", "from", "key", "to"]);
+        var before: Null<String> = o.get("before") != null ? str(o.get("before"), '$path.before') : null;
+        AMove(id(str(o.get("from"), '$path.from'), '$path.from'),
+          id(str(o.get("to"), '$path.to'), '$path.to'),
+          str(o.get("key"), '$path.key'), before);
       default: g1('$path.a', 'unknown action "$aName"');
+    }
+  }
+
+  static function readPath(v: JsonValue, path: String): Path {
+    var pj = obj(v, path);
+    keys(pj, path, ["root", "steps"]);
+    var root = id(str(pj.get("root"), '$path.root'), '$path.root');
+    var sj = arr(pj.get("steps"), '$path.steps');
+    return {root: root, steps: [for (i in 0...sj.length) readStep(sj[i], '$path.steps[$i]')]};
+  }
+
+  static function readAField(v: JsonValue, path: String): AField {
+    var o = obj(v, path);
+    keys(o, path, ["from", "name"]);
+    return {name: str(o.get("name"), '$path.name'), from: readOperand(o.get("from"), '$path.from')};
+  }
+
+  // Exactly one tag names where the value comes from; two is as illegal as none.
+  static function readOperand(v: JsonValue, path: String): Operand {
+    var o = obj(v, path);
+    var tags = [for (k in o.keys()) k];
+    tags.sort(Canonical.compareUtf8);
+    if (tags.length != 1) {
+      g1(path, tags.length == 0
+        ? 'an operand names no source'
+        : 'an operand names ${tags.length} sources: ${tags.join(", ")}');
+    }
+    return switch tags[0] {
+      case "lit": OLit(val(o.get("lit"), '$path.lit'));
+      case "cell": OCell(id(str(o.get("cell"), '$path.cell'), '$path.cell'));
+      case "field": OField(str(o.get("field"), '$path.field'));
+      case t: g1(path, 'unknown operand source "$t"');
+    }
+  }
+
+  static function readStep(v: JsonValue, path: String): Step {
+    var o = obj(v, path);
+    keys(o, path, ["k", "v"]);
+    var k = str(o.get("k"), '$path.k');
+    var v = str(o.get("v"), '$path.v');
+    return switch k {
+      case "key": PKey(v);
+      case "field": PField(v);
+      case "row": PRow;
+      default: g1('$path.k', 'unknown step kind "$k"');
     }
   }
 
   // Within one object: missing required keys first, then unknown keys — both
   // in canonical (sorted) order, so refusal choice is target-independent.
+  // "style" is the sole optional key and only node objects carry one; every
+  // node keys() call runs through here, so it is admitted centrally.
   static function keys(o: JsonObject, path: String, required: Array<String>): Void {
     var prefix = path == "" ? "" : '$path.';
     for (k in required) if (o.get(k) == null) g1(path, 'missing key "$k"');
     var found = [for (k in o.keys()) k];
     found.sort(Canonical.compareUtf8);
-    for (k in found) if (required.indexOf(k) < 0) g1('$prefix$k', 'unknown key "$k"');
+    var node = required.indexOf("k") >= 0;
+    for (k in found) {
+      if (required.indexOf(k) < 0 && !(node && k == "style")) g1('$prefix$k', 'unknown key "$k"');
+    }
   }
 
   static function obj(v: JsonValue, path: String): JsonObject {
@@ -375,12 +765,67 @@ class Parse {
     return v.ival;
   }
 
+  static function readTyJson(v: JsonValue, path: String): Ty {
+    return readTyDepth(v, path, 0);
+  }
+
+  static function readTyDepth(v: JsonValue, path: String, depth: Int): Ty {
+    return switch v.kind {
+      case JString:
+        var t = Ir.readTy(v.sval);
+        if (t == null) g1(path, 'unknown ty "${v.sval}"');
+        t;
+      case JObject:
+        if (depth >= Ir.MAX_DEPTH) g1(path, 'type depth ${depth + 1} exceeds MAX_DEPTH=${Ir.MAX_DEPTH}');
+        var o: JsonObject = cast v;
+        var t = str(o.get("t"), '$path.t');
+        switch t {
+          case "list": TList(readTyDepth(o.get("of"), '$path.of', depth + 1));
+          case "rec": TRec([for (i in 0...arr(o.get("fields"), '$path.fields').length)
+            fieldDepth(arr(o.get("fields"), '$path.fields')[i], '$path.fields[$i]', depth + 1)]);
+          default: g1(path, 'unknown composite ty "$t"');
+        }
+      default: g1(path, 'expected a string or object for ty, found ${found(v)}');
+    }
+  }
+
+  static function fieldJson(v: JsonValue, path: String): Field {
+    return fieldDepth(v, path, 0);
+  }
+
+  static function fieldDepth(v: JsonValue, path: String, depth: Int): Field {
+    var o = obj(v, path);
+    keys(o, path, ["name", "ty"]);
+    return {name: str(o.get("name"), '$path.name'), ty: readTyDepth(o.get("ty"), '$path.ty', depth)};
+  }
+
   static function val(v: JsonValue, path: String): Val {
     return switch v.kind {
       case JInt: VInt(v.ival);
       case JString: VStr(v.sval);
       case JBool: VBool(v.bval);
-      case JNull | JArray | JObject: g1(path, 'expected an integer, string or bool, found ${found(v)}');
+      case JObject:
+        var o: JsonObject = cast v;
+        var t = str(o.get("t"), '$path.t');
+        switch t {
+          case "list":
+            keys(o, path, ["items", "of", "t"]);
+            var of = readTyJson(o.get("of"), '$path.of');
+            var itemsArr = arr(o.get("items"), '$path.items');
+            VList(of, [for (i in 0...itemsArr.length) val(itemsArr[i], '$path.items[$i]')]);
+          case "rec":
+            keys(o, path, ["fields", "t"]);
+            var fieldsArr = arr(o.get("fields"), '$path.fields');
+            var m = new Map<String, Val>();
+            for (i in 0...fieldsArr.length) {
+              var fo = obj(fieldsArr[i], '$path.fields[$i]');
+              keys(fo, '$path.fields[$i]', ["k", "v"]);
+              m.set(str(fo.get("k"), '$path.fields[$i].k'), val(fo.get("v"), '$path.fields[$i].v'));
+            }
+            VRec(m);
+          default: g1(path, 'unknown val kind "$t"');
+        }
+      case JNull | JArray: g1(path, 'expected an integer, string, bool or object, found ${found(v)}');
     }
   }
 

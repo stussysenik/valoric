@@ -21,6 +21,9 @@ run_test() {
   echo
 }
 
+# Tests that write scratch ledgers need the (gitignored) output dir to exist.
+mkdir -p kernel/bin
+
 run_test "canonical"    "kernel.canonical.TestCanonical"
 run_test "events"       "kernel.events.TestEvents"
 run_test "ops"          "kernel.ops.TestOps"

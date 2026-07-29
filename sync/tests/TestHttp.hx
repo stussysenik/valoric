@@ -1,0 +1,86 @@
+package sync.tests;
+
+import haxe.io.Bytes;
+import haxe.io.BytesInput;
+import sync.Http;
+
+class TestHttp {
+  static var passed = 0;
+  static var failed = 0;
+
+  static function assert(cond: Bool, msg: String) {
+    if (cond) passed++ else { trace('FAIL: $msg'); failed++; }
+  }
+
+  static function refuses(f: () -> Void, code: Int, part: String, msg: String) {
+    try {
+      f();
+      trace('FAIL: $msg — no refusal');
+      failed++;
+    } catch (e: Fail) {
+      if (e.code == code && e.body.indexOf(part) >= 0) passed++
+      else { trace('FAIL: $msg — got ${e.code} "${e.body}"'); failed++; }
+    }
+  }
+
+  static function req(s: String): Req {
+    return Http.read(new BytesInput(Bytes.ofString(s)));
+  }
+
+  static function main() {
+    trace("=== request parse round-trip ===");
+    var r = req("POST /v0/send HTTP/1.1\r\nHost: 127.0.0.1:8000\r\nContent-Length: 11\r\n\r\nhello bytes");
+    assert(r.method == "POST", "method");
+    assert(r.path == "/v0/send", "path");
+    assert(r.heads.get("host") == "127.0.0.1:8000", "header lowercased and trimmed");
+    assert(r.heads.get("content-length") == "11", "content-length kept");
+    assert(r.body.toString() == "hello bytes", "exact body");
+    var g = req("GET /v0/boundary HTTP/1.1\r\n\r\ntrailing ignored");
+    assert(g.body.length == 0, "no content-length is an empty body");
+    assert(req("GET / HTTP/1.0\r\n\r\n").method == "GET", "HTTP/1.0 accepted");
+
+    trace("=== malformed requests refused ===");
+    refuses(() -> req("GET /\r\n\r\n"), 400, "request line: expected METHOD PATH HTTP/1.1", "two-token request line");
+    refuses(() -> req("GET / HTTP/2\r\n\r\n"), 400, "request line: expected METHOD PATH HTTP/1.1", "wrong version");
+    refuses(() -> req("GET / HTTP/1.1\r\nno colon here\r\n\r\n"), 400, 'headers[0]: expected "name: value"', "header without colon");
+    refuses(() -> req("GET / HTTP/1.1\r\nA: 1\r\na: 2\r\n\r\n"), 400, 'headers[1]: duplicate "a"', "duplicate header");
+    refuses(() -> req("GET / HTTP/1.1\r\nContent-Length: 12x\r\n\r\n"), 400, 'content-length: expected integer, got "12x"', "non-integer length");
+    refuses(() -> req("GET / HTTP/1.1\r\nHost: x"), 400, "request: closed before CRLFCRLF", "peer closes mid-head");
+
+    trace("=== limits ===");
+    var big = "GET / HTTP/1.1\r\nX: " + StringTools.rpad("", "a", Http.HEAD) + "\r\n\r\n";
+    refuses(() -> req(big), 400, 'headers: exceed ${Http.HEAD} bytes', "head over the ceiling");
+    refuses(() -> Http.read(new BytesInput(Bytes.ofString("POST /v0/send HTTP/1.1\r\nContent-Length: 100\r\n\r\n")), 50),
+            413, "body: 100 bytes exceeds the 50-byte ceiling", "declared body over the ceiling");
+    refuses(() -> req("POST /v0/send HTTP/1.1\r\nContent-Length: 1000\r\n\r\n0123456789"),
+            400, "body: expected 1000 bytes, got 10", "truncated body terminates");
+
+    trace("=== the closed route set ===");
+    assert(Http.route("POST", "/v0/offer").match(Offer), "offer");
+    assert(Http.route("POST", "/v0/send").match(Send), "send");
+    assert(Http.route("GET", "/v0/boundary").match(Boundary), "boundary");
+    assert(Http.route("GET", "/v0/pull/abc12").match(Pull("abc12")), "pull carries the creation id");
+    assert(Http.route("GET", "/c/abc12").match(Page("abc12")), "page carries the creation id");
+    assert(Http.route("GET", "/admin") == null, "outside the set");
+    assert(Http.route("GET", "/v0/pull/") == null, "empty creation id");
+    assert(Http.route("GET", "/c/a/b") == null, "creation id with a slash");
+    assert(Http.route("PUT", "/v0/offer") == null, "method outside the set");
+    assert(Http.notFound().body.toString() == "POST /v0/offer\nPOST /v0/send\nGET /v0/pull/<c>\nGET /v0/boundary\nGET /c/<c>",
+           "404 body is exactly the five pairs");
+
+    trace("=== response bytes are exact ===");
+    assert(new Res(200, Bytes.ofString("hello"), "text/html; charset=utf-8").bytes().toString()
+           == "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\nContent-Type: text/html; charset=utf-8\r\n\r\nhello",
+           "200 with a content type");
+    assert(new Res(413, Bytes.ofString("no")).bytes().toString()
+           == "HTTP/1.1 413 Payload Too Large\r\nConnection: close\r\nContent-Length: 2\r\n\r\nno",
+           "413 without a content type");
+    assert(new Fail(400, "why").res().bytes().toString()
+           == "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 3\r\n\r\nwhy",
+           "a refusal serializes as its status and body");
+
+    trace('');
+    trace('$passed passed, $failed failed');
+    if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+}

@@ -54,3 +54,37 @@ Third face rejection (after D13, D15). The user's verdict, their words:
   synthesis entry.
 - **Next: user reviews the D24 shape (design.md wireframe + specs), then
   a student session builds it.**
+
+## N5 · Tasks 10.1–10.3 built, 10.4 ui-side (student, 2026-07-27)
+
+Mechanism. `Shell.commands(p)` is the one registry table — pure, cross-target,
+`{id, name}` rows with group rows derived from `pages`/`panes(p)`/`devs()`.
+`run(cmd)` resolves in it (controls dispatch ids; titles remain resolvable for
+the older served verdicts) and `perform(id)` holds the bodies, prefix-dispatched
+for derived groups. `Shell.binds` is the binding table `{chord, cmd}`; `key()`
+is its only reader. ⌘K raises `.pal`: one labelled input over `button.ctl.node`
+rows, ranked by pure `score`/`sift`, Enter runs the first, Escape / outside
+press / page rebuild close it. `Tok.margin(key)` carries the D40 ratio scale
+(page 3u, panel 1u).
+
+Constraint. The registry is per page: page-specific verbs (`insert`, `run`,
+`preview`, `play`) do not resolve off their page — this turned the `undo`
+verdict red (`run("Run")` on Design) and the verdict now uses `reset`.
+
+Limits.
+- Half, the rail label toggle and the grips stay direct manipulations —
+  side- or magnitude-parameterized, not named commands; naming them is open.
+- `workbench.margin.*` tokens are NOT in `ds/tokens.json` and nothing is
+  emitted: the derivation belongs to `ds/Emit.hx` (outside ui/'s territory).
+  Handoff: add `workbench.margin` (page 24, panel 8, ratio-derived from
+  `space.unit`), emit `--wb-margin-*`, then point `Tok.margin` at the token
+  group and bind `.center` padding to the emitted var. Until then the served
+  `marg` verdict holds the computed padding to the ratio value, which equals
+  `workbench.gutter` today.
+- The scan test (8.x) does not exist; the margin criterion lives in the
+  `marg` verdict until it does.
+
+Gates. `ui/verify_canvas.sh` exit 0, ALL GATES PASSED — workspace 1960/0,
+tokens 85/0, projection 284/0, first render 47.9 ms, 24 served verdicts ok
+(`chord`, `pal`, `marg` new). Red/green: binding aimed at `page.wrong` fails
+by name; unsorted `sift` fails the ranking test; both reverted green.

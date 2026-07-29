@@ -23,6 +23,14 @@ A spec must be self-contained: implementable by a model that never saw the origi
 - Managed by **OpenSpec** (`@fission-ai/openspec`): changes in `openspec/changes/`, living specs in `openspec/specs/`, config in `openspec/config.yaml`.
 - Teacher sessions use `/opsx:new` → proposal → spec → tasks. Student sessions use `/opsx:apply`.
 - Only user-approved changes may be implemented. Only the user approves.
+- **Standing approval (user direction 2026-07-29): a change the roadmap already
+  implies is approved on sight.** VALORIC.mdx and the wave board are the
+  approval. Open it, spec it, implement it, gate it — the user vetoes after,
+  reading a working thing. Asking "which of these two should I open" when both
+  are required for the product to be whole is the failure mode, not the
+  safeguard: "one without another isn't whole — you'll have to do it eventually
+  so just work on it." Stop only for a genuine fork where proceeding either way
+  wastes the work.
 
 ## Decision Model
 
@@ -35,6 +43,17 @@ A spec must be self-contained: implementable by a model that never saw the origi
 - **Claude never drives chrome-devtools MCP** — no navigate, click, key press, snapshot or screenshot loop. Enforced by `permissions.ask` in `.claude/settings.json`; if the prompt appears, the answer is to stop and hand over, not to ask for approval.
 - When a page needs looking at: build it, start `ui/serve.sh`, hand the user the URL, and **stop**. The live review is theirs.
 - One headless shot inside a gate script (measure, dump, exit) is allowed — an interactive driving session is not.
+- **Never run root `verify.sh` mid-change.** `mac/verify_mac.sh` launches `Valoric.app` to prove it stays alive, so every root run throws a window onto the user's screen and closes it. During feature work run only the subsystem gate for the code being touched (`haxe --main <Test> --interp` is usually enough). The root gate runs **once**, at the end, when the unit is finished — that is the only moment its output means anything anyway.
+
+## Testing Cadence — maturity first, gates last (user direction 2026-07-29)
+
+Verification is not the instrument that gets us to the product; the **spec** is. A gate run against immature work proves nothing and costs the user a flashing window and the session its budget.
+
+- **The spec is where the thinking happens.** Questioning, design, and the spec should reveal everything the change needs; implementing that spec should be enough to reach the mature version. If implementation keeps discovering things, the spec was underwritten — fix it there, not with more test cycles.
+- **Test when the thing is fit for the final product**, not while it is half-wired. Premature gates test a shape that is about to change.
+- **Build nothing useless.** Every unit must make the demos more robust, the interface more designed, or the generation faster to showcase. Infrastructure that serves none of those is not surgical, it is filler.
+- **The bar is investor-grade breadth**: a full range of personal software and common apps buildable in Valoric. Customizability, the workflow, the frontend result, and the speed of generation are what get judged — so they are what the roadmap must buy.
+- Claude picks the scope of a change to serve that (UI relationships, feedback, event-driven shape, GUI literature) rather than asking which item to open.
 
 ## Face Law — the design does the talking
 
@@ -52,7 +71,18 @@ Forbidden in any surface string: second person and instruction (`press the butto
 
 **The three questions are answered structurally, never in prose.** *What is this* = the name in its title row. *What can I do* = a visible control carrying a command label. *What just happened* = the value that changed, changing on screen. An empty surface shows its real structure with zero rows — column headers, an empty artboard — never a sentence about the future.
 
-**Density is the signal of a tool.** Chrome type 11/12/14px; rows 24px; controls 24px; panel gutter 8px; hairlines 1px; radii 2/4/6. Editorial sizes (18px+) and generous padding belong to documents.
+**Density is the signal of a tool.** Chrome type 11/12/14px; rows 24px; controls 24px; panel gutter 8px; hairlines 1px; radii 2/4/6. Editorial sizes (18px+) and generous padding belong to documents. **Margins are editorial** (D40): page-edge gutters and whitespace are composed like a one-page editorial layout — generous and deliberate at the edges, dense inside the panel. The page is meant to be read; the panel is meant to be used.
+
+**Space is conserved** (D68, hard rule). A surface's geometry is a function of its slot, never of what happens to be inside it — so the interface holds still while the work moves. Four rules, and no fifth:
+
+1. **A box is sized by its slot.** Chrome is laid out from the token scale and the 8u grid; nothing measures itself to its content. A row is 24px whether it holds `0` or `1.4 ms`.
+2. **What a block takes on open, it releases on close.** Toggling a panel returns every neighbour to the pixels it had — no accumulated drift, no reflow that outlives the gesture.
+3. **Content never resizes its container.** A value that outgrows its box truncates or scrolls; it never pushes the box. Adding rows never moves the panel's edge.
+4. **The only thing that resizes is the thing being dragged.** Geometry changes on an explicit act — a drag, a dock, a page switch — and on nothing else. Split/snap lands on the grid, so a released block sits where a re-run would put it.
+
+The point is predictability, not stillness: a mature panel is one whose space you can predict before you act, which is what makes it safe to fill with colour, motion, and live scenes without the page becoming noise. This is measurable, so it is gated — dump the box of every region, toggle, dump again, and assert the untouched regions are byte-identical.
+
+**Everything is a block** (D40). Every interactive piece — panel, window, inspector row, card — is a block from one component library; chrome and creations draw from the same library, and a new surface is a block arrangement, never bespoke code. Any block can be dragged and re-docked; drag obeys the tiling algebra (split/snap on the 8u grid), never free-form overlap. A block that exists twice as code is a defect — one definition, many placements.
 
 **Palette.** Achromatic surfaces and text carry the entire interface; the four crayons (grammar / golem / alive / refusal) only ever mark state. Tinted or "designed" neutrals read as a template — the chrome is neutral so the artboard is the only colour on screen.
 
@@ -60,9 +90,13 @@ Forbidden in any surface string: second person and instruction (`press the butto
 
 - DOM is chrome only; the artboard is a retained scene graph submitted to a backend (canon 19 / D7). Chrome never draws content; content never draws chrome.
 - Every action is a **named command** in one registry — that single entry yields the shortcut, the menu item, the palette entry, and the undo record without a second implementation.
+- **Keyboard-first, rebindable** (D38): an Alfred-class palette over the registry; ⌘1–⌘9 switch pages; a held prefix shows what is reachable (which-key). Keymaps are ledger data bound to named commands — never an rc file, never a script.
 - Selection is one value; layers, artboard, and inspector are three renderings of it, never three copies.
-- Frame loop: state changes mark dirty, one frame per rAF, first frame measured and printed.
+- **One statechart** (D45): the application is a single centralized parent/children state machine (Harel semantics; XState is reference, re-derived in Haxe, never imported) with parallel regions for concurrency. Impossible states don't compile; **inactive subtrees cost zero** — off-branch states are never evaluated, stored hot, or ticked. Being deep in one branch means the rest of the tree is not your problem, by construction.
+- Frame loop: state changes mark dirty, one frame per rAF, first frame measured and printed. **Perf is physical** (D45): know the memory layout, the clock budget, and the thread the code runs on — allocation discipline in the hot path, measured numbers in gates (first frame, pulse p99), never assumed.
 - macOS conventions: ⌘ shortcuts, native scroll, no invented window chrome.
+
+**Displayed means ready** (D44, hard rule). Anything rendered on a surface is real, wired, and working the moment it is seen: a visible control acts, a visible value is true, a visible panel operates. No mock states, no dead buttons, no preview-of-a-future chrome — if it is not ready, it is not displayed. This is the string law ("no roadmap state") extended from words to pixels, and it is a gate: a control that renders but does not dispatch fails.
 
 **Gates must not require prose.** A gate that passes only because a sentence exists is itself the defect — fix the gate, then the face.
 
@@ -84,6 +118,7 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - **No hyphens** in IDs. Use short compounds: `foot` not `footer-section`.
 - **Capitalization encodes category**: `PascalCase` for types/enums (`SpaceRank`, `NodeKind`), `UPPER` for constants (`MAX_DEPTH`), `lowercase` for IDs/values/binds (`inc`, `cnt`, `face`, `.done`), `lowercase` for kinds (`txt`, `btn`). The case tells you what it is before you read it.
 - When adding a new name, ask: "would another programmer type this from memory?" If not, it's too long.
+- **Everything is sgrep by default (D53)**: names come from one closed, flat, atomic lexicon — Tachyons-scale stylesheet vocabulary, Swift-scale keyword count (~100 words, memorizable). The acceptance test is the grep: a name is legal only if a single bare-word `sg`/`rg` query returns exactly the concept and all its uses — no synonyms, no compounds that split under search, no substring collisions. A new word enters the lexicon by decision (a registry, like script names), never per feature.
 
 ## Surgical Minimalism (build law)
 
@@ -91,6 +126,9 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - **Chargeable from day one, no rewrites.** The revenue seams — user-owned ledger, sync, deploy — are designed into the first commit, never retrofitted. Nothing a paying user's data will depend on may be throwaway.
 - Minimal ≠ small scope; it means the *right enough* steps: the fewest correct lines that fully solve the exact problem (Determinism Principle: specificity is law).
 - **MATLAB feel**: code grows in small, interactively verified increments — write a step, run it, inspect the state, then take the next; every structural claim checked in a test/REPL before it hardens. No accelerated risky decisions; deliberate beats fast.
+- **Cost-per-km (D43, hard rule)**: spend is fuel, progress is distance. Every unit of spend — tokens, dollars, minutes, energy — buys kilometres of verified product; the runway is fixed, so the lever is *lowering cost per km*, never burning faster. Every session, unit, and night-run is judged by km travelled per unit spent (a ledger/state query, D43's observability turned on ourselves); a cheaper route that arrives is always chosen over a faster burn that might. Olympiad stakes: every keystroke counts.
+- **Two-day startup (D54)**: the affordable window is ~two days of agent spend per push — once laws are locked, agents run and the product *is* the verified build-out at the wall. D44 keeps the cut clean (displayed = ready), so stopping at the wall yields a whole, smaller product — never a half-wired larger one. The wall never licenses skipping gates; it prices what gets attempted.
+- **Everything is a loadable (D55)**: except the barebones organs (kernel, ledger, grammar), capability ships as data through a registry — backends, solvers, archetypes, profiles, assets. Standard formats (.jpg/.png/.gif) embed as typed asset nodes referencing bytes; no parallel asset pipeline. The frame is a game engine: engine-grade optimization (D45) is table stakes.
 
 ## Tooling & Layout (build law)
 
@@ -132,6 +170,29 @@ Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
 
 - Valoric's power is **linguistic, not statistical**: meaning comes from grammar and compositional semantics — rules that produce valid meaning — never from LLM token-similarity. The LLM is the **propelling machine**: it hunts lexical space (related and unrelated ideas) and *proposes*; the grammar *decides*. Generation proposes, the type system disposes.
 - **Specificity is law.** Every artifact answers the exact ask — not the neighborhood of the ask. Vague output is a defect.
+- **The designer is generated, not scripted** (D49). The product's designer role is
+  abstracted: its questioning and its output are produced per prompt-response — no
+  fixed questionnaire, no canned pipeline. Every LLM interaction is conditioned on
+  the project's unique hypertime history-driven state: infinite history is the
+  default context (state = fold(ledger), D32) — the proposer always sees where this
+  project has been, never a stateless template.
+- **Many eyes, in the open.** The designer's process is elaborate and revealing —
+  multiple perspectives examining the work, built *together with* the user on the
+  cooking surface (D33), never a black box that returns an answer.
+- **"Update relevant parts" is a command.** An intent-level utterance propagates:
+  one instruction re-derives every artifact the change reaches (scope computed from
+  the IR graph, a reachability read) — one derivation, many renderings, extended
+  from build tooling to generation.
+
+## Queue Doctrine (D69)
+
+**A board verdict is not a request for the user's opinion.** Work `state.json.next` and stop reading the board. A session that turns the queue into a stream of questions has grown the queue, not cleared it — the opposite of its job.
+
+- **`next` holds only what an agent can work.** Anything only the user can close is filed in `parked`, and filed by **sitting** — the one occasion that closes it — never by the change it came from. The registry is closed: `DEVICE` (the built binary on the user's machine), `REVIEW` (the user's eyes on a served surface), `DECIDE` (a `DECISIONS.md` promotion), `SCHOLAR` (sources a human must consume). One sitting closes many items; that is the whole reason for the grouping. A USER item standing in `next` is a misfiled gate — `status.sh` prints it as `MISFILED`.
+- **Decide once.** A verdict reached about a change is written to disk with its date, and the next session reads it instead of re-deriving it. Re-asking a settled question costs the user twice: once to answer, once to notice it was already answered.
+- **A label must not read as a blocker it is not.** If a status blocks archiving but not implementing, the label says exactly that. Four changes that look broken to every session that glances at the board are four changes nobody starts.
+- **Nothing sits at 90% forever.** A change whose every remaining task needs the user's device, console, or signature is *implementation-complete*: archive it and route its proof into the owner's sitting. No agent could ever close it, so leaving it open misreports the build.
+- **A derived number is a claim.** The board is derived (`tasks/Readme.hx`), so a bug there reports fiction as state — brand-new work as the stalest thing in the queue, a green count over an unproven gate. Derivation bugs are defects of the same class as a wrong gate.
 
 ## Continue Protocol
 
@@ -172,3 +233,6 @@ First release is `1.0.0` — set by git tag when the steel thread is live (M14 s
 - **Claude never commits or stages files in an attended session** — the user reviews and commits. This protects the commit boundary as a user decision.
 - **Unattended loop runs are the sole exception** (user direction 2026-07-27): the loop commits per completed unit on a `night/YYYY-MM-DD` branch cut from `main`, so the morning review is a readable diff instead of a mixed working tree. `main` is never written to by the loop, nothing is pushed, and merging remains the user's act. Rules in `tasks/loop.md`.
 - "If it's not said, it's assumed" — every assumption explicit in a spec or this file, or it does not exist.
+
+## Model Usage Restrictions
+- **Fable 5:** Fable 5 should always be only used as the planner, never as the agent.

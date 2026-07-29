@@ -94,11 +94,19 @@ class Ledger {
     return fold(genesis, opsInOrder);
   }
 
-  public static function commit(head: String, versions: Array<Version>, ops: Array<kernel.ops.Op>, name: String): {version: Version, head: String} {
-    var opIds = [for (o in ops) o.id];
-    var vname = name != null && name != "" ? name : "v" + Std.string(versions.length);
-    var newVersion = new Version(vname, [head], opIds);
-    return {version: newVersion, head: vname};
+  // A version is named by its own hash: its canonical bytes with `v` emptied.
+  // Parents carry their own hashes, so the name covers every version reachable
+  // from it (LEDGER-FORMAT.md, Hash Recipe).
+  public static function vhash(v: Version): String {
+    return haxe.crypto.Sha256.encode(Canonical.serialize(new Version("", v.parents, v.ops).toJson()));
+  }
+
+  // Genesis has no parent, so an empty head is an empty parents list — the one
+  // root a creation id can be derived from. The name is derived, never chosen.
+  public static function commit(head: String, ops: Array<kernel.ops.Op>): {version: Version, head: String} {
+    var v = new Version("", head == null || head == "" ? [] : [head], [for (o in ops) o.id]);
+    v.v = vhash(v);
+    return {version: v, head: v.v};
   }
 
   #if !js

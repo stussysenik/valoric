@@ -242,8 +242,20 @@ class Readme {
 	}
 
 	static final ROLE = ~/^\d+\s+(STUDENT|TEACHER|USER)\s+—\s*/;
-	static final PARK = ~/^USER\s+—\s*/;
+	static final PARK = ~/^(DEVICE|REVIEW|DECIDE|SCHOLAR|USER)\s+—\s*/;
 	static final USERQ = ~/^\d*\s*USER/;
+
+	// A parked item is filed by SITTING — the one occasion that can close it —
+	// never by the change it came from. Closed registry; a sitting is added by
+	// decision, like a script name.
+	static final SITS = ["DEVICE", "REVIEW", "DECIDE", "SCHOLAR"];
+
+	static function sit(s:String):String {
+		final t = s.trim();
+		for (k in SITS)
+			if (StringTools.startsWith(t, k + " —")) return k;
+		return "DECIDE";
+	}
 
 	static function next(st:Dynamic):String {
 		final items:Array<String> = st.next == null ? [] : st.next;
@@ -419,17 +431,24 @@ class Readme {
 		final acc = st.accounting;
 		if (acc != null) Sys.println('━━ ${acc.done} DONE · ${acc.implementable_open} OPEN · COMMIT ${git(["rev-list", "--count", "HEAD"])} ━━');
 		Sys.println("━━ OPEN GATES ━━");
-		final items:Array<String> = st.next == null ? [] : st.next;
+		final park:Array<String> = st.parked == null ? [] : st.parked;
 		var n = 0;
-		for (i in items) {
-			if (!USERQ.match(i.trim())) continue;
-			n++;
-			Sys.println('  $n. ${head(ROLE.replace(i.trim(), ""), 96)}');
-		}
-		for (p in (st.parked == null ? [] : (st.parked : Array<String>))) {
-			n++;
-			Sys.println('  $n. ${head(PARK.replace(p.trim(), ""), 96)}');
+		for (k in SITS) {
+			final rows = [for (p in park) if (sit(p) == k) p];
+			if (rows.length == 0) continue;
+			Sys.println('  $k');
+			for (p in rows) {
+				n++;
+				Sys.println('    $n. ${head(PARK.replace(p.trim(), ""), 92)}');
+			}
 		}
 		if (n == 0) Sys.println("  (none open to the user)");
+		// A USER item standing in `next` is a misfiled gate, not a queued unit:
+		// the queue is what an agent can work. Named so it gets moved, not read.
+		final bad = [for (i in (st.next == null ? [] : (st.next : Array<String>))) if (USERQ.match(i.trim())) i];
+		if (bad.length > 0) {
+			Sys.println('  MISFILED — ${bad.length} USER item(s) in next; file by sitting in parked');
+			for (b in bad) Sys.println('    ${head(ROLE.replace(b.trim(), ""), 92)}');
+		}
 	}
 }

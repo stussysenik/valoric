@@ -62,6 +62,7 @@ class TestShell {
     s.frame = "phone";
     s = Shell.label(s, false);
     s = Shell.peek(s, false);
+    s = Shell.zoom(s, 50);
 
     for (p in [PLogic, PMotion, PDesign]) {
       var g = Shell.go(s, p);
@@ -73,6 +74,7 @@ class TestShell {
       assert(g.frame == "phone", '$w lost the device frame preset');
       assert(!g.words, '$w brought the rail labels back');
       assert(!g.peek, '$w brought the device preview back');
+      assert(g.zoom == 150, '$w lost the zoom value');
       // Panel state is per page: Design was closed, the others were not
       // touched, and Design is still closed when the round trip returns.
       assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
@@ -124,10 +126,10 @@ class TestShell {
         assert(Tok.page(key, k) >= Tok.dock("min") && Tok.page(key, k) <= Tok.dock("max"),
           '$w\'s $k is outside the dock bounds');
     }
-    assert(Shell.panes(PLogic)[0] != Shell.panes(PDesign)[0],
-      "the Logic page carries the Design page's left panel");
+    assert(Shell.panes(PDesign)[0] == "Inspector", "Design does not lead with the inspector");
+    assert(Shell.panes(PDesign)[1] == "Layers", "Design does not put structure after the canvas");
     assert(Shell.panes(PMotion)[0] == Shell.panes(PDesign)[0],
-      "Layers is one panel, rendered on two pages");
+      "Inspector is one panel, rendered on two pages");
   }
 
   // A panel stands at one of two heights, and the value belongs to the page
@@ -204,6 +206,18 @@ class TestShell {
     assert(!Shell.peek(Shell.start(), false).peek, "the preview can be taken away");
     assert(Shell.chrome.indexOf("Preview") >= 0,
       "the preview's toggle is not named in the chrome the Face Law walks");
+
+    var s = Shell.start();
+    assert(s.zoom == 100, "the stage opens at 100%");
+    assert(Shell.zoom(s, 25).zoom == 125, "zoom in does not raise the display scale");
+    assert(Shell.zoom(s, -25).zoom == 75, "zoom out does not lower the display scale");
+    assert(Shell.zoom(s, 1000).zoom == 200, "zoom does not clamp at the ceiling");
+    assert(Shell.zoom(s, -1000).zoom == 25, "zoom does not clamp at the floor");
+    assert(Shell.chrome.indexOf("Zoom In") >= 0 && Shell.chrome.indexOf("Zoom Out") >= 0,
+      "zoom commands are not named in the chrome set");
+    assert(Shell.glyph("Zoom In").indexOf("<svg") == 0
+      && Shell.glyph("Zoom Out").indexOf("<svg") == 0,
+      "zoom commands have no icons");
   }
 
   static function sizes() {
@@ -339,10 +353,38 @@ class TestShell {
     for (n in Project.order(rt.app)) {
       law(Say.kind(n));
       for (r in Say.rows(rt, n)) {
-        law(r[0]);
-        assert(r[1].length <= 32, 'value "${r[1]}" is over the ceiling');
+        law(r.name);
+        assert(r.val.length <= 32, 'value "${r.val}" is over the ceiling');
       }
     }
-    for (r in Say.app(rt)) law(r[0]);
+    for (r in Say.app(rt)) law(r.name);
+    bar();
+  }
+
+  // The native menu bar is the command registry read a second way. What is
+  // proved here is that the second reading loses nothing: every command lands
+  // in exactly one menu, under a title that is legal chrome.
+  static function bar() {
+    var cs = Shell.table();
+    var seen: Array<String> = [];
+    for (g in Shell.menu()) {
+      law(g.name);
+      assert(Shell.menus.indexOf(g.name) >= 0, 'menu "${g.name}" is off the menu order');
+      for (i in g.items) {
+        law(i.name);
+        assert(seen.indexOf(i.name) < 0, 'command "${i.name}" hangs in two menus');
+        seen.push(i.name);
+        var m = null;
+        for (c in cs) if (c.name == i.name) m = c;
+        assert(m != null, 'menu item "${i.name}" is not a command');
+        assert(m.menu == g.name, 'command "${i.name}" was grouped under the wrong menu');
+        assert(m.key == i.key, 'command "${i.name}" carries a different shortcut in the menu');
+      }
+    }
+    assert(seen.length == cs.length,
+      'the menu bar renders ${seen.length} of ${cs.length} commands — grouping dropped one');
+    for (c in cs)
+      assert(Shell.menus.indexOf(c.menu) >= 0,
+        'command "${c.name}" names the menu "${c.menu}", which the bar does not draw');
   }
 }

@@ -54,7 +54,7 @@ class Golden {
     say("--- vocabulary ---");
     for (n in Project.order(run.app)) {
       say(Say.kind(n) + " " + Say.val(run, n));
-      for (r in Say.rows(run, n)) say("  " + r[0] + " " + r[1]);
+      for (r in Say.rows(run, n)) say("  " + r.name + " " + r.val);
     }
 
     // the same document read as logic: one scene, three targets, one byte

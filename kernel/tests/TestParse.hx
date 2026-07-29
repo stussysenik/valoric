@@ -40,6 +40,7 @@ class TestParse {
   static function kids(a: App): Array<ChildEntry> {
     return switch a.root.k {
       case NStack(_, _, ks): ks;
+      case NEach(_, ks): ks;
       case NText(_) | NButton(_, _) | NInput(_, _): throw "fixture drift: root is not a stack";
     }
   }
@@ -55,9 +56,15 @@ class TestParse {
     malformed();
     documentOrder();
     declarations();
+    maxDepth();
     references();
     edgeTypes();
+    fieldSources();
     actionTypes();
+    compositeTypes();
+    keyIdentity();
+    dupKeys();
+    keyOrder();
     version();
     gateOrder();
     roundTrip();
@@ -105,7 +112,7 @@ class TestParse {
     refuses(swap('"content":"0"', '"content":0'),
       G1Shape, 'root.kids[0].content: expected a string, found an integer', "content as int");
     refuses(swap('"init":0', '"init":null'),
-      G1Shape, 'cells[0].init: expected an integer, string or bool, found null', "init as null");
+      G1Shape, 'cells[0].init: expected an integer, string, bool or object, found null', "init as null");
     refuses('{"cells":[],"edges":[],"root":{"dir":"v","gap":"micro","id":"col","k":"stack","kids":{}},"v":0}',
       G1Shape, 'root.kids: expected an array, found an object', "kids as object");
     refuses('{"cells":[[]],"edges":[],"root":{"content":"x","id":"t","k":"text"},"v":0}',
@@ -147,7 +154,11 @@ class TestParse {
     refuses(swap('"ty":"int"', '"ty":"float"'),
       G1Shape, 'cells[0].ty: unknown ty "float"', "unknown ty");
     refuses(swap('"gap":"within-group"', '"gap":"8"'),
-      G1Shape, 'root.gap: unknown gap "8"', "numeric gap is not a rank");
+      G1Shape, 'root.gap: "8" is not a space rank; space ranks: micro, inline, within-group, group-pad, between-groups, between-sections, page',
+      "a rank name off the closed set lists it");
+    refuses(swap('"gap":"within-group"', '"gap":13'),
+      G1Shape, 'root.gap: 13 is not a space rank; nearest: group-pad(12), between-groups(16)',
+      "a numeric gap teaches the two nearest tokens");
     refuses(swap('"dir":"v"', '"dir":"vertical"'),
       G1Shape, 'root.dir: unknown dir "vertical"', "unknown dir");
     refuses(swap('"fn":"show-int"', '"fn":"eval"'),
@@ -206,7 +217,7 @@ class TestParse {
 
   static function references() {
     var a = Fix.counter();
-    a.edges[0].src = "missing";
+    a.edges[0].src = SCell("missing");
     refuses(Ser.serializeApp(a), G2Graph, 'edges[0].src: no cell named "missing"',
       "dangling edge src");
 
@@ -237,12 +248,34 @@ class TestParse {
     var a: App = {
       v: 0,
       cells: [{id: "name", ty: TStr, init: VStr("ada")}],
-      edges: [{src: "name", fn: FShowInt, dst: "t", slot: SText}],
+      edges: [{src: SCell("name"), fn: FShowInt, dst: "t", slot: SText}],
       root: {id: "t", k: NText("")}
     };
     refuses(Ser.serializeApp(a), G2Graph,
       'edges[0].fn: show-int wants an int source, cell "name" holds str',
       "lambda applied to the wrong source type");
+
+    // The output-vs-slot check stops being vacuous the moment a λ yields
+    // something other than str: count yields an int and no slot holds one.
+    var n: App = {
+      v: 0,
+      cells: [{id: "list", ty: TList(TStr), init: VList(TStr, [])}],
+      edges: [{src: SCell("list"), fn: FCount, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(n), G2Graph,
+      'edges[0].slot: count yields int, slot text wants str',
+      "a λ whose output no slot can hold");
+
+    var m: App = {
+      v: 0,
+      cells: [{id: "n", ty: TInt, init: VInt(0)}],
+      edges: [{src: SCell("n"), fn: FCount, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(m), G2Graph,
+      'edges[0].fn: count wants a list source, cell "n" holds int',
+      "count applied to a scalar source");
 
     var b = Fix.counter();
     b.edges[0].slot = SLabel;
@@ -257,15 +290,27 @@ class TestParse {
       "a stack owns no slot");
 
     var d = Fix.counter();
-    d.edges.push({src: "count", fn: FShowInt, dst: "cnt", slot: SText});
+    d.edges.push({src: SCell("count"), fn: FShowInt, dst: "cnt", slot: SText});
     refuses(Ser.serializeApp(d), G2Graph,
       'edges[1]: slot text of node "cnt" already has a writer',
       "two writers for one slot, second edge named");
   }
 
+  static function fieldSources() {
+    var a: App = {
+      v: 0,
+      cells: [],
+      edges: [{src: SField("title"), fn: FIdStr, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(a), G2Graph,
+      'edges[0].src: field source ".title" has no enclosing NEach',
+      "field source outside a repeater");
+  }
+
   static function actionTypes() {
     var a = Fix.kitchen();
-    kids(a)[4] = {id: "tog", pos: "aGG", k: NButton("T", AToggle("n"))};
+    kids(a)[4] = {id: "tog", pos: "aGG", k: NButton("T", AToggle({root: "n", steps: []}))};
     refuses(Ser.serializeApp(a), G2Graph,
       'root.kids[3].act.cell: toggle needs a bool cell, "n" is int',
       "toggle on an int cell");
@@ -295,13 +340,13 @@ class TestParse {
   // Gate 1 completes before gate 2 begins.
   static function gateOrder() {
     var a = Fix.counter();
-    a.edges[0].src = "missing";
+    a.edges[0].src = SCell("missing");
     var bytes = StringTools.replace(Ser.serializeApp(a), '{"cells":', '{"caption":"x","cells":');
     refuses(bytes, G1Shape, 'caption: unknown key "caption"', "shape refusal precedes graph refusal");
 
     var b = Fix.counter();
     b.cells.push({id: "count", ty: TStr, init: VStr("x")});
-    b.edges[0].src = "missing";
+    b.edges[0].src = SCell("missing");
     refuses(Ser.serializeApp(b), G2Graph, 'cells[1].id: cell "count" is already declared',
       "cells precede edges inside gate 2");
   }
@@ -345,6 +390,7 @@ class TestParse {
     kinds.set(Ir.kindName(n.k), true);
     switch n.k {
       case NStack(_, _, ks): for (k in ks) walkEntry(k, kinds);
+      case NEach(_, ks): for (k in ks) walkEntry(k, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _):
     }
   }
@@ -353,7 +399,150 @@ class TestParse {
     kinds.set(Ir.kindName(e.k), true);
     switch e.k {
       case NStack(_, _, ks): for (k in ks) walkEntry(k, kinds);
+      case NEach(_, ks): for (k in ks) walkEntry(k, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _):
+    }
+  }
+
+  static function maxDepth() {
+    // depth 4: TList(TList(TList(TList(TInt)))) — serialized then parsed
+    var ty4: Ty = TList(TList(TList(TList(TInt))));
+    var init4: Val = VList(TList(TList(TList(TInt))), []);
+    var cell4: Cell = {id:"c", ty:ty4, init:init4};
+    var a4: App = {v:0, cells:[cell4], edges:[], root:{id:"t", k:NText("x")}};
+    switch Parse.parseApp(Ser.serializeApp(a4)) {
+      case PApp(a): switch a.cells[0].ty {
+        case TList(TList(TList(TList(TInt)))):
+        case _: assert(false, "depth 4 type structure not preserved");
+      }
+      case PRefusal(r): assert(false, 'depth 4 refused: ${r.render()}');
+    }
+    // depth 5 refuses
+    var ty5: Ty = TList(TList(TList(TList(TList(TInt)))));
+    var init5: Val = VList(TList(TList(TList(TList(TInt)))), []);
+    var cell5: Cell = {id:"c", ty:ty5, init:init5};
+    var a5: App = {v:0, cells:[cell5], edges:[], root:{id:"t", k:NText("x")}};
+    refuses(Ser.serializeApp(a5), G1Shape,
+      'cells[0].ty.of.of.of.of: type depth 5 exceeds MAX_DEPTH=4', "depth 5 refuses");
+  }
+
+  static function compositeTypes() {
+    // VStr inside VList(of: TInt) in cell init refuses at gate 2
+    var a: App = {
+      v: 0,
+      cells: [{id: "c", ty: TList(TInt), init: VList(TInt, [VInt(0), VStr("x")])}],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(a), G2Graph,
+      'cells[0].init.items[1]: expected int, found str',
+      "list item type mismatch in cell init");
+
+    // Wrong-type item in ASet value
+    var b = Fix.counter();
+    b.cells.push({id: "list", ty: TList(TInt), init: VList(TInt, [])});
+    kids(b)[1] = {id: "set", pos: "aG", k: NButton("set", ASet("list", VList(TInt, [VStr("bad")])))};
+    refuses(Ser.serializeApp(b), G2Graph,
+      'root.kids[1].act.to.items[0]: expected int, found str',
+      "list item type mismatch in ASet to");
+  }
+
+  static function keyIdentity() {
+    // A record used as a list element carries the reserved field "key": TStr.
+    var keyless: Ty = TList(TRec([{name: "done", ty: TBool}, {name: "title", ty: TStr}]));
+    var a: App = {
+      v: 0,
+      cells: [{id: "c", ty: keyless, init: VList(elem(keyless), [])}],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(a), G2Graph,
+      'cells[0].ty: list elements are records without the reserved field "key"',
+      "keyless element record");
+
+    var mistyped: Ty = TList(TRec([{name: "key", ty: TInt}, {name: "title", ty: TStr}]));
+    var b: App = {
+      v: 0,
+      cells: [{id: "c", ty: mistyped, init: VList(elem(mistyped), [])}],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(b), G2Graph,
+      'cells[0].ty: reserved field "key" is str, found int',
+      "mistyped reserved key");
+
+    var keyed: Ty = TList(TRec([{name: "key", ty: TStr}, {name: "title", ty: TStr}]));
+    var fs = new Map<String, Val>();
+    fs.set("key", VStr("a7"));
+    fs.set("title", VStr("write"));
+    var c: App = {
+      v: 0,
+      cells: [{id: "c", ty: keyed, init: VList(elem(keyed), [VRec(fs)])}],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    accepts(Ser.serializeApp(c), "keyed element record");
+
+    // A record outside a list needs no key.
+    var plain: Ty = TRec([{name: "title", ty: TStr}]);
+    var pf = new Map<String, Val>();
+    pf.set("title", VStr("x"));
+    var d: App = {
+      v: 0,
+      cells: [{id: "c", ty: plain, init: VRec(pf)}],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    accepts(Ser.serializeApp(d), "record outside a list needs no key");
+  }
+
+  static final KEYED: Ty = TList(TRec([{name: "key", ty: TStr}, {name: "title", ty: TStr}]));
+
+  static function item(k: String, title: String): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(k));
+    m.set("title", VStr(title));
+    return VRec(m);
+  }
+
+  static function listCells(inits: Array<Array<Val>>): App {
+    return {
+      v: 0,
+      cells: [for (i in 0...inits.length)
+        ({id: 'c$i', ty: KEYED, init: VList(elem(KEYED), inits[i])} : Cell)],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+  }
+
+  static function dupKeys() {
+    refuses(Ser.serializeApp(listCells([[item("a7", "x"), item("b", "y"), item("a7", "z")]])),
+      G2Graph, 'cells[0].init: duplicate key "a7" at items[0] and items[2]',
+      "duplicate key within one list");
+
+    accepts(Ser.serializeApp(listCells([[item("a7", "x")], [item("a7", "y")]])),
+      "equal keys in different lists");
+  }
+
+  // Order is meaning: the authored order survives, keys are never sorted.
+  static function keyOrder() {
+    var bytes = Ser.serializeApp(listCells([[item("c", "1"), item("a", "2"), item("b", "3")]]));
+    var back = accepts(bytes, "keyed list round-trips");
+    assert(Ser.serializeApp(back) == bytes, "keyed list re-serializes byte-identically");
+    var got = switch back.cells[0].init {
+      case VList(_, items): [for (it in items) switch it {
+        case VRec(f): switch f.get("key") { case VStr(s): s; case _: "?"; }
+        case _: "?";
+      }];
+      case _: [];
+    };
+    assert(got.join(",") == "c,a,b", 'authored order survives, got ${got.join(",")}');
+  }
+
+  static function elem(t: Ty): Ty {
+    return switch t {
+      case TList(of): of;
+      case TInt | TStr | TBool | TRec(_): throw "not a list";
     }
   }
 

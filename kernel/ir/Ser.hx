@@ -2,6 +2,8 @@ package kernel.ir;
 
 import kernel.canonical.*;
 import kernel.ir.Ir;
+import kernel.scale.Scale;
+import kernel.scale.Scale.Style;
 
 // Canonical emission. Key order is irrelevant here: Canonical.serialize sorts.
 class Ser {
@@ -21,8 +23,35 @@ class Ser {
   public static function cellJson(c: Cell): JsonValue {
     var m = new Map<String, JsonValue>();
     m.set("id", new JsonString(c.id));
-    m.set("ty", new JsonString(Ir.tyName(c.ty)));
+    m.set("ty", tyJson(c.ty));
     m.set("init", valJson(c.init));
+    return new JsonObject(m);
+  }
+
+  public static function tyJson(ty: Ty): JsonValue {
+    return switch ty {
+      case TInt | TStr | TBool: new JsonString(Ir.tyName(ty));
+      case TList(of): {
+        var m = new Map<String, JsonValue>();
+        m.set("t", new JsonString("list"));
+        m.set("of", tyJson(of));
+        new JsonObject(m);
+      }
+      case TRec(fields): {
+        var sorted = fields.copy();
+        sorted.sort((a, b) -> Canonical.compareUtf8(a.name, b.name));
+        var m = new Map<String, JsonValue>();
+        m.set("t", new JsonString("rec"));
+        m.set("fields", new JsonArray([for (f in sorted) fieldJson(f)]));
+        new JsonObject(m);
+      }
+    }
+  }
+
+  public static function fieldJson(f: Field): JsonValue {
+    var m = new Map<String, JsonValue>();
+    m.set("name", new JsonString(f.name));
+    m.set("ty", tyJson(f.ty));
     return new JsonObject(m);
   }
 
@@ -31,12 +60,35 @@ class Ser {
       case VInt(i): new JsonInt(i);
       case VStr(s): new JsonString(s);
       case VBool(b): new JsonBool(b);
+      case VList(of, items): {
+        var m = new Map<String, JsonValue>();
+        m.set("t", new JsonString("list"));
+        m.set("of", tyJson(of));
+        m.set("items", new JsonArray([for (item in items) valJson(item)]));
+        new JsonObject(m);
+      }
+      case VRec(fields): {
+        var sorted = [for (k in fields.keys()) k];
+        sorted.sort(Canonical.compareUtf8);
+        var m = new Map<String, JsonValue>();
+        m.set("t", new JsonString("rec"));
+        m.set("fields", new JsonArray([for (k in sorted) {
+          var fm = new Map<String, JsonValue>();
+          fm.set("k", new JsonString(k));
+          fm.set("v", valJson(fields.get(k)));
+          new JsonObject(fm);
+        }]));
+        new JsonObject(m);
+      }
     }
   }
 
   public static function edgeJson(e: EdgeData): JsonValue {
     var m = new Map<String, JsonValue>();
-    m.set("src", new JsonString(e.src));
+    switch e.src {
+      case SCell(id): m.set("src", new JsonString(id));
+      case SField(name): m.set("src", new JsonString("." + name));
+    }
     m.set("fn", new JsonString(Ir.fnName(e.fn)));
     m.set("dst", new JsonString(e.dst));
     m.set("slot", new JsonString(Ir.slotName(e.slot)));
@@ -50,16 +102,91 @@ class Ser {
       case ASet(cell, to):
         m.set("cell", new JsonString(cell));
         m.set("to", valJson(to));
-      case AToggle(cell): m.set("cell", new JsonString(cell));
+      // A cell is the degenerate path, and writes as one: a toggle with no
+      // steps keeps the wire form it had before paths widened it.
+      case AToggle(path):
+        if (path.steps.length == 0) m.set("cell", new JsonString(path.root));
+        else m.set("path", pathJson(path));
       case AIncr(cell): m.set("cell", new JsonString(cell));
+      case AAppend(list, seq, fields):
+        m.set("list", new JsonString(list));
+        m.set("seq", new JsonString(seq));
+        m.set("fields", new JsonArray([for (f in fields) {
+          var fm = new Map<String, JsonValue>();
+          fm.set("name", new JsonString(f.name));
+          fm.set("from", opJson(f.from));
+          new JsonObject(fm);
+        }]));
+      case ADrop(list, key):
+        m.set("list", new JsonString(list));
+        m.set("key", opJson(key));
+      case APatch(path, to):
+        m.set("path", pathJson(path));
+        m.set("to", valJson(to));
+      case AMove(from, to, key, before):
+        m.set("from", new JsonString(from));
+        m.set("to", new JsonString(to));
+        m.set("key", new JsonString(key));
+        if (before != null) m.set("before", new JsonString(before));
     }
     return new JsonObject(m);
+  }
+
+  static function pathJson(p: Path): JsonValue {
+    var m = new Map<String, JsonValue>();
+    m.set("root", new JsonString(p.root));
+    m.set("steps", new JsonArray([for (s in p.steps) stepJson(s)]));
+    return new JsonObject(m);
+  }
+
+  // One tag, one payload: an operand names where a value comes from at press
+  // time, never what it is.
+  static function opJson(o: Operand): JsonValue {
+    var m = new Map<String, JsonValue>();
+    switch o {
+      case OLit(v): m.set("lit", valJson(v));
+      case OCell(c): m.set("cell", new JsonString(c));
+      case OField(name): m.set("field", new JsonString(name));
+    }
+    return new JsonObject(m);
+  }
+
+  static function stepJson(s: Step): JsonValue {
+    var m = new Map<String, JsonValue>();
+    switch s {
+      case PKey(k):
+        m.set("k", new JsonString("key"));
+        m.set("v", new JsonString(k));
+      case PField(name):
+        m.set("k", new JsonString("field"));
+        m.set("v", new JsonString(name));
+      case PRow:
+        m.set("k", new JsonString("row"));
+        m.set("v", new JsonString(""));
+    }
+    return new JsonObject(m);
+  }
+
+  // Token names, never resolved values; an all-None style has no key at all.
+  public static function styleJson(s: Style): Null<JsonValue> {
+    var m = new Map<String, JsonValue>();
+    switch s.bg { case Some(c): m.set("bg", new JsonString(Scale.paintName(c))); case None: }
+    switch s.fg { case Some(c): m.set("fg", new JsonString(Scale.paintName(c))); case None: }
+    switch s.motion { case Some(mo): m.set("motion", new JsonString(Scale.motionName(mo))); case None: }
+    switch s.pad { case Some(r): m.set("pad", new JsonString(Ir.rankName(r))); case None: }
+    switch s.radius { case Some(r): m.set("radius", new JsonString(Scale.radiusName(r))); case None: }
+    switch s.step { case Some(t): m.set("step", new JsonString(Scale.stepName(t))); case None: }
+    var any = false;
+    for (_ in m.keys()) any = true;
+    return any ? new JsonObject(m) : null;
   }
 
   public static function nodeJson(n: Node): JsonValue {
     var m = new Map<String, JsonValue>();
     m.set("id", new JsonString(n.id));
     m.set("k", new JsonString(Ir.kindName(n.k)));
+    var sj = styleJson(n.style);
+    if (sj != null) m.set("style", sj);
     switch n.k {
       case NStack(dir, gap, kids):
         m.set("dir", new JsonString(Ir.dirName(dir)));
@@ -75,6 +202,11 @@ class Ser {
       case NInput(cell, placeholder):
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
+      case NEach(src, kids):
+        m.set("src", new JsonString(src));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
     }
     return new JsonObject(m);
   }
@@ -84,6 +216,8 @@ class Ser {
     m.set("id", new JsonString(e.id));
     m.set("pos", new JsonString(e.pos));
     m.set("k", new JsonString(Ir.kindName(e.k)));
+    var sj = styleJson(e.style);
+    if (sj != null) m.set("style", sj);
     switch e.k {
       case NStack(dir, gap, kids):
         m.set("dir", new JsonString(Ir.dirName(dir)));
@@ -99,6 +233,11 @@ class Ser {
       case NInput(cell, placeholder):
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
+      case NEach(src, kids):
+        m.set("src", new JsonString(src));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
     }
     return new JsonObject(m);
   }

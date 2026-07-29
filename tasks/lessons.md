@@ -48,3 +48,11 @@
 `~/.bun/bin/openspec` (v1.2.0) and is on PATH. Call `openspec ...` directly.
 Corollary: a tool that "isn't installed" is a claim to verify with `which` before it
 is recorded as a blocker.
+
+## 2026-07-28 — A gate must not mutate the artifact under review; a GUI must say why it died
+- **Correction:** The first `mac/verify_mac.sh` began with `rm -rf bin/Valoric.app`, then launched and killed its own instance. Every gate run — including the cumulative `verify.sh` — deleted the bundle out from under the app the user had open and terminated it. The user: "What's happening why it keeps shutting off I've no clue."
+- **Root cause, two parts:** (a) the gate wrote to the same path as the deliverable; (b) the host's only diagnostic was `stderr`, which a Finder/`open` launch discards — so the app vanished with no message anywhere on the machine.
+- **Rule:** A gate builds into its own output path (`bin/gate/…`) and never touches the artifact a person may be reviewing. Enforced in `mac/verify_mac.sh` step 0: the gate refuses to run if its target is not under `bin/gate/`.
+- **Rule:** A GUI process states every refusal to the platform's own log, not only to stderr. On macOS that is `os_log` under one subsystem (`com.valoric.app`), read with `bash mac/run.sh --log`. Dynamic strings must be marked `%{public}@` — os_log redacts them by default, and a redacted diagnostic is not a diagnostic.
+- **Rule:** Enumerate the ways a surface can go blank *without* the process dying and log each one. For WKWebView those are `didFailNavigation`, `didFailProvisionalNavigation`, and `webViewWebContentProcessDidTerminate` — the last leaves a window that is blank rather than wrong, which is the one failure a person cannot distinguish from a slow start.
+- **Rule:** `log` is a zsh builtin that shadows `/usr/bin/log`. Call the absolute path in scripts.

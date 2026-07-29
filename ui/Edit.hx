@@ -1,0 +1,261 @@
+package ui;
+
+import kernel.ir.Ir;
+import ui.Project.Hit;
+
+// A released drag is a reorder. No node in the IR carries a coordinate —
+// children hang off a stack in fractional-index order — so the only thing a
+// drop can say is which stack holds the node now and where it stands among
+// its siblings. One rule reads both gestures: the innermost stack under the
+// pointer receives the node, which is a reorder when that stack is the old
+// parent and a reparent when it is not.
+//
+// Every function here is a pure document-to-document move. The shell decides
+// when a gesture ends; this decides what it meant.
+class Edit {
+
+  // The stack a drop lands in, or null when the point is over none that may
+  // receive it. Hits run innermost first, so the first containing stack is
+  // the deepest one — a drop on a leaf lands in the leaf's parent. A stack
+  // inside the dragged subtree is skipped: a tree cannot contain itself.
+  // NEach is not a target — its children are generated from a cell, not
+  // authored, so a node placed there would be overwritten by the next pulse.
+  public static function target(app: App, id: NodeId, x: Int, y: Int,
+      hits: Array<Hit>): Null<NodeId> {
+    var own = subtree(app, id);
+    for (h in hits) {
+      if (x < h.x || x >= h.x + h.w || y < h.y || y >= h.y + h.h) continue;
+      if (own.exists(h.id)) continue;
+      switch kindOf(app, h.id) {
+        case NStack(_, _, _): return h.id;
+        case _:
+      }
+    }
+    return null;
+  }
+
+  // The whole move as one new document, or null when the drop says nothing
+  // the IR can hold: no receiving stack, or the root itself dragged. A move
+  // that lands where the node already stood produces equal bytes, which the
+  // ledger's diff reads as no step — so "dropped it back" needs no case here.
+  public static function drop(app: App, id: NodeId, x: Int, y: Int,
+      hits: Array<Hit>): Null<App> {
+    if ((app.root.id : String) == (id : String)) return null;
+    var tgt = target(app, id, x, y, hits);
+    if (tgt == null) return null;
+    var got = pluck(Ir.copyApp(app), id);
+    if (got == null) return null;
+
+    var sibs = kidsOf(got.app, tgt);
+    if (sibs == null) return null;
+    var dir = dirOf(got.app, tgt);
+    if (dir == null) return null;
+
+    sibs.sort(function(a, b) return a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
+    var at = index(sibs, dir, x, y, hits);
+    var moved: ChildEntry =
+      {id: got.entry.id, pos: "", k: got.entry.k, style: got.entry.style};
+    sibs.insert(at, moved);
+    rank(sibs, at);
+    return put(got.app, tgt, sibs);
+  }
+
+  // Whether a press has become a move: the pointer has left the lattice cell
+  // it started in, measured from the press point rather than from the last
+  // frame, so a hand that drifts across a boundary and back is still a press.
+  // Below one unit the drop lands where the part already stands, so reading it
+  // as a press loses nothing the document could have said.
+  public static function moved(sx: Int, sy: Int, x: Int, y: Int, u: Int): Bool {
+    return Math.abs(x - sx) >= u || Math.abs(y - sy) >= u;
+  }
+
+  // --- properties ----------------------------------------------------------
+
+  // One property of one node, set by the word the inspector names it with, as
+  // a new document. Null is a refusal, not a default: a word this kind does
+  // not carry, a word it carries but cannot be told, or a value outside the
+  // property's closed scale all mean the document cannot say it. The panel and
+  // this speak one vocabulary — Say names the rows, `set` answers those names.
+  public static function prop(app: App, id: NodeId, name: String,
+      val: String): Null<App> {
+    var k = kindOf(app, id);
+    if (k == null) return null;
+    var next = set(app, id, k, name, val);
+    if (next == null) return null;
+    var root: Node = (app.root.id : String) == (id : String)
+      ? {id: app.root.id, k: next, style: app.root.style}
+      : {id: app.root.id, k: deep(app.root.k, id, next), style: app.root.style};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+  }
+
+  // The kind it becomes. A scale word is read back through the kernel's own
+  // reader, so a value the IR cannot name refuses here rather than reaching
+  // the document. Rows Say marks read-only appear in no case and refuse.
+  static function set(app: App, id: NodeId, k: NodeKind, name: String,
+      val: String): Null<NodeKind> {
+    return switch [k, name] {
+      case [NStack(_, gap, kids), "Axis"]:
+        var d = axis(val);
+        d == null ? null : NStack(d, gap, kids);
+      case [NStack(dir, _, kids), "Gap"]:
+        var r = Ir.readRank(val);
+        r == null ? null : NStack(dir, r, kids);
+      case [NText(_), "Text"]: fed(app, id, SText) ? null : NText(val);
+      case [NButton(_, act), "Text"]: fed(app, id, SLabel) ? null : NButton(val, act);
+      case [NInput(cell, _), "Hint"]: NInput(cell, val);
+      case _: null;
+    }
+  }
+
+  // A slot an edge writes is not the node's to be told: the next pulse puts
+  // the cell's value back over anything committed here, so the field would
+  // undo itself. Say shows those rows as values; this refuses them.
+  static function fed(app: App, id: NodeId, s: Slot): Bool {
+    for (e in app.edges)
+      if ((e.dst : String) == (id : String) && e.slot == s) return true;
+    return false;
+  }
+
+  static function axis(v: String): Null<Dir> {
+    return v == "Vertical" ? DV : (v == "Horizontal" ? DH : null);
+  }
+
+  // The subtree with one node's kind replaced. The replacement already holds
+  // that node's own children, so the walk stops where it lands.
+  static function deep(cur: NodeKind, id: NodeId, k: NodeKind): NodeKind {
+    return switch cur {
+      case NStack(dir, gap, kids): NStack(dir, gap, sub(kids, id, k));
+      case NEach(src, kids): NEach(src, sub(kids, id, k));
+      case other: other;
+    }
+  }
+
+  static function sub(kids: Array<ChildEntry>, id: NodeId,
+      k: NodeKind): Array<ChildEntry> {
+    return [for (e in kids) {
+      id: e.id, pos: e.pos, style: e.style,
+      k: (e.id : String) == (id : String) ? k : deep(e.k, id, k)
+    }];
+  }
+
+  // --- positions -----------------------------------------------------------
+
+  // Name the entry standing at `at` so it sorts between its neighbours. When
+  // the midpoint comes back an endpoint the digits between them are spent, so
+  // the whole parent is respread — the one case Ir.mid hands to its caller.
+  static function rank(sibs: Array<ChildEntry>, at: Int): Void {
+    var prev = at > 0 ? sibs[at - 1].pos : "";
+    var next = at < sibs.length - 1 ? sibs[at + 1].pos : "";
+    var pos = Ir.mid(prev, next);
+    if (pos != prev && (next == "" || pos < next)) {
+      sibs[at].pos = pos;
+      return;
+    }
+    var even = Ir.spread(sibs.length);
+    for (i in 0...sibs.length) sibs[i].pos = even[i];
+  }
+
+  // Where the drop point falls among siblings, counted along the stack's own
+  // axis: one index per sibling whose midline the pointer has passed.
+  static function index(sibs: Array<ChildEntry>, dir: Dir, x: Int, y: Int,
+      hits: Array<Hit>): Int {
+    var at = 0;
+    for (s in sibs) {
+      var h = box(hits, s.id);
+      if (h == null) continue;
+      var mid = dir == DV ? h.y + Std.int(h.h / 2) : h.x + Std.int(h.w / 2);
+      if ((dir == DV ? y : x) > mid) at++;
+    }
+    return at;
+  }
+
+  static function box(hits: Array<Hit>, id: NodeId): Null<Hit> {
+    for (h in hits) if ((h.id : String) == (id : String)) return h;
+    return null;
+  }
+
+  // --- the tree ------------------------------------------------------------
+
+  // The entry lifted out of its parent, and the document without it. Null
+  // when no parent holds the id — the root, or a node that is not there.
+  static function pluck(app: App, id: NodeId): Null<{app: App, entry: ChildEntry}> {
+    var found: Array<ChildEntry> = [];
+    var root: Node = {id: app.root.id, k: strip(app.root.k, id, found),
+                      style: app.root.style};
+    if (found.length == 0) return null;
+    return {app: {v: app.v, cells: app.cells, edges: app.edges, root: root},
+            entry: found[0]};
+  }
+
+  static function strip(k: NodeKind, id: NodeId, found: Array<ChildEntry>): NodeKind {
+    return switch k {
+      case NStack(dir, gap, kids): NStack(dir, gap, sift(kids, id, found));
+      case NEach(src, kids): NEach(src, sift(kids, id, found));
+      case other: other;
+    }
+  }
+
+  static function sift(kids: Array<ChildEntry>, id: NodeId,
+      found: Array<ChildEntry>): Array<ChildEntry> {
+    var out: Array<ChildEntry> = [];
+    for (e in kids) {
+      if ((e.id : String) == (id : String)) { found.push(e); continue; }
+      out.push({id: e.id, pos: e.pos, k: strip(e.k, id, found), style: e.style});
+    }
+    return out;
+  }
+
+  // The document with one stack's children replaced.
+  static function put(app: App, sid: NodeId, kids: Array<ChildEntry>): App {
+    function set(id: NodeId, k: NodeKind): NodeKind {
+      return switch k {
+        case NStack(dir, gap, old):
+          NStack(dir, gap, (id : String) == (sid : String)
+            ? kids : [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style}]);
+        case NEach(src, old):
+          NEach(src, [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style}]);
+        case other: other;
+      }
+    }
+    var root: Node = {id: app.root.id, k: set(app.root.id, app.root.k),
+                      style: app.root.style};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+  }
+
+  static function kidsOf(app: App, id: NodeId): Null<Array<ChildEntry>> {
+    return switch kindOf(app, id) {
+      case NStack(_, _, kids): [for (e in kids) e];
+      case _: null;
+    }
+  }
+
+  static function dirOf(app: App, id: NodeId): Null<Dir> {
+    return switch kindOf(app, id) {
+      case NStack(dir, _, _): dir;
+      case _: null;
+    }
+  }
+
+  public static function kindOf(app: App, id: NodeId): Null<NodeKind> {
+    for (n in Project.order(app)) if ((n.id : String) == (id : String)) return n.k;
+    return null;
+  }
+
+  // Every id at or under `id`, so a drop into the dragged node's own subtree
+  // is refused before it can build a cycle.
+  static function subtree(app: App, id: NodeId): Map<String, Bool> {
+    var out = new Map<String, Bool>();
+    var k = kindOf(app, id);
+    if (k == null) return out;
+    out.set(id, true);
+    function mark(k: NodeKind): Void {
+      switch k {
+        case NStack(_, _, kids) | NEach(_, kids):
+          for (e in kids) { out.set(e.id, true); mark(e.k); }
+        case _:
+      }
+    }
+    mark(k);
+    return out;
+  }
+}

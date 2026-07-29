@@ -29,9 +29,12 @@ One JSON record per line, appended-only. Each record:
 
 | Field     | Type    | Description |
 |-----------|---------|-------------|
-| `v`       | str     | Version identifier (e.g. `"v1"`, `"v2"` or hash) |
-| `parents` | [str]   | Parent version IDs (empty array for genesis) |
+| `v`       | str     | Version hash (see Hash Recipe) |
+| `parents` | [str]   | Parent version hashes (empty array for genesis) |
 | `ops`     | [str]   | Op IDs that constitute this version |
+
+No other fields are permitted. `v` is derived, never chosen: a record whose
+`v` does not equal its recomputed hash is refused, not repaired.
 
 ### `ledger/HEAD`
 
@@ -48,9 +51,30 @@ All JSON records use canonical form:
 
 ## Hash Recipe
 
-Op IDs are SHA-256 hex of the op's canonical JSON bytes with the `id` field
-set to empty string `""`. This ensures the hash is stable and independent of
-the ID field.
+One recipe, applied to each record at the field that carries its own hash:
+SHA-256 hex of the record's canonical JSON bytes with that field set to the
+empty string `""`. Emptying rather than omitting keeps the key set closed, so
+the hashed bytes are the record's own shape.
+
+| Record  | Hashed field | Hashed bytes |
+|---------|--------------|--------------|
+| Op      | `id`         | the op's canonical JSON with `id` set to `""` |
+| Version | `v`          | `{"ops": [...], "parents": [...], "v": ""}` |
+
+A version hash therefore covers its op ids and its parents and nothing else.
+Parents carry their own hashes, so the chain is transitive: naming a version
+names the whole history reachable from it.
+
+Two consequences bind every writer:
+
+- **Names are derived.** A version's identifier is its hash. Counter names
+  (`"v0"`, `"v1"`) are not identifiers; a ledger holding them fails
+  recomputation at the first reader that checks, including the sync server.
+- **Genesis names the creation.** The root version — the unique version with
+  empty `parents` — hashes to the creation id `c`. A ledger with zero or more
+  than one root is not a creation. `parents` is empty, never `[""]`: an empty
+  string is a parent the reader cannot find, so a ledger carrying one has no
+  root and no creation id.
 
 ## Torn-File Recovery
 

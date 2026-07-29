@@ -84,5 +84,9 @@ class TestTok {
     }
     assert(Tok.dock("min") < Tok.dock("default"), "dock default is above its floor");
     assert(Tok.dock("default") < Tok.dock("max"), "dock default is below its ceiling");
+    assert(Tok.bezelBand() > 0, 'bezel band token resolves');
+    var g = Tok.gutter();
+    assert(g > 0, 'gutter token resolves');
+    assert(g % Tok.unit() == 0, 'gutter token is on the lattice');
   }
 }

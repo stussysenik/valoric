@@ -45,8 +45,10 @@ one canonical record per line, append-only.
 - **THEN** all complete records load, the torn tail is skipped, and the load result names the skipped byte range
 
 ### Requirement: Ops are named, reversible, and lawful
-An `Op` SHALL carry `id` (SHA-256 hex of its canonical bytes with `id` field
-absent), `name`, the coalesced event index range, and a patch pair
+An `Op` SHALL carry `id` (SHA-256 hex of its canonical bytes with the `id`
+field **set to `""`**, never omitted — emptying keeps the key set closed, so
+the hashed bytes are the record's own shape), `name`, the coalesced event
+index range, and a patch pair
 `fwd`/`inv`: each patch a list of primitive edits over an abstract state tree
 `{path, verb: set | insert | remove, old?, new?}` where `set` carries both
 `old` and `new`, `insert` carries `new`, `remove` carries `old` — so
@@ -89,6 +91,30 @@ reads of this structure — no dedicated undo stack exists.
 - **GIVEN** versions A→B→C with HEAD at B
 - **WHEN** an op batch commits
 - **THEN** a new version D with parent B exists, C is untouched, and both `state(C)` and `state(D)` fold correctly
+
+### Requirement: A version is named by its own hash
+`v` SHALL be SHA-256 hex of the version's canonical JSON bytes with `v` set to
+`""` — the op recipe applied to the record's own hash field, the only reading
+consistent with `{v: hash}`. `commit` SHALL name every version it appends by
+that recipe; counter names (`"v0"`, `"v1"`) are not identifiers and SHALL NOT
+appear in `versions.jsonl`. A reader SHALL recompute `v` before trusting a
+record and refuse a mismatch with a path-qualified reason rather than repair
+it. The recipe is normative in `kernel/LEDGER-FORMAT.md`; every module that
+recomputes a version hash reads it from there and defines none of its own.
+
+#### Scenario: The name is the hash
+- **GIVEN** a commit of any op batch from any head
+- **THEN** the appended version's `v` equals SHA-256 hex of its canonical bytes with `v` emptied, and no version in `versions.jsonl` matches `^v[0-9]+$`
+
+#### Scenario: A tampered version is refused, not repaired
+- **GIVEN** a `versions.jsonl` record whose `ops` list has been edited after the fact
+- **WHEN** a reader recomputes its hash
+- **THEN** the record is refused with a path-qualified reason naming `v`, and no version derived from it is loaded
+
+#### Scenario: Two ledgers of the same history agree on names
+- **GIVEN** the golden event log folded and committed twice from genesis on separate machines
+- **THEN** the two `versions.jsonl` files are byte-identical, and both `HEAD` files hold the same hash
+
 
 ### Requirement: 60Hz replay capacity
 Replay SHALL complete in <6s wall on `haxe cpp -D release` when appending,

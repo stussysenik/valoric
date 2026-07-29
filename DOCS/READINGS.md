@@ -267,3 +267,534 @@ belong here. Full evidence: `STUDY-tldraw.md`, `STUDY-canvas-class.md`.
   each generation's tool make *possible* that the prior could not express — the capability
   test Valoric's waves should be judged against; (2) what did the origin stories share about
   who the first users were, as evidence for the professional-tool bar in CLAUDE.md Face Law.
+- **Nielsen Norman Group — the ten usability heuristics, and NN/g writing on grids,
+  whitespace and visual hierarchy** (nngroup.com; user-supplied direction 2026-07-27:
+  "good grid design and such like nielsen norman group… brevity and space") —
+  `logged 2026-07-27, NOT STUDIED — corpus entry only`
+  Caveat: corpus registration; a scholar pass owns the distillation. No spec may cite it
+  until that pass lands.
+  Why it is corpus: heuristic #1 (visibility of system status) is the D33 cooking-pane law
+  stated 30 years earlier; the grid/whitespace writing is the acceptance language for the
+  "brevity and space" bar the user set on the face.
+  Spec-impact expected: scenario-form acceptance criteria for the D24 scan test, and the
+  spacing rationale behind the workbench token scale.
+- **Lazarus / Free Pascal (and Delphi before it) — the form-designer lineage**
+  (lazarus-ide.org; user-supplied reference 2026-07-27, restating an earlier mention) —
+  `logged 2026-07-27, NOT STUDIED — corpus entry only`
+  Caveat: corpus registration; a scholar pass owns the distillation. No spec may cite it
+  until that pass lands.
+  Why it is corpus: the original live component palette + property inspector + WYSIWYG
+  design surface — Valoric's pane anatomy, derived in 1995 and still shipping. Also the
+  strongest existing proof that one codebase can project native-fidelity UI across
+  platforms (LCL widgetsets), which is the cross-platform-day-one claim in tool form.
+  Spec-impact expected: reference face for studio/editor pane anatomy — reference only,
+  never architecture, same rule as Onlook (D24).
+
+## Extensibility & composition (feeds: D37 cluster law, editor/studio node graph)
+
+- **Grasshopper clusters & user objects — composition vs plugin SDK** (grasshopper3d.com,
+  discourse.mcneel.com, mcneel.github.io) — `distilled 2026-07-27`
+  Takeaway: a cluster is a saved subgraph with explicit input/output hooks behaving as one
+  component; edits propagate to every in-document copy, and a cluster may reference a file on
+  disk while keeping an embedded fallback copy so definitions survive the reference breaking.
+  Sharing is file-based (`.ghcluster` with author metadata, `.ghuser` dropped into a folder to
+  appear in the component tab). The second-language door is the .NET SDK (`.gha`) plus
+  in-canvas C#/Python scripts — unsandboxed, full Rhino access, and the source of essentially
+  all version-breakage complaints. Ports are typed on both sides of the boundary. Ecosystem
+  split: compiled code carries new *primitives* (Kangaroo-class); clusters/user objects carry
+  personal and studio-level *reuse*.
+  Spec-impact: named-subgraph-as-node suffices for the reuse economy; share-by-reference with
+  survive-by-copy is the pattern for remix-URL + ledger snapshot. New primitives — not new
+  compositions — are what pulls ecosystems into a second language; typed-FFI must cover
+  exactly that gap or the pressure returns (D37).
+- **Origami Studio — JavaScript patch and patch components** (origami.design) —
+  `distilled 2026-07-27`
+  Takeaway: the JS escape hatch is one patch with declared typed inputs/outputs on Hermes —
+  no modules, no libraries, no resource-backed types; logic only, inside the graph's type
+  system. Patch components encapsulate subgraphs "similar to functions"; a JS patch inside a
+  component stays single-sourced, but a duplicated standalone JS patch deep-copies its script
+  and silently forks. No typed registry or store for user patches — sharing is paste-level.
+  Spec-impact: even a deliberately crippled second language exists because some logic is
+  miserable as nodes — Valoric's answer is that such logic is a typed node in the grammar,
+  never a JS string. The deep-copy fork is the argument for ledger-named subgraphs: identity
+  in a registry, never identity by paste (D37).
+- **Figma plugin API — QuickJS sandbox, document-scoped surface** (figma.com/blog,
+  developers.figma.com, macwright.com) — `distilled 2026-07-27`
+  Takeaway: plugin logic runs in a QuickJS VM compiled to WASM; Figma's first Realms shim
+  sandbox was abandoned after a confused-deputy vulnerability (one shared JS VM), and QuickJS
+  makes host/guest confusion structurally impossible. The sandbox has no DOM, no network, no
+  timers — its only capability is the `figma.*` API over the open document; UI lives in a
+  null-origin iframe talking by message passing. Authority is document-scoped because it
+  derives entirely from "user opened this file and ran you."
+  Spec-impact: strongest precedent for external code touching only a typed, capability-scoped
+  surface — and evidence that retrofitting a sandbox under an untyped language is a security
+  treadmill. The closed algebra dodges the treadmill: no guest language in the document,
+  typed-FFI entries as the sole registered capability grants (D37, canon 19).
+- **Blender — geometry node groups vs Python add-ons** (docs.blender.org,
+  developer.blender.org, extensions.blender.org) — `distilled 2026-07-27`
+  Takeaway: a node group is a named subgraph with a typed interface panel (sockets with
+  types, defaults, ranges); since 4.0 a group marked as an asset surfaces directly in the
+  Add Modifier and tool menus — a user-built node becomes chrome-indistinguishable from a
+  builtin, shared as a `.blend` asset library with zero code. Python `bpy` is unsandboxed
+  (whole app, filesystem, network), which is why the extensions store needs review and API
+  churn breaks add-ons every release. Non-programmers extend almost exclusively via
+  node-group assets (the Gumroad/BlenderMarket geometry-node economy is asset files, not
+  code); NodeToPython existing as a *converter* shows composition is the native authoring
+  layer and code the packaging afterthought.
+  Spec-impact: direct validation of D37 — typed-socket subgraphs promoted to first-class
+  menu citizens is exactly "named IR subgraph in the ledger," and it demonstrably carries the
+  non-programmer economy. The unsandboxed-`bpy` review/breakage burden is the cost Valoric
+  refuses by having no add-on tier at all.
+
+## Keyboard-first & command surfaces (feeds: D38, workspace/editor keymap law)
+
+- **which-key.nvim — reachable-bindings overlay on a held prefix** (github.com/folke,
+  neovim.io) — `distilled 2026-07-27`
+  Takeaway: Neovim keeps mappings in a trie keyed by keystroke sequence; on an ambiguous
+  prefix the editor waits (`timeoutlen`), and which-key renders every reachable continuation
+  as `key → description`, grouped by named prefixes. The overlay is a pure projection of the
+  live keymap — nothing registered twice, so a rebind updates the popup for free; fast users
+  never see it, hesitant users get the full set. Rebinding is safe only when the mapping
+  target is a named command; raw key-sequence targets cascade on remap.
+  Spec-impact: the discoverability overlay is a query over the command registry filtered by
+  typed prefix — derived, never authored; a keymap row binds a chord to a command id, never
+  to another chord, so rebinding cannot cascade (D38).
+- **Spacemacs — mnemonic leader hierarchy and transient states** (spacemacs.org) —
+  `distilled 2026-07-27`
+  Takeaway: one leader key, second key a mnemonic namespace (`f` file, `b` buffer, `w`
+  window), third the verb — the keymap reads as a spoken sentence and is self-teaching via
+  the which-key buffer. Continuous operations (resize, zoom) use transient states: single
+  keys repeat until exit, with an on-screen legend. The hierarchy scales because namespaces
+  stay stable as leaves grow.
+  Spec-impact: command ids are hierarchical (`file.find`, `view.zoom`) so leader tree,
+  palette grouping, and menu structure are one tree rendered thrice; nudge/zoom get
+  transient-state semantics, not one-shot bindings (D38).
+- **Alfred / Raycast — palette anatomy, typed extension manifests** (alfredapp.com,
+  developers.raycast.com) — `distilled 2026-07-27`
+  Takeaway: one text field fuzzy-matching named actions; Alfred frecency-ranks so learned
+  abbreviations win. Grammar is verb-first with arguments after the verb; Raycast's manifest
+  declares commands (name, mode, typed arguments) and *generates TypeScript types from the
+  manifest*, so command surface and implementation cannot drift. Palette-first beats
+  menu-diving: recall of a name is O(1) typing vs spatial search, and one surface exposes
+  the whole command set including the unbound long tail.
+  Spec-impact: the palette is fuzzy match + frecency over registry entries with typed
+  arguments declared per command — manifest-generates-types is exactly IR-shaped; every
+  command is palette-reachable even when unbound (D38).
+- **⌘-number conventions in pro macOS tools** (blackmagicdesign.com, help.figma.com,
+  developer.apple.com) — `distilled 2026-07-27`
+  Takeaway: three stable layers — `⌘1–9` selects tabs/views/navigators (macOS system
+  convention; Xcode navigators); Resolve switches pages on `Shift+1–8`, leaving `⌘` free;
+  single unmodified letters are canvas tools when the artboard has focus (Figma `V/K/R/T`,
+  Resolve `A/T/B`). `⌘0` is reset/show (Xcode toggles navigator; Figma `⇧0` = zoom 100%).
+  Spec-impact: default keymap ships the conventions users arrive with — `⌘1–9` page/pane
+  switching, bare letters as tools gated on artboard focus — and the ledger may rebind them
+  (D38, D24 rail).
+- **VS Code — command IDs as the contract, when-clause contexts** (code.visualstudio.com) —
+  `distilled 2026-07-27`
+  Takeaway: every action is a stable string id; keybindings are data rows
+  `{key, command, when, args}` — the id is the contract shared by menus, palette, bindings,
+  and `executeCommand`. `when` is a boolean expression over continuously-set context keys
+  (`editorTextFocus`, `inDebugMode`), so one physical key safely means different commands in
+  different surfaces; `-command` rows subtract defaults without editing them; conflicts are
+  detected mechanically because bindings are data.
+  Spec-impact: keymap ledger rows are exactly `{chord, command, when}` over
+  registry-published context keys (selection kind, focused surface); user rebinds are
+  additive/subtractive rows layered over defaults, never edits to them (D38).
+
+## Blocks, instruments & layout (feeds: D40 block law, D41 demo corpus, workspace margins)
+
+- **Notion — block as the universal data type** (notion.com/blog) — `distilled 2026-07-27`
+  Takeaway: one record shape carries the product: `{id, type, properties, content, parent}` —
+  `properties` a typed attribute bag rendered per `type`, `content` ordered child ids,
+  `parent` owning permission inheritance. Pages are blocks, so document, database row, and
+  paragraph are one storage type; changing `type` reinterprets the same properties rather
+  than migrating. Buys: every operation (move, indent, drag, share, sync, undo) is one
+  generic op on one shape. Costs: per-type invariants live in application code, not the
+  schema, and every read is a recursive tree walk — at 200B+ blocks this forced sharded
+  Postgres and heavy caching.
+  Spec-impact: direct precedent for D40 — one typed record, chrome and content included;
+  Valoric's typed IR enforces per-kind invariants in the compiler where Notion pays in app
+  code.
+- **TouchDesigner — operator families, everything-visible dataflow** (docs.derivative.ca) —
+  `distilled 2026-07-27`
+  Takeaway: six operator families partitioned by data type (TOP textures / CHOP channels /
+  SOP geometry / DAT tables / MAT materials / COMP containers) with explicit conversion
+  operators between families; every intermediate value inspectable live in-node at frame
+  rate; the network is the UI, cooking per-frame on a pull-based dirty graph — editing while
+  running is the only mode, there is no run button. The `.toe` file is the instrument,
+  accreted over years, performable live; COMPs package sub-networks with custom parameter
+  pages. Typed wires make wrong compositions unconnectable, so exploration is safe at show
+  time.
+  Spec-impact: families = block kinds with typed ports (D40/D37); demo corpus law (D41) —
+  day-one examples must be instruments (audio-reactive visual, camera-in chain) running live
+  while edited, first frame printed.
+- **Max/MSP — patcher liveness, the patch as artifact** (cycling74.com) —
+  `distilled 2026-07-27`
+  Takeaway: two schedulers in one canvas — control messages (hot/cold inlets, right-to-left
+  order) and `~` signal objects compiled into a DSP chain at audio rate; locked/unlocked is
+  the sole mode switch and audio never stops while patching. `.maxpat` is plain JSON —
+  diffable, shareable, the unit of a forty-year community economy; abstractions loaded by
+  filename give composition without a package manager.
+  Spec-impact: the artifact users trade must be the readable source (the IR/ledger), and
+  edits never interrupt the running loop — liveness is the retention moat (D41, canon 17).
+- **Ableton Live — session/arrangement duality, device chains** (ableton.com) —
+  `distilled 2026-07-27`
+  Takeaway: two views over one set — Session (non-linear clip grid, launched live) and
+  Arrangement (linear timeline); recording Session into Arrangement bridges improvisation to
+  composition on the same data. Device chains compose by containment; Racks map many internal
+  parameters to eight macro knobs — abstraction with no code. Max for Live embeds the
+  extensibility seam *inside* the device chain, so third-party depth accrues to the host.
+  Spec-impact: a rack = a block containing blocks with promoted parameters (D40, D37
+  clusters); the improvisation surface and the document as two renderings of one ledger;
+  the extension seam lives inside the block, not beside the app.
+- **Müller-Brockmann — grid systems as compositional law** (*Grid Systems in Graphic
+  Design*, 1981) — `distilled 2026-07-27`
+  Takeaway: a page reads as composed when every element sits on one modular grid — a type
+  area placed asymmetrically by deliberate margin ratios (canons run narrow inner/top, wide
+  outer/bottom, 2:3:4:6-family; equal margins read as default), columns *and* rows of
+  modules with constant gutters, every vertical dimension derived from the baseline unit.
+  The editorial register is fewer, larger modules with generous margins; density comes from
+  subdividing the field, never from shrinking margins. Screen translation: 12-column region
+  grid + 8px unit + baseline rhythm, three commensurable scales.
+  Spec-impact: the D40 editorial-margin law becomes derived token values (margin ratios +
+  module counts off one baseline unit) in `ds/tokens.json` — gate-checkable, not hand-picked
+  paddings.
+- **Expo / React Native — what "instant load, one binary" beats** (reactnative.dev,
+  expo.dev) — `distilled 2026-07-27`
+  Takeaway: even post-bridge the architecture is a federation — Hermes bytecode over JSI to
+  a C++ shadow tree (Yoga, flexbox-only: no grid, no baseline) to per-platform native views;
+  three trees reconciled per frame; startup pays engine init + bundle load + module
+  registration. The DX is service-shaped: EAS builds binaries, EAS Update ships OTA JS
+  patches (an admission the binary is not the unit of iteration); ejecting forfeits the DX.
+  Concretely beatable: cold-start vs a native binary's first frame, per-frame loops crossing
+  the JS↔native boundary, layout expressiveness, zero-service builds.
+  Spec-impact: D41 positioning names measurable wins — first-frame time vs Hermes cold
+  start, frame loop entirely compiled, grid/baseline layout, no EAS-shaped service
+  dependency. The comparison enters marketing only as a gate result.
+
+## Agentic grounding & ontologies (feeds: D56 research bet, D49 prompt-context law, canon 15 gates)
+
+- **Coyle — Why Agentic Systems Need Ontologies (AI Engineer talk)** (ai.engineer;
+  summary via finance.biggo.com/podcast/90b45a514ce2c438) — `distilled 2026-07-27`
+  Takeaway: tool-calling loops make agents Turing-complete and therefore unsafe without
+  guardrails (infinite loops, semantic drift, runaway token cost). Proposed architecture is
+  two gates: Pydantic validates *syntactic* type shape at the door; an ontology reasoner
+  (RDFS/OWL over a knowledge graph) enforces *semantic* domain constraints at the ledger —
+  functional properties (single-valued: `hasRefundStatus` prevents double refunds), disjoint
+  classes (Customer ⟂ SupportRep prevents role confusion), enumeration constraints (no
+  "probably shipped"), identity inference. Quote: "catch type errors at the door, catch
+  semantic errors at the ledger."
+  Spec-impact: independent convergence on canon 15's two gates — schema parse = the door,
+  graph type-check = the reasoner — with Valoric's closed algebra doing statically what
+  OWL does at runtime. Steal the *constraint taxonomy* as named lint-rule classes in
+  `validate()`: functional (one-writer-per-slot, already law), disjointness, closed
+  enumeration (D52), identity. Confirms D56's claim is live in the field discourse — and
+  that the field reaches for bolt-on reasoners where Valoric makes the constraints
+  unrepresentable instead.
+- **Eifrem — Thinner Agents on a Smarter Substrate (GraphSummit 2026-07-22)** (neo4j.com;
+  summary via finance.biggo.com/podcast/d08203aa59cea9c6) — `distilled 2026-07-27`
+  Takeaway: enterprises scale agents by moving from *thick* agents (each hand-wiring its
+  data sources and tools) to *thin* agents over a shared ontology-based semantic layer —
+  the intelligence migrates from the agent into the substrate it stands on.
+  Spec-impact: Valoric's IR + ledger *is* the semantic layer; D49's prompt-context law
+  (golem context = fold over the ledger, never a stateless template) is the thin-agent
+  pattern stated as law. Positioning line for D41/D51: competitors ship thick agents over
+  strings; Valoric ships a thin proposer over a typed substrate — the moat is the layer,
+  not the agent.
+- **AgentO — an ontology for agentic AI systems** (agentic-patterns.github.io;
+  link.springer.com/chapter/10.1007/978-3-032-25159-6_16) — `distilled 2026-07-27`
+  Takeaway: OWL/RDF ontology formalizing agents, tasks, workflows, tools, goals, and
+  resource dependencies; instantiated as a knowledge graph of 66 agentic workflow patterns
+  extracted from four major frameworks — agentic orchestration itself shown to be a closed,
+  enumerable vocabulary.
+  Spec-impact: D52 applied to the factory — the loop's own roles, gates, and unit states
+  are a closed typed set, so the night-run orchestration is IR-shaped data too (tasks/state
+  as typed events, not ad-hoc JSON); a candidate vocabulary check when the factory records
+  harden.
+
+## Engine-scale project structure (feeds: tooling law, D45 perf law, D53 lexicon, D54 walls, D55 loadables, night factory)
+
+### Layering & modules
+
+- **Runtime Engine Architecture — Gregory's strict layer stack** (gameenginebook.com,
+  alain.xyz) — `distilled 2026-07-27`
+  Takeaway: Gregory's *Game Engine Architecture* (3rd ed., the field's de-facto standard)
+  organizes every runtime engine as one vertical stack — Core Systems (allocators, math,
+  containers, asserts) → Resource Manager → peer subsystems (renderer, physics, HID, audio,
+  profiling) → Scene Graph → Gameplay Foundation → game-specific code on top (layer list
+  from the book, unverified via fetch). The one hard rule: an upper layer may depend on any
+  lower layer, a lower layer never knows an upper one exists; circular dependencies between
+  layers are architecture rot because they make layers untestable and un-replaceable in
+  isolation. A deliberately thin platform-independence layer wraps OS/SDK APIs once so
+  everything above it is platform-free. Core Systems sit below every visible subsystem
+  precisely so renderer, physics, and audio share them without sharing each other.
+  Spec-impact: name Valoric's layers explicitly (IR/eval below ledger below scene graph
+  below chrome) and make the dependency direction a lintable gate — `kernel/` may never
+  import from `ui/` or `ds/`; the ~8k kernel is Gregory's Core-Systems band, and everything
+  above it enters as a loadable.
+- **Doom 3 source — id's shipped module layout and its cost in lines** (fabiensanglard.net,
+  github.com/id-Software/DOOM-3) — `distilled 2026-07-27`
+  Takeaway: shipped idTech4 is 601,047 LOC across 1,481 files under one `neo/` tree with
+  flat, single-word module folders: `idlib`, `framework`, `renderer`, `sound`, `cm`,
+  `game`, `sys`, `tools`, `ui`. Templates appear only in `idlib` — "never seen in upper
+  levels." The executable and gameplay split at a hard boundary: `doom3.exe` dynamically
+  loads `gamex86.dll`, exchanging subsystem pointers through a single `GetGameAPI()` — one
+  function is the entire engine/game contract. Fixed 60Hz main loop, one async thread for
+  sound/input; Sanglard's review calls it "the best code release from id Software."
+  Spec-impact: flat single-word module folders (D53) match shipped-engine practice, and
+  even a "small" AAA engine is 75× the 8k kernel budget — the budget holds only if
+  everything id keeps in-tree (renderer, tools, gameplay) goes through the loadable
+  registry. `GetGameAPI()` argues for one narrow typed seam between kernel and every
+  loadable, not per-loadable interfaces.
+- **Unreal modules — dependencies as declared data, headers as visibility**
+  (dev.epicgames.com) — `distilled 2026-07-27`
+  Takeaway: every Unreal module is a folder with a `[Name].Build.cs` declaring
+  `PublicDependencyModuleNames` (dependency's types appear in your public headers —
+  transitively leaks to consumers) vs `PrivateDependencyModuleNames` (used only in `.cpp`;
+  docs prefer private plus forward declarations for compile time). Visibility is enforced
+  by folder layout: `Public/` headers are importable by dependents, `Private/` is
+  mechanically unreachable — a filesystem rule, not a language access specifier. The build
+  tool derives the compilation graph from these declarations; plugins are structurally
+  identical to engine modules, so extension code obeys the same law as core code.
+  Spec-impact: dependency edges should be declared data the build reads (state = data,
+  applied to the module graph); `tasks/verify_layout.sh` is the home for a public/private
+  rule — which kernel types a loadable may see is a manifest declaration, checkable by grep.
+- **Godot servers — the scene tree is an optional frontend over command-based servers**
+  (docs.godotengine.org) — `distilled 2026-07-27`
+  Takeaway: Godot splits into four servers (Rendering, Physics2D/3D, Audio) that do all
+  real work; the node/scene system is a convenience wrapper translating high-level
+  constructs into server calls — the docs state "the whole scene system is optional."
+  Server resources are addressed by RIDs: opaque handles, no reference counting, ownership
+  one-directional. Servers run asynchronously; the documented discipline is command-only
+  traffic — any call that *returns* a value stalls the pipeline and "severely decreases
+  performance," so writes are fire-and-forget and reads the exception. Users needing tens
+  of thousands of instances bypass the tree and talk RIDs directly; the engine stays
+  correct either way.
+  Spec-impact: the scene/chrome split (canon 19/D7) with a stronger claim — the retained
+  scene graph should be a command stream keyed by opaque handles, reads deliberately rare,
+  and the chrome layer *removable*: if kernel + backend cannot render a project with the
+  chrome deleted, the layering is fake.
+
+### Content as data (feeds D55 directly)
+
+- **Type Object & Prototype — types as data, delegation over subclassing** (Nystrom,
+  gameprogrammingpatterns.com) — `distilled 2026-07-27`
+  Takeaway: Type Object collapses a subclass-per-kind hierarchy into one generic class
+  holding a reference to a `Breed` record carrying everything shared by that kind — a
+  "type" is a runtime value, not a compiled class. Breeds load from data files with single
+  inheritance via a `parent` field resolved by **copy-down delegation** — attributes
+  flatten at construction, not per-lookup, so the hot path pays nothing. New kinds ship
+  without recompiling; the chapter frames DLC-with-new-breeds as the payoff. The Prototype
+  chapter's data-modeling section is the authoring complement: records carry a `prototype`
+  field, failed lookups delegate upward, so a goblin wizard is the grunt plus `spells`.
+  Net rule: a small generic runtime plus a lightweight type system over data records;
+  designers author deltas, not duplicates.
+  Spec-impact: archetypes as typed registry records with a parent field and copy-down
+  resolution at load — kernel stays generic, the loadable defines the kind; delegation
+  composes naturally with state = fold(ledger).
+- **Asset databases — GUID identity, meta files, registries that never load the asset**
+  (docs.unity3d.com, dev.epicgames.com) — `distilled 2026-07-27`
+  Takeaway: Unity mints every asset a unique ID in a sidecar `.meta`; all cross-asset
+  references bind to the ID, never the path, so renames survive — but losing the `.meta`
+  severs identity and every inbound reference breaks. Source files are never consumed
+  directly: import produces processed artifacts (Gregory's asset-conditioning pipeline:
+  authored source → offline import → platform-optimized runtime format). Unreal's Asset
+  Registry is the query layer over the same idea — it scans asset headers asynchronously
+  without loading them, indexing path/class/searchable tags, kept live by delegates.
+  Invariant across both: identity is a stable ID minted at import, references bind to IDs,
+  and a queryable metadata registry exists separately from the heavyweight bytes.
+  Spec-impact: typed asset nodes get ledger-minted IDs at import, all references by ID —
+  the ledger is the `.meta` system with none of its fragility, since identity lives in the
+  append-only record, not a deletable sidecar. Registry queries (kind, tags) must answer
+  from node metadata without touching the referenced bytes.
+- **Hot reload split — data reimports live, code patches under constraint**
+  (docs.unity3d.com, dev.epicgames.com) — `distilled 2026-07-27`
+  Takeaway: the industry reloads data and code by different mechanisms with different
+  rules. Unity's data path diffs the asset tree and re-cooks exactly what its tracked
+  dependencies (importer version, shader refs, prefab relationships) say is reached.
+  Unreal's Live Coding patches recompiled C++ into the running process: value/function-body
+  tweaks apply directly, but structural changes force reinstancing of every live object,
+  and stale pointers crash the editor. Lesson: data reload is routine and
+  dependency-driven; code reload is exceptional, constrained, and state migration is the
+  hard part.
+  Spec-impact: Valoric wins this trade by construction — loadables are data, so hot reload
+  is re-appending a record and re-deriving state, never binary patching. The real
+  requirement is Unity's dependency tracking: the IR graph must answer "what does this
+  loadable's change reach" so one reload re-derives exactly the affected projections.
+- **Content as override-able records — Factorio's data stage, Creation Engine plugins**
+  (lua-api.factorio.com; ESM details from memory, unverified) — `distilled 2026-07-27`
+  Takeaway: Factorio's engine consumes no gameplay code at content-definition time — every
+  mod runs three sandboxed Lua phases (`data`, `data-updates`, `data-final-fixes`) in
+  deterministic load order, writing plain tables into a shared `data.raw`; the three-phase
+  split lets mods patch each other without dependency knots. When the stage ends **the Lua
+  state is discarded entirely**: the engine validates each table against its prototype
+  schema (missing required field = error, unknown fields ignored, defaults filled) and
+  constructs the real prototypes. Skyrim's ESM/ESP plugins are the same shape in binary:
+  typed records keyed by FormIDs, later plugin with the same ID wholly replaces the
+  master's record (unverified, from memory). Both prove at shipped scale: fixed engine +
+  schema-validated, deterministically-ordered, override-by-ID content records = third
+  parties ship whole games of content with zero engine changes.
+  Spec-impact: the loadable registry adopts two rules — schema validation at registration
+  (refusal at load, not crash at use) and deterministic override-by-ID ordering, which the
+  ledger already gives as last-write-wins in the fold. Factorio's discard-the-authoring-
+  state move is the grammar-decides stance shipped: authoring machinery proposes tables,
+  the typed IR is all that survives.
+
+### Determinism, testing & the build farm
+
+- **Chronobreak — LoL's deterministic server replay as a regression instrument**
+  (technology.riotgames.com) — `distilled 2026-07-27`
+  Takeaway: Riot made the game server deterministic (~a year of work; the biggest obstacle
+  was six clock APIs, collapsed into one) so a recorded network session replays to exact
+  server state. Divergence detection deliberately rejects memory checksums for
+  **hierarchical key-value logging of game state per frame**, written differentially — a
+  diff between runs both proves divergence and *locates* it in the state tree. Their farm
+  replays 2,000–3,000 real games per day to catch nondeterminism before live; a
+  1-in-5,000-games divergence (uninitialized float) was isolated by binary-search
+  instrumentation over ~580k call sites in ~20 replay iterations.
+  Spec-impact: the ledger *is* the recorded session — replaying real ledgers against every
+  build is the regression farm, a standing gate, not a debug tool. When the cross-target
+  hash gate fails, structured per-field state logging localizes; the hash only detects.
+- **Factorio — deterministic lockstep, desync reports, heavy mode** (factorio.com FFF #62,
+  #186, #188, #366) — `distilled 2026-07-27`
+  Takeaway: multiplayer sends only inputs; every peer simulates every tick identically, so
+  any nondeterminism surfaces as a desync — and a cheating client desyncs itself rather
+  than corrupting others. On desync the game auto-writes a report zip: desynced client's
+  save + server's reference save + log; debugging is diffing serialized states. **Heavy
+  mode** saves and reloads *every tick* and compares state before/after, catching state
+  that isn't round-trip-stable through serialization. The test server runs the suite 24/7
+  and emails the developers on the latest commits when it breaks; daily test releases
+  across all OS/config combinations had caught 8 desync bugs pre-release by 0.11.4.
+  Spec-impact: the byte-identical C++/JS hash is Valoric's desync check — on mismatch,
+  dump both targets' serialized state so the gate localizes, not just fails. A heavy-mode
+  gate (serialize → deserialize → re-hash every N ledger events) proves fold-state
+  survives round-trips, which the hash gate alone does not.
+- **Sea of Thieves — automated testing as the release mechanism** (gdcvault.com GDC 2019/
+  2021, gamedeveloper.com) — `distilled 2026-07-27`
+  Takeaway: Rare built automated testing in from inception and shipped **weekly releases
+  with a tiny manual QA team** — continuous delivery for live AAA, gated entirely on the
+  suite staying green. The framework's core design goal was lowering the cost of *writing*
+  tests so every developer writes them as day-to-day work. The stated hard problem is
+  keeping tests reliable on an evolving game, because a flaky suite destroys the gate's
+  authority. Industry norm alongside: nightly builds plus boot-and-play smoke tests on
+  every change, and whoever broke the build fixes or reverts within the hour.
+  Spec-impact: night.sh is already the autobuilder; the missing disciplines are the smoke
+  tier (does the built product boot and render frame one — cheap, per unit, fails the
+  unit) and the flakiness law: an intermittently-failing gate is itself a defect to fix
+  immediately, or agents learn to ignore red.
+- **Performance budgets as CI gates — per-system ms caps that fail the build**
+  (dev.epicgames.com, unity.com; synthesis, specific numbers unverified) — `distilled 2026-07-27`
+  Takeaway: the shipped-studio pattern treats the 16.67ms frame as an allocated ledger —
+  each system gets an explicit ms slice, and automated perf tests on fixed scenes assert
+  the slices in CI, failing the build and tagging the offending changelist with an
+  annotated profile. Known false-positive source is machine variance, so mature setups pin
+  dedicated perf hardware, use percentiles over means, and require explicit justified
+  overrides rather than silently widening budgets. Riot's replay farm doubles as the
+  instrument: deterministic playback makes before/after perf comparison noise-free because
+  the workload is bit-identical.
+  Spec-impact: first-frame and pulse-p99 gates are already this pattern; upgrades are
+  pinning the measurement environment, asserting percentiles against fixed replayed
+  ledgers so the workload is deterministic, and requiring a recorded decision — never a
+  silent edit — to raise a budget.
+
+### Small-team scope discipline (feeds D54 walls, garden math)
+
+- **Hades — <20 people, monthly milestones with code lockdown** (gamedeveloper.com) —
+  `distilled 2026-07-27`
+  Takeaway: Supergiant replaced 2.5–3-month milestones with a strict monthly cadence, each
+  month phased: early phase permits major code changes, middle phase is **code lockdown**
+  where only data-driven adjustments continue, late phase is testing/polish only. The
+  cadence is a hard wall — whatever isn't ready ships in a later update, which made ~1.5
+  years of continuous Early Access sustainable for a tiny team. They cut platforms rather
+  than dilute cadence; project selection is scoped by "the overlap of preoccupations on
+  the team"; roles are one-owner (Kasavin all narrative, Zee all art, Korb all audio) —
+  no committees, no handoffs.
+  Spec-impact: waves get an explicit lockdown phase — the last portion of every two-day
+  wall is data/gate/polish only, never new fronts. Cutting a target to protect cadence is
+  the Supergiant move; the wall prices what gets attempted, exactly as D54 states.
+- **Semantic compression — Muratori/Blow on writing only what the game needs**
+  (caseymuratori.com) — `distilled 2026-07-27`
+  Takeaway: Muratori's method (developed on The Witness's UI code) is anti-architecture:
+  "make your code usable before you try to make it reusable" — write the concrete case
+  first, extract shared structure only after the pattern exists at least twice; abstraction
+  designed before two real instances is where wrong generality enters. His Witness refactor
+  shows architecture *emerging* from compression of working duplicated code. Blow's
+  position at system scale: big engines "try to be everything for everybody"; The
+  Witness's custom engine (~7 people, ~8 years) is scoped to exactly one game's needs,
+  anything speculative refused.
+  Spec-impact: the ≤8k kernel law is semantic compression at engine scale — the kernel
+  holds only what the product has needed twice, never a facility for a future loadable.
+  Enforceable wave rule: no abstraction (registry entry, helper, generic node kind) lands
+  before its second concrete use exists in the tree.
+- **Stardew Valley — one mind, 4.5 years, everything rewritten** (gamedeveloper.com,
+  pcgamer.com) — `distilled 2026-07-27`
+  Takeaway: Barone built it alone over ~4.5 years at ~10 hours/day, every role in one head
+  — the game's coherence is a direct product of zero coordination cost and one taste
+  applied uniformly. The stack was deliberately boring (C#, XNA, xTile) so the game, not
+  the platform, absorbed all effort. He "redid pretty much everything multiple times" as
+  skill grew — the project survived the restart loop only because the target (a Harvest
+  Moon-shaped game) was fixed and legible, so rewrites converged instead of wandering.
+  RollerCoaster Tycoon (~99% solo, ~2 years) and Dwarf Fortress (two brothers, 20+ years)
+  share the shape: one mind, one fixed conceptual model, tiny trusted stack (unverified,
+  from memory).
+  Spec-impact: the one-mind constraint is a feature — the kernel cap and the ~100-word
+  lexicon (D53) keep the project holdable in one head, the precondition every solo
+  engine-scale ship shares. Rewrites are survivable only against a fixed target: laws
+  locked before agents burn spend, or rewriting becomes wandering.
+- **Finishing a Game — the two death loops and their structural prevention** (derekyu.com,
+  makegames.tumblr.com) — `distilled 2026-07-27`
+  Takeaway: Yu names the two killers: the *loop of restarting* (skills improve, early work
+  looks inadequate, developer remakes it forever) and the *loop of polishing* (polish is
+  unbounded, so near the end it becomes a hiding place from shipping). Prevention is
+  structural, not motivational: scope the next project by the size of the last one
+  *finished*; build the whole game playable end-to-end as a rough draft before refining
+  any section; when behind, identify the core mechanic and cut everything else; save
+  polish for a bounded final phase and expect "the last 10 percent is really 90 percent."
+  If a project dies, scale the next one *down* — finishing is a trained skill with its own
+  ladder.
+  Spec-impact: the steel thread is Yu's draft-first mandate — a full end-to-end path
+  (parse → eval → render → ship) before any subsystem is deepened; M14/1.0.0 stays defined
+  that way. D44 plus the two-day wall is the built-in defense against both death loops;
+  when a wave overruns, the law is *cut to the core mechanic*, never extend the wall.
+
+## Queued (scholar pass owns distillation; no spec may cite until distilled)
+
+- **AI-Engineer-circuit sweep — context engineering, spec-driven agents, agent memory**
+  (ai.engineer talk corpus; user direction 2026-07-27, D56/D58) — `queued 2026-07-27`
+  Why: the ontologies talk proved the circuit is converging on Valoric's laws from the
+  outside; a systematic pass (context engineering, spec-as-prompt, agent evaluation,
+  memory/state architectures) should be distilled into this section before the `golem`
+  spec hardens, so the vocabulary is grounded rather than parallel-invented.
+- **Argent hands-on — `@swmansion/argent` as the mobile verification instrument**
+  (argent.swmansion.com, github.com/software-mansion/argent; user video 2026-07-27, D56/D57)
+  — `queued 2026-07-27`
+  Why: adopted by decision as the device-real escalation channel for the tri-platform gate;
+  needs one evaluation pass (skills vs MCP surface, token cost, simulator/emulator coverage,
+  what it proves that unit tests cannot) before it enters any verify script.
+- **Harel — Statecharts (1987) + XState docs** (sciencedirect.com, stately.ai; user
+  direction 2026-07-27, D45) — `queued 2026-07-27`
+  Why: the one-statechart law needs the reference semantics exact — hierarchy, parallel
+  regions, history states, run-to-completion — before any spec cites details; XState is
+  reference only, re-derived in Haxe per D1.
+- **Sierra — trust/compliance posture + EU AI Act transparency articles** (sierra.ai,
+  eur-lex.europa.eu; user direction 2026-07-27, D46) — `queued 2026-07-27`
+  Why: D46 promotes golem auditability to a stated compliance posture; the exact disclosure
+  and transparency obligations must come from the sources, not memory, before `golem`/`ship`
+  specs cite them.
+- **The principal's canon — official manuals as absorption corpus** (Apple HIG,
+  DaVinci Resolve reference manual, Ableton Live manual, Figma help corpus, NN/g
+  heuristics; user direction 2026-07-27) — `queued 2026-07-27`
+  Why: canon §2 says research compounds into law — the user's sharpening is that the
+  corpus includes the official interaction references principal-level employees know by
+  heart, not only papers. Absorption target is structural (a token, a rule, or a registry
+  entry per finding — canon §2's three insertion points), never prose. Each manual gets
+  its own distillation pass before any spec cites it.
+- **Lean 4 — theorem prover as proof channel** (leanprover.github.io; de Moura & Ullrich,
+  "The Lean 4 Theorem Prover and Programming Language"; lambdaclass "if it compiles it is
+  correct"; Mistral Leanstral notes; LLM-proof-generation surveys arXiv 2411.19275 /
+  2502.05714; user direction 2026-07-28, D66, feeds `proof`) — `queued 2026-07-28`
+  Why: the shape is decided (D66 — prove laws once offline, ship proof provenance in the
+  registry, never per-generation proof search), but every toolchain claim — `lake` build
+  mechanics, Lean→C compilation and its ABI, proof-artifact hashing, realistic LLM
+  proof-completion rates and their cost — must come from the sources before any `proof`
+  task cites them.

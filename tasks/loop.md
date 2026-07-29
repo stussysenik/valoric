@@ -44,6 +44,13 @@ Nothing may be recorded as passing that a command did not just print.
   its 9 tasks are Nim and violate D1. See the stop header in its `tasks.md`.
 - Anything discovered mid-unit that a later unit must not lose goes into
   `state.json.carry` before the iteration ends, not into prose.
+- **Never write a question into `state.json.next`** (D69). `next` holds only units
+  the next agent can close. Anything needing the user goes to `parked`, prefixed
+  with its sitting — `DEVICE`, `REVIEW`, `DECIDE`, `SCHOLAR` — so `status.sh`
+  groups it. A `MISFILED` line on the board means a previous unit broke this.
+- **A verdict reached is a verdict recorded.** If a unit decides that a change is
+  workable, superseded, or blocked, that goes to disk with its date. The next unit
+  reads it; it never re-derives it and never re-raises it with the user.
 
 ## Context budget
 

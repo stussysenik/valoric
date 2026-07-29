@@ -23,14 +23,14 @@ Everything below the status line is derived from disk on every regeneration — 
 | | |
 |---|---|
 | Wave | **4 of 5** |
-| Tasks | **45 done · 64 open** (41% of implementable) |
-| Gates | **42 of 46 passing** — `verify.sh` cumulative |
-| State recorded | 2026-07-27T14:35+0200 |
+| Tasks | **85 done · 69 open** (55% of implementable) |
+| Gates | **57 of 63 passing** — `verify.sh` cumulative |
+| State recorded | 2026-07-29 |
 | Blocked | no |
 <!-- /gen:pulse -->
 
 <!-- gen:repo -->
-**35 commits** on `night/2026-07-27` · HEAD `ca6ec87 fix: rundown gate was unsatisfiable - git-derived block split out and left ungated` · 2026-07-27 14:35
+**36 commits** on `main` · HEAD `a30fc49 chore: session record for the README and tooling-law unit` · 2026-07-27 14:36
 <!-- /gen:repo -->
 
 ### Progress by wave
@@ -41,24 +41,29 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 | Wave | Change | What it is | Progress | Tasks |
 |---|---|---|---|---|
 | 1 | ✓ `face` | the look — tokens, emitter, lint | `████████████` | 5/5 |
-| 1 | ✓ `ledger` | the book that remembers — canonical format, append-only store, version DAG | `████████████` | 8/8 |
+| 1 | ✓ `ledger` | the book that remembers — canonical format, append-only store, version DAG | `████████████` | 9/9 |
 | 2 | ✓ `kernel` | the brain that proves — IR types, parser, repair, evaluator | `████████████` | 8/8 |
 | 3 | → `canvas` | where the app is seen — spatial render, backend seam | `███████████░` | 9/10 |
-| 4 | → `workspace` | the workbench — Resolve page model, device frames, logic graph | `█████░░░░░░░` | 14/31 |
-| 4 | `editor` | direct manipulation — property-grain ops, selection, undo | `░░░░░░░░░░░░` | 0/33 |
+| 4 | → `workspace` | the workbench — Resolve page model, device frames, logic graph | `█████████░░░` | 32/43 |
+| 4 | → `editor` | direct manipulation — property-grain ops, selection, undo | `███████░░░░░` | 18/33 |
 | 4 | `scale` | taste as a type — typed scale into the IR | `░░░░░░░░░░░░` | 0/6 |
-| 5 | `ship` | sync, one-click deploy, the paid tier | `░░░░░░░░░░░░` | 0/8 |
-| — | `data` | collections in the algebra — the aggregate type | `░░░░░░░░░░░░` | 0/29 |
+| 5 | → `ship` | sync, one-click deploy, the paid tier | `██████░░░░░░` | 4/8 |
+| — | `data` | collections in the algebra — the aggregate type | `██████░░░░░░` | 14/29 |
 | — | `studio` | many projects — project store, per-project preview | `············` | proposal only |
 | — | `golem` | the proposer seam — provider as a registry entry | `············` | proposal only |
+| — | `clock` |  | `░░░░░░░░░░░░` | 0/7 |
+| — | `console` |  | `░░░░░░░░░░░░` | 0/33 |
 | — | `edit` | direct manipulation, Nim-era | `░░░░░░░░░░░░` | superseded by `editor` (D27) |
+| — | `mac` |  | `████████████` | 7/7 |
+| — | `palette` |  | `█████████░░░` | 5/7 |
+| — | `proof` |  | `░░░░░░░░░░░░` | 0/10 |
 | — | archived | `typed-scale` | `████████████` | — |
 <!-- /gen:progress -->
 
 ### Gates
 
 <!-- gen:gates -->
-**42 passing · 4 open or informational.**
+**57 passing · 6 open or informational.**
 
 Gates print what they did not prove; a gate is never restated as fresh without being re-run.
 
@@ -68,6 +73,8 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `face_tokens` | respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-fi… |
 | `golem_proposal` | drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically).… |
 | `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in s… |
+| `workspace_inspector_logic` | closed 2026-07-27T23:20 — task 4.5 (Inspector on Logic, same component as Design). Already satisfied by task 3.5: the `prop` verdict crosses to Logic… |
+| `workspace_motion_inspector` | closed 2026-07-27 — task 5.5. Inspector on Motion (same component as Design). Already satisfied by existing code: panes(PMotion) returns ['Layers', '… |
 
 <details><summary>All gate results</summary>
 
@@ -84,6 +91,11 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `canvas_shell` | passed — 547/0 switch-and-return preserves selection, dock clamps on lattice |
 | `canvas_tok` | passed — 72/0 every role resolves to a Face Law token |
 | `canvas_usability` | passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar wor… |
+| `editor_drag` | passed 2026-07-29 — task 5.1. New ui/Edit.hx (pure reorder/reparent) + ui/tests/TestEdit.hx 22/0, wired into ui/verify_canvas.sh as `edit`. Doc.snap/diff/resto… |
+| `editor_history` | passed — 33/0 ui.tests.TestHist: snap/restore round-trip, one step one op, undo/redo, fold agrees with incremental head, sibling on fork, quiet step writes not… |
+| `editor_nostack` | passed — no undo stack outside the ledger's own versions/ops; rt moves through one seam (2 assignments: mount, land) |
+| `editor_prop` | passed 2026-07-29 — editor 4.1 + 4.3. The inspector's fields ACT: Edit.prop (pure) -> Doc.morph -> into, one op per commit. Edit.fed refuses a slot an edge wri… |
+| `editor_undo_live` | passed — selftest undo verdict on the served page: 2 presses, 2 undos, 1 redo, fork unreachable, document byte-identical |
 | `face_tokens` | respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type s… |
 | `golem_proposal` | drafted — proposal.md written; openspec validate reports no deltas, which is the normal state for a proposal-only change (data behaves identically). Validation… |
 | `ir_act` | passed — 36/0 counter reads 3, toggle/set/incr, edit-through-input, wrong-kind refusals, render determinism |
@@ -96,29 +108,41 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `ir_types` | passed — 62/0 branding negative-compiles, sig/slotTy totality, deep-copy law, ds rank set equality |
 | `ledger_canonical` | passed — 1012/0 round-trip, float refusal, key sorting |
 | `ledger_coalesce` | passed — 29/0 boundary rules, determinism |
-| `ledger_dag` | passed — 20/0 branch emergence, state(v) fold, version round-trip |
+| `ledger_dag` | passed — 28/0 dag, version names are hashes, genesis is a root |
 | `ledger_events` | passed — 20/0 uniform writer path, torn-file skip |
 | `ledger_fold` | passed — 109/0 determinism, 100 random cases (structural sharing NOT PROVEN) |
 | `ledger_js` | passed — byte-identical JS+CPP state hash |
 | `ledger_ops` | passed — 30/0 applyOp, invert, opHash, insert/remove |
 | `ledger_perf` | passed — 36K events in 387ms (bound: 6000ms, C++ release) |
+| `mac_shell` | passed — clean build, Mach-O bundle, Info.plist lints, 3/3 resources byte-identical to the tree, self-contained, 2018/0 menu-derivation asserts, launch alive;… |
 | `openspec_validate` | passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, wh… |
 | `scale_retarget` | passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user |
 | `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy… |
+| `ship_sync` | passed — wire 64/0, store 37/0, http 29/0, layering grep; round trip NOT PROVEN (task 8) |
+| `workspace_bezel` | passed 2026-07-27T21:30 — new gate record for 3.6. Token roles 83/0, workspace 1598/0, first render 33ms, all 15 selftest verdicts ok, audit bezel checks green… |
 | `workspace_dom` | passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slo… |
 | `workspace_frame` | passed 2026-07-27T04:46 — task 3.2. Served-page proof: the `frame` verdict measures the device frame on Design and on Motion — the frame's box against frameSiz… |
 | `workspace_graph` | passed 2026-07-27T05:40 — task 4.2. Served-page proof: the `wire` verdict enters Logic and asserts the centre holds exactly one canvas.gv, its box equal to the… |
+| `workspace_gutter` | passed 2026-07-27T22:15 — new gate record for 3.7. Token roles 85/0 (+2: gutter() + lattice check), workspace 1598/0, first render 37ms, all 16 selftest verdic… |
 | `workspace_insert` | passed 2026-07-27T05:02 — task 3.4. Served-page proof: the `part` verdict opens the list through the named command and reads its rows back against Shell.parts(… |
 | `workspace_inspector` | passed 2026-07-27T05:12 — task 3.5. Served-page proof: the `prop` verdict clears the selection with a pointerdown on empty artboard and reads the creation's ro… |
+| `workspace_inspector_logic` | closed 2026-07-27T23:20 — task 4.5 (Inspector on Logic, same component as Design). Already satisfied by task 3.5: the `prop` verdict crosses to Logic, asserts… |
 | `workspace_layers` | passed 2026-07-27T04:39 — task 3.1. Served-page proof: the `rows` verdict clicks the first layer row (the root stack, so selection only — nothing pressable fir… |
+| `workspace_motion_canvas` | passed 2026-07-27 — task 5.2. The code was already proven by task 3.2: the `PDesign \|\| PMotion` branch in buildPage() gives Motion the same device frame as Des… |
+| `workspace_motion_inspector` | closed 2026-07-27 — task 5.5. Inspector on Motion (same component as Design). Already satisfied by existing code: panes(PMotion) returns ['Layers', 'Inspector'… |
+| `workspace_motion_layers` | passed 2026-07-27T23:50 — task 5.1. panes(PMotion) already returned ["Layers", "Inspector"]; the generic if (side[0] == "Layers") layers = rows in buildPage()… |
+| `workspace_motion_play` | passed 2026-07-27 — task 5.4. Play ▶ button on Motion toolbar: st.playing session field on dup() copy path, Shell.play() mutator, tick() (incr all Int cells vi… |
 | `workspace_palette` | passed 2026-07-27T05:22 — task 4.1. Served-page proof: the `cat` verdict enters Logic and asserts the left panel's .cat rows equal Shell.parts() in order and b… |
 | `workspace_panel` | passed 2026-07-27T04:33 — task 2.4. Served-page proof: the `low` verdict measures the panel and the separator beside it straight after the click, so the number… |
 | `workspace_peek` | passed 2026-07-27T13:51 — task 4.3. Served-page proof: the `peek` verdict measures the Logic preview — .stage.peek holding .frame-label + .device-frame at peek… |
 | `workspace_preset` | passed 2026-07-27T04:54 — task 3.3. Served-page proof: the `dev` verdict drives run(cap(d)) for every device in ds/tokens.json and after each asserts st.frame… |
 | `workspace_rail` | passed 2026-07-27T05:10 — task 2.2. Served-page proof: the `dense` self-test verdict dispatches contextmenu on the rail and measures it, asserting 56px with la… |
+| `workspace_run` | passed 2026-07-27T23:15 — new gate record for 4.4. Run button added to Logic toolbar: glyph (play triangle), named command (Eval.init + fill), ctl()-built butt… |
 | `workspace_shell` | passed 2026-07-27T13:51 — measured 1598/0 on the 4.3 tree (1562/0 before task 4.3's 36 new asserts from previews() and carry()). passed 2026-07-27T05:22 — re-m… |
+| `workspace_timeline` | passed 2026-07-27 — task 5.3. Timeline panel built: St.tlh (copy path), Tok.timeline() accessor, buildTimeline() appended at workspace level (full width below… |
 | `workspace_tokens` | passed 2026-07-27T13:51 — re-measured 82/0 on the 4.3 tree: workbench.preview added to ds/tokens.json, emitted as --wb-preview by ds/Emit.hx, asserted on the l… |
 | `workspace_toolbar` | passed 2026-07-27T04:22 — task 2.3. Served-page proof: the `keep` verdict closes Layers on Design through the toolbar toggle, finds Logic still standing with i… |
+| `workspace_zero` | passed 2026-07-27T22:30 — new gate record for 3.8. Workspace 1598/0 (unchanged — no unit asserts), tokens 85/0, projection 284/0, first render 37ms, all 17 sel… |
 
 </details>
 <!-- /gen:gates -->
@@ -126,13 +150,18 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 ### Next actions
 
 <!-- gen:next -->
-1. **FACTORY** — data/tasks.md: 29 Haxe tasks, spec written 2026-07-27, openspec validate --strict VALID. D18's single unlock (aggregate type). Highest importance under D30: it changes the IR SCHEMA, and the fidelity hierarchy puts schema above kernel above projections, so it is the one change that gets more expensive the longer it wa…
-2. **FACTORY** — workspace/tasks.md: 17 open Haxe tasks, D24 agreed 2026-07-27 (0.1 gate SATISFIED; section 1 tokens and section 2 shell closed: 1.1, 2.1, 2.2, 2.3, 2.4; section 3 CLOSED: 3.1, 3.2, 3.3, 3.4, 3.5; section 4 open at 4.1, 4.2, 4.3 done). Resume at 4.4 (Run verb in the Logic toolbar), one task per unit, in file order.
-3. **FACTORY** — studio proposal written (D28: project store, per-project preview, durable generation as a ledger projection, span-scoped determinism). Needs the positioning-interfaces scholar pass BEFORE its first spec; proposal-only so openspec --strict fails by design, like golem. Sequencing risk recorded: ship is specced against a…
-4. **FACTORY** — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)
-5. **FACTORY** — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.
-6. **FACTORY** — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green
-7. **FACTORY** — ship/tasks.md: 8 tasks, Haxe-retargeted, gate ship_retarget green
+1. **USER** — LIVE REVIEW: the inspector edits, and the drag has a threshold. editor 4.1/4.3 closed 2026-07-29 — choosing an axis or a gap, or typing a label and pressing Enter, commits one reversible step; an off-scale value refuses in the status strip and the field reverts. The drag now needs one full lattice unit of movement bef…
+2. **FACTORY** — editor 6.1: wire the event path (key/mark/struct/reject). It is now the blocker for THREE tasks that are otherwise done work — 4.2's per-keystroke events, 4.3's reject event, and 7.x's refusal record. The op law and the refusal surface already work without it; what is missing is that refusals and keystrokes are not co…
+3. **FACTORY** — data sections 5-6 REQUIRE ui/ edits. Proven empirically: adding NEach to NodeKind breaks 7 exhaustive switches in ui/Project.hx plus one over ActionData, none carrying a default. data is not a kernel-only change; schedule it with ui/ held by one agent only.
+4. **FACTORY** — data 7.4 and 7.5 are STRUCTURALLY UNWRITABLE today, not skipped (NOTES N2). Every edge writes a node slot and every slot holds str, so gate 2 refuses any edge that could carry a predicate; nothing writes a cell from an edge, so the graph is bipartite and a predicate cycle cannot be represented. A cycle gate written to…
+5. **FACTORY** — data/tasks.md: 29 Haxe tasks, spec written 2026-07-27, openspec validate --strict VALID. D18's single unlock (aggregate type). Highest importance under D30: it changes the IR SCHEMA, and the fidelity hierarchy puts schema above kernel above projections, so it is the one change that gets more expensive the longer it wa…
+6. **FACTORY** — workspace/tasks.md: 13 open (sections 3/4/5/6/7 closed). What remains is 8.x scan test, 9.x gate, 10.x command surfaces + editorial margins (D38/D40), 11.1 user live review, 12.1 the corrected surface-ramp gate, 13.1/13.2 the D68 space-conservation gates (box dump across a toggle; a long value must not widen its panel…
+7. **FACTORY** — studio: THE $40/mo PRODUCT FORM (user 2026-07-27): projects + per-project live preview + durable generation + hypertime (D32, version-DAG scrubber over the gate-green ledger) + deploy. Scholar positioning pass unblocks all of it; D32 recorded in DECISIONS.md as proposed. Day-one device switching already built (workspa…
+8. **FACTORY** — 2b TEACHER — studio proposal written (D28: project store, per-project preview, durable generation as a ledger projection, span-scoped determinism). Needs the positioning-interfaces scholar pass BEFORE its first spec; proposal-only so openspec --strict fails by design, like golem. Sequencing risk recorded: ship is spec…
+9. **FACTORY** — golem delta spec openspec/specs/golem-proposer/ (closes openspec validate --strict; answers OQ1 repair-driver refactor)
+10. **FACTORY** — editor/tasks.md: 33 Haxe tasks, D25 agreed. Section 1 (fractional index in Ir.hx) is independent of workspace; safe to start any time.
+11. **FACTORY** — scale/tasks.md: 6 tasks, Haxe-retargeted, gate scale_retarget green
+12. **FACTORY** — ship/tasks.md: 5 open (1-3 closed). Task 4 Http.hx and 5 renderPage are next; 5 edits kernel/eval/Eval.hx, so it must not run beside a kernel agent. Task 8's gate is blocked on the version-hash decision above.
 <!-- /gen:next -->
 
 ### Parked — the user's call, never the factory's
@@ -140,13 +169,18 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 Visual judgment, one-way doors, and anything requiring a decision promotion stay here. No automated run may mark a visual gate passed.
 
 <!-- gen:parked -->
+- SHIP BLOCKER RESOLVED AT SPEC LEVEL 2026-07-29 (teacher). The version-hash recipe is now normative in kernel/LEDGER-FORMAT.md (one recipe, applied per hashed field: Op->id, Version->v, each emptied not omitted) and required by the ledger spec's new requiremen…
+- workspace 3.7 spec text CORRECTED 2026-07-29 (teacher). The sentence was wrong, not the ramp: it demanded one neutral-ramp step between stage and panel, but the adjacent pair is #FFFFFF against #FCFCFC, a separation no low-contrast display survives — which is…
+- workspace 5.4 Play: NAMED 2026-07-29 (teacher) as the new `clock` change (proposal + motion-clock spec + 7 tasks, openspec strict-valid). The recorded premise 'a real motion clock is a kernel change' is true but far smaller than it sounded, checked in code be…
 - canvas task 10 live review, D24 scan test, all face judgment. The loop may NEVER mark a visual gate passed.
 - commit review: waves 1-3 artifacts (baseline 3942d66)
 - D20 escalation: hand-rolled chrome vs library fork, if the face fails review a second time
 - GTM/sales/growth playbooks: speculative now, or held until pricing is agreed
 - kernel NOTES N2 non-monotonic type ladder; N6 perf superset; N7 reference parity is refusal-category not byte
 - P5 procedural gap: VALORIC.mdx claims SDF/procgen, no wave schedules it, BkCanvas2d is the only backend
-- SCHOLAR — CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do this. No spec may cite it until done.
+- CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do this. No spec may cite it until done.
+- designer-process pass (D49): Schön The Reflective Practitioner, Double Diamond, design-critique and pair-design practice → READINGS. Gates the golem/studio teacher session; no spec may cite D49's 'elaborate, revealing, together' until distilled.
+- root verify.sh: the only run that launches Valoric.app and proves the binary stays alive. It throws a window on screen, so no session runs it mid-change; it runs once, by the user, when a unit is finished.
 <!-- /gen:parked -->
 
 ### Recent units
@@ -154,16 +188,16 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 <!-- gen:log -->
 | When | Role | Unit |
 |---|---|---|
-| 2026-07-27 14:52 | Factory | README + tooling law — README.md written for four readers (developer/designer/product/investor) with eight live regions… |
-| 2026-07-27 14:35 | Teacher | data spec written — data-collections delta spec (10 requirements, 30 scenarios) + 29 tasks |
-| 2026-07-27 13:51 | Student | workspace 4.3 logic device preview: one frame builder at two sizes, the artboard's own canvas, scene laid out at the de… |
-| 2026-07-27 05:40 | Student | workspace 4.2 logic node graph: .graph becomes a canvas submitted to the backend, Project.flow/graph read the document'… |
-| 2026-07-27 05:22 | Student | workspace 4.1 Logic Palette rows: parts() written once at build, served cat verdict, CSS row-rhythm audit |
-| 2026-07-27 05:12 | Student | workspace 3.5 Inspector: the right pane is named by panes() like the left, inspect() no longer overwrites the panel's w… |
-| 2026-07-27 05:02 | Student | workspace 3.4 Insert verb: a named command whose popover lists parts() |
-| 2026-07-27 04:54 | Student | workspace 3.3 device preset: swap is Shell.dev() on the copy path and three named commands |
-| 2026-07-27 04:46 | Student | workspace 3.2 device frame: label moved above the frame so the boundary holds the running app alone at its token size |
-| 2026-07-27 04:39 | Student | workspace 3.1 layers panel: selection mark survives rebuild (mark folded into fill) |
+| 2026-07-29 14:05 | Student | editor 5.1 closed — a drag commits |
+| 2026-07-29 12:58 | Teacher | space conservation (D68) and queue doctrine (D69) written into law |
+| 2026-07-29 12:51 | Student | palette opened and mostly closed |
+| 2026-07-29 12:31 | Student | ledger 9 closed — Ledger.commit names versions by hash and gives genesis empty parents (the red: a kernel-written ledge… |
+| 2026-07-29 00:00 | Teacher | closed the 3 spec-level open gates: version-hash recipe into LEDGER-FORMAT + ledger spec + D67 + ledger task 9 (ship bl… |
+| 2026-07-28 01:29 | Teacher | proof change scaffolded — D66 (Lean 4 proof channel, proposed) + READINGS queued + proposal/specs/design/tasks |
+| 2026-07-28 01:04 | Student | data: D64 grammar extension (operand payloads, PRow, kernel-issued keys, row-decoding press) + kernel/corpus/todos.json… |
+| 2026-07-28 00:39 | Student | mac 6-7 — diagnostics and gate isolation after live-review defect: the gate deleted bin/Valoric.app and killed the app… |
+| 2026-07-28 00:32 | Student | mac 1-5 — new change (D34 executed, D63 recorded): Shell registry split into a pure table() + act() binder, window.vlr… |
+| 2026-07-27 23:05 | Student | central dispatch — three parallel agents on disjoint directories closed 12 tasks (workspace 3.7/3.8/4.4/4.5/5.4/5.5, da… |
 <!-- /gen:log -->
 
 ---
@@ -216,13 +250,13 @@ A third language in the tree is a **gate failure**, not a preference — that is
 <!-- gen:code -->
 | Tree | Haxe lines |
 |---|---|
-| `ds/` | 107 |
-| `kernel/` | 3,022 |
-| `kernel/tests/` | 1,612 |
-| `tasks/` | 436 |
-| `ui/` | 2,281 |
-| `ui/tests/` | 798 |
-| **total** | **8,256** |
+| `ds/` | 119 |
+| `kernel/` | 4,306 |
+| `kernel/tests/` | 2,298 |
+| `tasks/` | 455 |
+| `ui/` | 2,731 |
+| `ui/tests/` | 881 |
+| **total** | **10,790** |
 <!-- /gen:code -->
 
 ### Repo map
@@ -358,7 +392,7 @@ Stated in advance, so the project can be proven wrong rather than defended:
 Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`**; a veto is binding and reverts dependent artifacts the same turn. Confidence is stated 0–1, one counter-argument maximum, then both positions are recorded. Full text with positions and confidences: [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md).
 
 <!-- gen:decisions -->
-**10** agreed · **5** contested · **1** superseded · **15** proposed
+**14** agreed · **5** contested · **1** superseded · **49** proposed
 
 | # | Decision | Status |
 |---|---|---|
@@ -393,6 +427,44 @@ Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`*
 | D29 | Unattended runs get a per-unit wall clock (`MAX_MIN`, default 25) and a zellij watch window… | proposed |
 | D30 | Automation is gated on task-readiness | agreed |
 | D31 | Tooling language and folder convention: `sh` orchestrates, **Haxe computes**, no third lang… | proposed |
+| D32 | **Hypertime surface**: the ledger's version DAG becomes a first-class product surface | proposed |
+| D33 | **The cooking is a surface**: the generation/build process must be *visible and voiceable* | proposed |
+| D34 | **macOS application first**: the first shipped artifact is a real Mac app | proposed |
+| D35 | **Precision layout organ | proposed |
+| D36 | **Live code projection (REPL feel)**: the code pane ships as a first-class read-write proje… | proposed |
+| D37 | **Extensibility law — Rhino joins the reference set, extension surface enters the Face Law*… | proposed |
+| D38 | **Keyboard-first customizability | proposed |
+| D39 | **Kanban agentic board**: agent/generation work rendered as a kanban surface | proposed |
+| D40 | **Everything is a block + editorial margins**: every interactive piece (panel, window, insp… | agreed |
+| D41 | **Adoption positioning — two pies, one binary**: the wedge is greenfield creations (new app… | proposed |
+| D42 | **Super-app seams — payments, stores, CMS, wiki as registry profiles**: Stripe global + Rev… | proposed |
+| D43 | **Deep observability from day one | proposed |
+| D44 | **Displayed means ready**: anything rendered on a surface is real, wired, and working the m… | agreed |
+| D45 | **One statechart, zero-cost off-branch**: the full application is a single centralized pare… | agreed |
+| D46 | **AI compliance as a product posture (Sierra-class)**: the golem's auditability | proposed |
+| D47 | **Niche: 2D physics engine + canvas engine | proposed |
+| D48 | **Two-act strategy — one user, then servers**: act one proves the ultimate super-builder on… | proposed |
+| D49 | **The designer is generated, not scripted | proposed |
+| D50 | **Assets are creations too | proposed |
+| D51 | **The axiom set — selling the memory**: (1) the product's asset is the **IR/ledger | agreed |
+| D52 | **Enums and set theory are the semantic spine | proposed |
+| D53 | **Everything is sgrep by default | proposed |
+| D54 | **Two-day startup — runway is the constraint, build-out is the product**: once the laws are… | proposed |
+| D55 | **Everything is a loadable | proposed |
+| D56 | **The unreasonable effectiveness of constructive data modeling | proposed |
+| D57 | **Day-one tri-platform: iPhone, Android, web**: creations must *run* from day one on all th… | proposed |
+| D58 | **Spec-less day workflow | proposed |
+| D59 | **Youth is the future audience | proposed |
+| D60 | **Bring the data, we solve everything else | proposed |
+| D61 | **Everything is viewable as a graph | proposed |
+| D62 | **A terminal talking to the live application | proposed |
+| D63 | **Objective-C at the platform boundary, `mac/` only | proposed |
+| D64 | **Payloads are operands, not literals | proposed |
+| D65 | **App Intents needs a language decision before code**: exposing Valoric creations to Siri,… | proposed |
+| D66 | **Lean 4 is a proof channel, never a generation gate**: formal verification enters the prod… | proposed |
+| D67 | **A version is named by its own hash | proposed |
+| D68 | **Space is conserved — geometry is a function of the slot, not the content**: a box is size… | proposed |
+| D69 | **Queue doctrine — a board verdict is not a request for the user's opinion**: `state.json.n… | proposed |
 <!-- /gen:decisions -->
 
 ---

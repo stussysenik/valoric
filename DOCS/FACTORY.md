@@ -127,6 +127,17 @@ Two rules that keep gates honest:
   it is worth more than a green gate that implies more than it tested. See
   `ledger_fold` — passing, with `structural sharing NOT PROVEN` recorded alongside.
 
+### The queue and the sittings
+
+`state.json` carries two lists and they are not the same kind of thing (D69).
+
+- **`next`** is the work queue: only units an agent can actually close. A session reads it, takes one, and ends. It is never a place to leave a question.
+- **`parked`** is what is open to the user, filed by **sitting** — the one occasion that can close it. `DEVICE` (the built binary on the user's machine), `REVIEW` (eyes on a served surface), `DECIDE` (a `DECISIONS.md` promotion), `SCHOLAR` (sources a human must consume). `status.sh` groups `OPEN GATES` by sitting, so the user sits down once and clears a column rather than context-switching per change.
+
+The registry is closed; a fifth sitting is added by decision, like a script name. `tasks/Readme.hx` prints `MISFILED` when a USER item turns up in `next` — the defect is named on the board rather than left to be read as work.
+
+A verdict is written down once, with its date, and re-read by the next session. Re-deriving a settled verdict is how a queue turns into a stream of questions.
+
 **No visual gate is ever self-certified.** The face is judged by the user looking at it.
 An agent may build the surface, serve it, and stop — never assert that it looks right.
 
@@ -172,3 +183,7 @@ implementation, and the gates are the review.
 | A green board that doesn't match reality | `status.sh` reads `state.json`; gates print their own gaps |
 | A 200-file diff nobody can review | One commit per unit, one `session.log` line per commit |
 | An agent asserting the face looks right | No visual gate is self-certifiable |
+| A queue that grows into a stream of questions | `next` holds only agent-workable units; `MISFILED` names the leak |
+| The same verdict re-derived every session | Verdicts written to disk with a date and re-read, never recomputed |
+| Work stuck at 90% because only the user can close it | Archived implementation-complete, proof routed to a sitting |
+| Chrome that moves under the cursor as values arrive | Space is conserved (D68) — geometry from the slot, gated by box dump |

@@ -104,7 +104,7 @@ class TestRepair {
       StringTools.replace(cleaned, '"cells":', '"x$calls":"red","cells":');
     };
     var a = Fix.counter();
-    a.edges[0].src = "missing";
+    a.edges[0].src = SCell("missing");
     switch Repair.parseWithRepair(Ser.serializeApp(a), propose) {
       case RApp(_, _): assert(false, "a proposer that only adds faults cannot succeed");
       case RTrail(t):

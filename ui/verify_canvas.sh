@@ -76,6 +76,38 @@ echo
 run_test "token roles"  "ui.tests.TestTok"
 run_test "projection"   "ui.tests.TestProject"
 run_test "workspace"    "ui.tests.TestShell"
+run_test "history"      "ui.tests.TestHist"
+run_test "edit"         "ui.tests.TestEdit"
+
+# The no-stack law: history is the version DAG, so the workbench holds no
+# collection of undo entries and no second copy of the runtime to roll back to.
+# The ledger's own storage (Hist.versions, Hist.ops) is the exemption, and it
+# is named here so a new one cannot arrive unnamed.
+echo "--- history is the ledger, not a stack ---"
+CODE=$(grep -nE 'stack|undos|redos|snapshots|Array<Rt>|Array<Snapshot>' ui/*.hx | grep -vE '^[^:]+:[0-9]+: *//' || true)
+STACK=$(echo "$CODE" | grep -vE 'NStack|"stack"' | grep -E '.' || true)
+LEDG=$(grep -cE 'Array<Op>|Array<Version>' ui/Hist.hx || true)
+OTHER=$(grep -lE 'Array<Op>|Array<Version>' ui/*.hx | grep -v 'ui/Hist.hx' || true)
+if [ -z "$STACK" ] && [ -z "$OTHER" ] && [ "$LEDG" -ge 2 ]; then
+  echo "PASS: no undo stack exists; the two op collections are the ledger's own"
+else
+  echo "FAIL: a history collection exists outside the ledger"
+  [ -n "$STACK" ] && echo "$STACK"
+  [ -n "$OTHER" ] && echo "  op storage outside Hist.hx: $OTHER"
+  PASS=0
+fi
+
+# Single write path: the runtime moves in exactly one place, so no surface can
+# change the document without leaving a version behind.
+SEAM=$(grep -cE '^\s+rt = ' ui/Shell.hx || true)
+if [ "$SEAM" -le 2 ]; then
+  echo "PASS: the runtime moves through one seam ($SEAM assignments: mount, land)"
+else
+  echo "FAIL: $SEAM runtime assignments — a write path bypasses the ledger"
+  grep -nE '^\s+rt = ' ui/Shell.hx
+  PASS=0
+fi
+echo
 
 # The projection is pure, so the same document must produce the same bytes on
 # every target — a canvas that drifts between targets cannot be replayed.

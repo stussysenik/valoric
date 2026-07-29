@@ -6,37 +6,37 @@ Never commit or stage. If the spec is ambiguous, write the question to
 
 ## 1. Fractional index IR types
 
-- [ ] 1.1 Add `ChildEntry` type to `Ir.hx`: `{id: NodeId, pos: String, k: NodeKind}`. Change `NStack.kids` from `Array<NodeKind>` to `Array<ChildEntry>`.
-- [ ] 1.2 Implement `mid(a, b)` fractional index algebra (base-64, lexicographic). Test: midpoint, append, prepend, rebalance-on-exhaustion.
-- [ ] 1.3 Update IR serialization: `NStack` writes `kids` as sorted-by-pos array. Test: canonical byte-stable form sorts by pos.
-- [ ] 1.4 Update IR deserialization (parse): `NStack` reads `kids` with `id`/`pos`/`k`. Test: round-trip with golden fixture.
-- [ ] 1.5 Update all existing golden fixtures and tests to use new `NStack` format. Test: existing `ir_serialize` and `ir_parse` gates still green.
+- [x] 1.1 Add `ChildEntry` type to `Ir.hx`: `{id: NodeId, pos: String, k: NodeKind}`. Change `NStack.kids` from `Array<NodeKind>` to `Array<ChildEntry>`.
+- [x] 1.2 Implement `mid(a, b)` fractional index algebra (base-64, lexicographic). Test: midpoint, append, prepend, rebalance-on-exhaustion.
+- [x] 1.3 Update IR serialization: `NStack` writes `kids` as sorted-by-pos array. Test: canonical byte-stable form sorts by pos.
+- [x] 1.4 Update IR deserialization (parse): `NStack` reads `kids` with `id`/`pos`/`k`. Test: round-trip with golden fixture.
+- [x] 1.5 Update all existing golden fixtures and tests to use new `NStack` format. Test: existing `ir_serialize` and `ir_parse` gates still green.
 
 ## 2. Pointer selection
 
-- [ ] 2.1 Wire `St.sel: Null<NodeId>` into the shell state: selection is session state, survives page switch, never written to IR.
-- [ ] 2.2 Canvas click → hit-test via `Project.at(hits, x, y)` → set `St.sel`. Click on empty space → clear. Append `pointer` event (zero ops if no mutation).
-- [ ] 2.3 Render grammar wash + ring around selected node in canvas. Test: selected-node renders crayon, unselected does not.
-- [ ] 2.4 Layers panel highlights selected row. Test: click node → layers row highlights; click empty → no highlight.
+- [x] 2.1 Wire `St.sel: Null<NodeId>` into the shell state: selection is session state, survives page switch, never written to IR.
+- [x] 2.2 Canvas click → hit-test via `Project.at(hits, x, y)` → set `St.sel`. Click on empty space → clear. Append `pointer` event (zero ops if no mutation).
+- [x] 2.3 Render grammar wash + ring around selected node in canvas. Test: selected-node renders crayon, unselected does not.
+- [x] 2.4 Layers panel highlights selected row. Test: click node → layers row highlights; click empty → no highlight.
 
 ## 3. Overlay canvas (content + chrome)
 
-- [ ] 3.1 Add optional overlay `Frame` to `Backend.submit()`: `submit(content: Frame, ?overlay: Frame)`. Canvas2D backend composites overlay on top.
-- [ ] 3.2 On selection, emit overlay frame with selection rect (grammar crayon, 1px, 4px radius) and 8 resize handles (8×8 filled squares at corners + edge midpoints).
-- [ ] 3.3 Content frame caching: only re-project when IR mutates (dirty flag after `Ops.applyOp`). Pointer moves redraw overlay only. Test: move pointer 100px → content not re-projected.
-- [ ] 3.4 Drag ghost in overlay: selected node projection at 50% opacity, lattice-snapped, tracks pointer. Disappears on release.
+- [x] 3.1 Add optional overlay `Frame` to `Backend.submit()`: `submit(content: Frame, ?overlay: Frame)`. Canvas2D backend composites overlay on top.
+- [x] 3.2 On selection, emit overlay frame with selection rect (grammar crayon, 1px, 4px radius) and 8 resize handles (8×8 filled squares at corners + edge midpoints).
+- [x] 3.3 Content frame caching: only re-project when IR mutates (dirty flag after `Ops.applyOp`). Pointer moves redraw overlay only. Test: move pointer 100px → content not re-projected.
+- [x] 3.4 Drag ghost in overlay: selected node projection at 50% opacity, lattice-snapped, tracks pointer. Disappears on release.
 
 ## 4. Property edits through inspector
 
-- [ ] 4.1 Inspector projects selected node's properties from IR schema by type: enum → dropdown, integer → stepper, string → text field.
-- [ ] 4.2 Keystroke in field → `key` event (writer `human`). Commit (Enter/blur) → `struct` + `mark`. Coalesce to one op. Test: fourteen keystrokes, one op, inverse restores byte-identically.
-- [ ] 4.3 Enum fields render as closed option set (only values in the IR type). Off-scale commit → refusal. Test: out-of-range integer refuses, field reverts, `reject` event appended.
+- [x] 4.1 Inspector projects selected node's properties from IR schema by type: enum → dropdown, integer → stepper, string → text field.
+- [ ] 4.2 (op law proven; the per-keystroke `key`/`mark`/`struct` EVENT stream waits on 6.1, which is where the event path is wired) Keystroke in field → `key` event (writer `human`). Commit (Enter/blur) → `struct` + `mark`. Coalesce to one op. Test: fourteen keystrokes, one op, inverse restores byte-identically.
+- [x] 4.3 Enum fields render as closed option set (only values in the IR type). Off-scale commit → refusal. Test: out-of-range integer refuses, field reverts, `reject` event appended.
 
 ## 5. Gesture undo/redo
 
-- [ ] 5.1 `Mark` event at pointer-down breaks coalescing group. Gesture (drag/resize/commit) produces one `Op`. Test: drag = one reversible op.
-- [ ] 5.2 Undo (⌘Z) → `Ops.applyOp(state, Ops.invert(op))`. Redo (⇧⌘Z) → `Ops.applyOp(state, op)`. History = version DAG walk, no stack. Test: undo restores prior state; edit after undo creates sibling.
-- [ ] 5.3 Add grep test: no stack/array/list holding ops or snapshots for history exists in editor code. Test: grep fails if undo-stack fixture exists.
+- [x] 5.1 `Mark` event at pointer-down breaks coalescing group. Gesture (drag/resize/commit) produces one `Op`. Test: drag = one reversible op.
+- [x] 5.2 Undo (⌘Z) → `Ops.applyOp(state, Ops.invert(op))`. Redo (⇧⌘Z) → `Ops.applyOp(state, op)`. History = version DAG walk, no stack. Test: undo restores prior state; edit after undo creates sibling.
+- [x] 5.3 Add grep test: no stack/array/list holding ops or snapshots for history exists in editor code. Test: grep fails if undo-stack fixture exists.
 
 ## 6. Edit loop integration
 

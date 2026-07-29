@@ -18,8 +18,8 @@ class TestEval {
       v: 0,
       cells: [{id: "s", ty: TStr, init: VStr("hi")}, {id: "o", ty: TInt, init: VInt(1)}],
       edges: [
-        {src: "s", fn: FIdStr, dst: "t1", slot: SText},
-        {src: "s", fn: FUpper, dst: "t2", slot: SText}
+        {src: SCell("s"), fn: FIdStr, dst: "t1", slot: SText},
+        {src: SCell("s"), fn: FUpper, dst: "t2", slot: SText}
       ],
       root: {id: "col", k: NStack(DV, Micro, [
         {id: "t1", pos: "a0", k: NText("")},
@@ -43,6 +43,7 @@ class TestEval {
     snapshots();
     badWrites();
     multiCell();
+    repeater();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -53,13 +54,14 @@ class TestEval {
     var a = Fix.counter();
     switch a.root.k {
       case NStack(d, g, kids): a.root.k = NStack(d, g, [{id: "cnt", pos: "a0", k: NText("stale")}, kids[1]]);
+      case NEach(_, _):
       case NText(_) | NButton(_, _) | NInput(_, _): assert(false, "counter root is a stack");
     }
     Eval.evals = 0;
     var rt = Eval.init(a);
     assert(Eval.evals == 1, 'genesis evaluates every edge once, got ${Eval.evals}');
     assert(Eval.slotVal(rt, "cnt", SText) == "0", 'genesis resolved the slot, got ${Eval.slotVal(rt, "cnt", SText)}');
-    assert(Type.enumEq(Eval.cellVal(rt, "count"), VInt(0)), "cell holds its init");
+    assert(Ir.eqVal(Eval.cellVal(rt, "count"), VInt(0)), "cell holds its init");
     assert(Eval.cellVal(rt, "nope") == null, "unknown cell reads null");
   }
 
@@ -95,7 +97,7 @@ class TestEval {
     Eval.evals = 0;
     var rt4 = ok(Eval.pulse(rt3, [{cell: "o", val: VInt(9)}]), "unrelated write");
     assert(Eval.evals == 0, 'no dependents, no evaluation, got ${Eval.evals}');
-    assert(Type.enumEq(Eval.cellVal(rt4, "o"), VInt(9)), "the unrelated cell still updated");
+    assert(Ir.eqVal(Eval.cellVal(rt4, "o"), VInt(9)), "the unrelated cell still updated");
 
     Eval.evals = 0;
     ok(Eval.pulse(rt4, []), "empty pulse");
@@ -108,8 +110,8 @@ class TestEval {
     var rt2 = ok(Eval.pulse(rt1, [{cell: "s", val: VStr("new")}]), "write");
     assert(Eval.slotVal(rt1, "t1", SText) == "hi", 'rt1 keeps its slot, got ${Eval.slotVal(rt1, "t1", SText)}');
     assert(Eval.slotVal(rt2, "t1", SText) == "new", "rt2 shows the new slot");
-    assert(Type.enumEq(Eval.cellVal(rt1, "s"), VStr("hi")), "rt1 keeps its cell");
-    assert(Type.enumEq(Eval.cellVal(rt2, "s"), VStr("new")), "rt2 shows the new cell");
+    assert(Ir.eqVal(Eval.cellVal(rt1, "s"), VStr("hi")), "rt1 keeps its cell");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "s"), VStr("new")), "rt2 shows the new cell");
 
     var rt3 = ok(Eval.pulse(rt1, [{cell: "s", val: VStr("other")}]), "branch write");
     assert(Eval.slotVal(rt2, "t1", SText) == "new", "branching does not disturb the sibling snapshot");
@@ -139,7 +141,7 @@ class TestEval {
     Eval.evals = 0;
     Eval.pulse(rt, [{cell: "o", val: VInt(5)}, {cell: "s", val: VInt(5)}]);
     assert(Eval.evals == 0, "a refused pulse evaluates no edge");
-    assert(Type.enumEq(Eval.cellVal(rt, "o"), VInt(1)), "a refused pulse writes no cell");
+    assert(Ir.eqVal(Eval.cellVal(rt, "o"), VInt(1)), "a refused pulse writes no cell");
   }
 
   // Writes across several cells land before any edge runs: no stale mix.
@@ -148,8 +150,8 @@ class TestEval {
       v: 0,
       cells: [{id: "x", ty: TStr, init: VStr("1")}, {id: "y", ty: TInt, init: VInt(2)}],
       edges: [
-        {src: "x", fn: FIdStr, dst: "t1", slot: SText},
-        {src: "y", fn: FShowInt, dst: "t2", slot: SText}
+        {src: SCell("x"), fn: FIdStr, dst: "t1", slot: SText},
+        {src: SCell("y"), fn: FShowInt, dst: "t2", slot: SText}
       ],
       root: {id: "col", k: NStack(DH, Between, [{id: "t1", pos: "a0", k: NText("")}, {id: "t2", pos: "b0", k: NText("")}])}
     };
@@ -159,5 +161,40 @@ class TestEval {
     assert(Eval.evals == 2, 'two dependents fired, got ${Eval.evals}');
     assert(Eval.slotVal(rt2, "t1", SText) == "9" && Eval.slotVal(rt2, "t2", SText) == "8",
       "both slots reflect the same instant");
+  }
+
+  static function item(k: String, title: String): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(k));
+    m.set("title", VStr(title));
+    return VRec(m);
+  }
+
+  static function repeated(items: Array<Val>): App {
+    var elem = TRec([{name: "key", ty: TStr}, {name: "title", ty: TStr}]);
+    return {
+      v: 0,
+      cells: [{id: "todos", ty: TList(elem), init: VList(elem, items)}],
+      edges: [{src: SField("title"), fn: FIdStr, dst: "row", slot: SText}],
+      root: {id: "each", k: NEach("todos", [{id: "row", pos: "a0", k: NText("")}])}
+    };
+  }
+
+  static function repeater() {
+    var rt = Eval.init(repeated([item("a", "one"), item("b", "two"), item("c", "three")]));
+    var view = Eval.renderView(rt);
+    assert(view.indexOf('"id":"row__a"') > 0 && view.indexOf('"id":"row__b"') > 0 && view.indexOf('"id":"row__c"') > 0,
+      "rendered child ids are scoped by key");
+    assert(view.indexOf('"content":"one"') > 0 && view.indexOf('"content":"two"') > 0 && view.indexOf('"content":"three"') > 0,
+      "field source feeds each item into its own child");
+
+    var reordered = Eval.renderView(Eval.init(repeated([item("c", "three"), item("a", "one"), item("b", "two")])));
+    assert(reordered.indexOf('"id":"row__c"') < reordered.indexOf('"id":"row__a"')
+      && reordered.indexOf('"id":"row__a"') < reordered.indexOf('"id":"row__b"'),
+      "reorder changes order, not scoped identity");
+
+    var empty = Eval.renderView(Eval.init(repeated([])));
+    assert(empty.indexOf('"kids":[]') > 0 && empty.indexOf("row__") < 0,
+      "empty repeater renders zero children");
   }
 }

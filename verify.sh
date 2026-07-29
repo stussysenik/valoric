@@ -44,10 +44,30 @@ if [ -f kernel/verify_ircore.sh ]; then
   echo
 fi
 
+# Scale subsystem gate (wave 4)
+if [ -f kernel/verify_scale.sh ]; then
+  echo "=== Scale Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_scale.sh) || PASS=0
+  echo
+fi
+
 # Canvas subsystem gate (wave 3)
 if [ -f ui/verify_canvas.sh ]; then
   echo "=== Canvas Gate ==="
   (cd "$(dirname "$0")" && bash ui/verify_canvas.sh) || PASS=0
+  echo
+fi
+
+# Sync subsystem gate (wave 5) — wire, store, HTTP surface
+if [ -f sync/verify_ship.sh ]; then
+  echo "=== Ship Gate ==="
+  (cd "$(dirname "$0")" && bash sync/verify_ship.sh) || PASS=0
+  echo
+fi
+
+# Mac subsystem gate (wave 4) — the shipped artifact
+if [ -f mac/verify_mac.sh ]; then
+  (cd "$(dirname "$0")" && bash mac/verify_mac.sh) || PASS=0
   echo
 fi
 

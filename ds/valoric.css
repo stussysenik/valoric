@@ -83,6 +83,13 @@
   --type-mono_2: 400 9px/12px var(--type-mono);
   --type-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
   --type-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --wb-bezel-band: 2px;
+  --wb-bezel-desktop-color: #CFCFCF;
+  --wb-bezel-desktop-radius: 2px;
+  --wb-bezel-phone-color: #141414;
+  --wb-bezel-phone-radius: 12px;
+  --wb-bezel-tablet-color: #8C8C8C;
+  --wb-bezel-tablet-radius: 8px;
   --wb-ctl: 24px;
   --wb-frame-desktop-h: 900px;
   --wb-frame-desktop-w: 1440px;
@@ -90,6 +97,9 @@
   --wb-frame-phone-w: 375px;
   --wb-frame-tablet-h: 1194px;
   --wb-frame-tablet-w: 834px;
+  --wb-gutter: 24px;
+  --wb-margin-page: 24px;
+  --wb-margin-panel: 8px;
   --wb-page-design-panel1: 240px;
   --wb-page-design-panel2: 240px;
   --wb-page-design-toolbar: 40px;

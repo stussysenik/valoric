@@ -1,8 +1,9 @@
 --- serialize ---
 {"cells":[{"id":"count","init":0,"ty":"int"}],"edges":[{"dst":"cnt","fn":"show-int","slot":"text","src":"count"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"cnt","k":"text","pos":"a0"},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG"}]},"v":0}
 {"cells":[{"id":"s","init":"hi","ty":"str"},{"id":"n","init":7,"ty":"int"},{"id":"b","init":true,"ty":"bool"}],"edges":[{"dst":"t1","fn":"id-str","slot":"text","src":"s"},{"dst":"t2","fn":"show-int","slot":"text","src":"n"},{"dst":"t3","fn":"show-bool","slot":"text","src":"b"},{"dst":"put","fn":"upper","slot":"label","src":"s"}],"root":{"dir":"v","gap":"between-sections","id":"col","k":"stack","kids":[{"content":"","id":"t1","k":"text","pos":"a0"},{"content":"","id":"t2","k":"text","pos":"aG"},{"act":{"a":"set","cell":"s","to":"x"},"id":"put","k":"button","label":"","pos":"aG0"},{"act":{"a":"toggle","cell":"b"},"id":"tog","k":"button","label":"T","pos":"aGG"},{"act":{"a":"incr","cell":"n"},"id":"inc","k":"button","label":"+","pos":"aGz"},{"content":"","id":"t3","k":"text","pos":"az"},{"cell":"s","id":"in","k":"input","placeholder":"type","pos":"b0"},{"dir":"h","gap":"micro","id":"row","k":"stack","kids":[{"content":"deep","id":"t4","k":"text","pos":"a0"}],"pos":"bG"}]},"v":0}
+{"cells":[{"id":"count","init":0,"ty":"int"}],"edges":[{"dst":"cnt","fn":"show-int","slot":"text","src":"count"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"cnt","k":"text","pos":"a0","style":{"fg":"text-primary","step":"0"}},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG","style":{"bg":"grammar-soft","motion":"fast","step":"1"}}],"style":{"bg":"surface-desk","pad":"group-pad","radius":"s"}},"v":0}
 --- generated corpus ---
-corpus digest 516344356
+corpus digest 614519182
 --- refusals ---
 g1 $: unexpected end of input
 g1 cells[0]: unexpected end of input
@@ -13,7 +14,7 @@ g1 v: expected an integer, found a string
 g1 cells[0].init: float unrepresentable in ledger v0
 g1 cells[0].id: id "Count" is not [a-z][a-z0-9-]{0,63}
 g1 cells[0].ty: unknown ty "float"
-g1 root.gap: unknown gap "8"
+g1 root.gap: "8" is not a space rank; space ranks: micro, inline, within-group, group-pad, between-groups, between-sections, page
 g1 root.kids[0].k: unknown kind "table"
 g1 root.kids[1].act.a: unknown action "reset"
 g2 cells[1].id: cell "count" is already declared

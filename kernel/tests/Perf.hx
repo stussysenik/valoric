@@ -30,6 +30,8 @@ class Perf {
         case TInt: VInt(i);
         case TStr: VStr("s" + i);
         case TBool: VBool(i % 2 == 0);
+        case TList(_): VList(TInt, []);
+        case TRec(_): VRec(new Map());
       }});
     }
 
@@ -37,7 +39,7 @@ class Perf {
     var edges: Array<EdgeData> = [];
     for (i in 0...SINKS) {
       var c = cells[i % CELLS];
-      edges.push({src: c.id, fn: lam(c.ty), dst: sinks[i].id, slot: SText});
+      edges.push({src: SCell(c.id), fn: lam(c.ty), dst: sinks[i].id, slot: SText});
     }
 
     // fold the sinks into stacks of 8 until one root remains: depth 5 for 2048
@@ -63,6 +65,8 @@ class Perf {
       case TInt: FShowInt;
       case TStr: FIdStr;
       case TBool: FShowBool;
+      case TList(_): throw "perf: no list λ yet";
+      case TRec(_): throw "perf: no rec λ yet";
     }
   }
 
@@ -88,6 +92,8 @@ class Perf {
           case TInt: VInt(p + w);
           case TStr: VStr('v$p-$w');
           case TBool: VBool((p + w) % 2 == 0);
+          case TList(_): VList(TInt, []);
+          case TRec(_): VRec(new Map());
         }});
       }
       var t0 = haxe.Timer.stamp();
@@ -139,7 +145,7 @@ class Perf {
 
   static function count(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids):
+      case NStack(_, _, kids) | NEach(_, kids):
         var total = 1;
         for (k in kids) total += count({id: k.id, k: k.k});
         return total;
@@ -149,7 +155,7 @@ class Perf {
 
   static function deep(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids):
+      case NStack(_, _, kids) | NEach(_, kids):
         var max = 0;
         for (k in kids) {
           var d = deep({id: k.id, k: k.k});

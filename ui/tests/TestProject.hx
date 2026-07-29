@@ -30,6 +30,7 @@ class TestProject {
     counts();
     plain();
     logic();
+    repeater();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -74,8 +75,11 @@ class TestProject {
 
   static function grammarOnly() {
     var m = Project.stub();
-    var plain = Project.project(run(), null, VW, VH, m).frame;
-    var picked = Project.project(run(), "inc", VW, VH, m).frame;
+    var outPlain = Project.project(run(), null, VW, VH, m);
+    var plain = outPlain.frame;
+    var outPicked = Project.project(run(), "inc", VW, VH, m);
+    var pickedOver = Project.overlay(run(), outPicked.hits, "inc", null, VW, VH, m);
+    var picked = {w: VW, h: VH, cmds: outPicked.frame.cmds.concat(pickedOver.cmds)};
 
     // every command the selection added must be a grammar/ring command
     var extra = added(plain.cmds, picked.cmds);
@@ -83,7 +87,7 @@ class TestProject {
     for (c in extra) {
       var roles = rolesOf(c);
       for (r in roles)
-        assert(r == CGrammar || r == CGrammarSoft || r == CRing,
+        assert(r == CGrammar || r == CGrammarSoft || r == CRing || r == CDesk,
           'selection used ${Tok.colorName(r)} — only grammar roles may mark selection');
     }
     var names = [for (c in extra) for (r in rolesOf(c)) Tok.colorName(r)];
@@ -106,6 +110,7 @@ class TestProject {
         out;
       case DText(_, _, _, _, color): [color];
       case DLine(_, _, _, _, color): [color];
+      case DAlpha(_): [];
     }
   }
 
@@ -181,7 +186,7 @@ class TestProject {
     for (n in Project.order(rt.app)) {
       strings.push(Say.kind(n));
       strings.push(Say.val(rt, n));
-      for (r in Say.rows(rt, n)) { strings.push(r[0]); strings.push(r[1]); }
+      for (r in Say.rows(rt, n)) { strings.push(r.name); strings.push(r.val); }
     }
     // the graph's words are the same vocabulary, walked by the same law
     for (h in Project.flow(rt).vals) { strings.push(h.name); strings.push(h.v); }
@@ -243,9 +248,41 @@ class TestProject {
       case DText(_, _, _, _, _): words++;
       case DRect(_, _, _, _, fill, _, _): if (fill == CDot) lattice++;
       case DLine(_, _, _, _, _):
+      case DAlpha(_):
     }
     assert(words == 0, "an empty document draws no word in the graph");
     assert(lattice > 0, "an empty document draws the lattice it is built on");
     assert(g.w == VW && g.h == VH, "the graph is the viewport it was given");
+  }
+
+  static function item(k: String, title: String): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(k));
+    m.set("title", VStr(title));
+    return VRec(m);
+  }
+
+  static function repeated(items: Array<Val>): App {
+    var elem = TRec([{name: "key", ty: TStr}, {name: "title", ty: TStr}]);
+    return {
+      v: 0,
+      cells: [{id: "todos", ty: TList(elem), init: VList(elem, items)}],
+      edges: [{src: SField("title"), fn: FIdStr, dst: "row", slot: SText}],
+      root: {id: "each", k: NEach("todos", [{id: "row", pos: "a0", k: NText("")}])}
+    };
+  }
+
+  static function repeater() {
+    var rt = Eval.init(repeated([item("a", "one"), item("b", "two"), item("c", "three")]));
+    var out = Project.project(rt, null, VW, VH, Project.stub());
+    var ids = [for (h in out.hits) (h.id : String)];
+    assert(ids.indexOf("row__a") >= 0 && ids.indexOf("row__b") >= 0 && ids.indexOf("row__c") >= 0,
+      "repeater hit ids are scoped by item key");
+    var frame = Frame.ser(out.frame);
+    assert(frame.indexOf('"s":"one"') > 0 && frame.indexOf('"s":"two"') > 0 && frame.indexOf('"s":"three"') > 0,
+      "repeater projects each field-fed child");
+
+    var empty = Project.project(Eval.init(repeated([])), null, VW, VH, Project.stub());
+    assert(empty.hits.length == 1, "empty repeater exposes only the repeater itself");
   }
 }

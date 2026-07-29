@@ -15,26 +15,26 @@ written last because it measures everything above it.
 
 ## 1. Composite types
 
-- [ ] 1.1 Add `Field = {name: String, ty: Ty}` and the constructors `TList(of: Ty)` / `TRec(fields: Array<Field>)` to `Ty` in `kernel/ir/Ir.hx`. Fix every non-exhaustive `switch` the compiler names. Test: existing `ir_*` gates still green, zero fixture lines removed.
-- [ ] 1.2 Canonical serialization for both constructors; `TRec` fields sorted by `name` ascending before writing. Test: two records authored in different field order serialize byte-identically.
-- [ ] 1.3 `MAX_DEPTH = 4` as a named constant, measured as composite constructors on a root-to-leaf path; gate 1 refuses over-deep types with a path-qualified message naming measured depth and bound. Test: depth 4 parses, depth 5 refuses by exact message, refusal names the path.
+- [x] 1.1 Add `Field = {name: String, ty: Ty}` and the constructors `TList(of: Ty)` / `TRec(fields: Array<Field>)` to `Ty` in `kernel/ir/Ir.hx`. Fix every non-exhaustive `switch` the compiler names. Test: existing `ir_*` gates still green, zero fixture lines removed.
+- [x] 1.2 Canonical serialization for both constructors; `TRec` fields sorted by `name` ascending before writing. Test: two records authored in different field order serialize byte-identically.
+- [x] 1.3 `MAX_DEPTH = 4` as a named constant, measured as composite constructors on a root-to-leaf path; gate 1 refuses over-deep types with a path-qualified message naming measured depth and bound. Test: depth 4 parses, depth 5 refuses by exact message, refusal names the path.
 
 ## 2. Composite values
 
-- [ ] 2.1 Add `VList(of: Ty, items: Array<Val>)` and `VRec(fields: Map<String, Val>)` to `Val`. Test: `tyOf` is total — an empty `VList` returns its declared type without inspecting items.
-- [ ] 2.2 Gate 2 checks every item against the list's declared element type. Test: a `VStr` inside a `VList(of: TInt)` refuses with a message naming the item position, declared type and found type.
-- [ ] 2.3 Deep-copy and equality over composites, respecting the depth bound. Test: copy is structural (mutating the copy leaves the original byte-identical) and terminates at the bound.
+- [x] 2.1 Add `VList(of: Ty, items: Array<Val>)` and `VRec(fields: Map<String, Val>)` to `Val`. Test: `tyOf` is total — an empty `VList` returns its declared type without inspecting items.
+- [x] 2.2 Gate 2 checks every item against the list's declared element type. Test: a `VStr` inside a `VList(of: TInt)` refuses with a message naming the item position, declared type and found type.
+- [x] 2.3 Deep-copy and equality over composites, respecting the depth bound. Test: copy is structural (mutating the copy leaves the original byte-identical) and terminates at the bound.
 
 ## 3. Key identity
 
-- [ ] 3.1 Reserve the field name `key` (type `TStr`) on records used as list elements. Gate 2 refuses a list of records lacking it. Test: keyless element list refuses, naming the list path and the missing reserved field.
-- [ ] 3.2 Gate 2 refuses duplicate keys within one list, naming the key and both positions. Test: duplicate refuses; two equal keys in *different* lists are accepted.
-- [ ] 3.3 Prove list order is meaning: round-trip preserves authored order and never sorts by key. Test: items keyed `c, a, b` survive serialize→parse in that order.
+- [x] 3.1 Reserve the field name `key` (type `TStr`) on records used as list elements. Gate 2 refuses a list of records lacking it. Test: keyless element list refuses, naming the list path and the missing reserved field.
+- [x] 3.2 Gate 2 refuses duplicate keys within one list, naming the key and both positions. Test: duplicate refuses; two equal keys in *different* lists are accepted.
+- [x] 3.3 Prove list order is meaning: round-trip preserves authored order and never sorts by key. Test: items keyed `c, a, b` survive serialize→parse in that order.
 
 ## 4. Addressing
 
-- [ ] 4.1 Add `PKey(k: String)` and `PField(name: String)` to the path step enum. Test: a compile-time exhaustiveness test proves no positional/index step constructor exists anywhere in the algebra.
-- [ ] 4.2 Path resolution returns an option; `PKey` on an absent key resolves to none with no positional fallback and no exception. Test: absent key → none; resolution after an unrelated item is dropped still finds the same item.
+- [x] 4.1 Add `PKey(k: String)` and `PField(name: String)` to the path step enum. Test: a compile-time exhaustiveness test proves no positional/index step constructor exists anywhere in the algebra.
+- [x] 4.2 Path resolution returns an option; `PKey` on an absent key resolves to none with no positional fallback and no exception. Test: absent key → none; resolution after an unrelated item is dropped still finds the same item.
 
 ## 5. The repeater
 
@@ -51,9 +51,9 @@ written last because it measures everything above it.
 
 ## 7. Typing rules
 
-- [ ] 7.1 Replace `sig(f)` with a total `check(f: Fn, inn: Ty): Checked` returning an output type or a refusal. Test: `check` is total — an exhaustiveness test covers every `Fn` × representative `Ty`, with no exception path.
-- [ ] 7.2 Add `FCount` and `FProject(field)`. Test: count over any `TList` types to `TInt`; count over `TInt` refuses; projecting an absent field refuses naming the missing field and listing the fields the record carries.
-- [ ] 7.3 Add `FSort(field, dir)` and `FFilter(pred)` with a closed predicate whose operand is a literal or a cell. Test: sort is stable and total; a predicate over an absent field refuses.
+- [x] 7.1 Replace `sig(f)` with a total `check(f: Fn, inn: Ty): Checked` returning an output type or a refusal. Test: `check` is total — an exhaustiveness test covers every `Fn` × representative `Ty`, with no exception path.
+- [x] 7.2 Add `FCount` and `FProject(field)`. Test: count over any `TList` types to `TInt`; count over `TInt` refuses; projecting an absent field refuses naming the missing field and listing the fields the record carries.
+- [x] 7.3 Add `FSort(field, dir)` and `FFilter(pred)` with a closed predicate whose operand is a literal or a cell. Test: sort is stable and total; a predicate over an absent field refuses.
 - [ ] 7.4 A predicate cell joins the edge's dependency set and the topological order consumes the full set. Test: one action writing both the list cell and the predicate cell renders the view exactly once, from post-write values — no frame shows the stale-predicate filtering.
 - [ ] 7.5 Gate 2 refuses a predicate cycle, naming participants in encounter order. Test: a predicate derived from the edge it constrains refuses by exact message.
 

@@ -36,6 +36,7 @@ echo "--- negative compile ---"
 neg_test "NegId"
 neg_test "NegFloat"
 neg_test "NegVal"
+neg_test "NegStep"
 echo
 
 run_test "ir types"      "tests.TestIr"
@@ -44,6 +45,7 @@ run_test "parse"         "tests.TestParse"
 run_test "repair"        "tests.TestRepair"
 run_test "eval"          "tests.TestEval"
 run_test "interactions"  "tests.TestAct"
+run_test "todos"         "tests.TestTodos"
 
 # Dual-target byte parity: serialization, every refusal rendering, and the
 # scripted 20-step trace must be identical on C++ and JS, and equal the golden.
@@ -114,12 +116,16 @@ echo "NOT PROVEN: behavior parity vs reference/ir-experiment — pinned at b42e9
 echo "            irVersion 0.1 IR is a different, larger algebra (themes, screens, intents,"
 echo "            derived state, floats, hex colours). Byte parity is not defined between the"
 echo "            two schemas; only refusal-category parity is (see kernel NOTES.md N7)."
-echo "NOT PROVEN: full component vocabulary (4 node kinds, 4 lambdas, 2 slots only)"
+echo "NOT PROVEN: full component vocabulary (4 node kinds, 8 lambdas, 2 slots only)"
 echo "NOT PROVEN: golem integration (repair seam exercised by stubs only)"
 echo "NOT PROVEN: js pulse latency under a real browser event loop"
 echo "NOT PROVEN: exhaustiveness law under future enum growth (human review)"
 echo "NOT PROVEN: structural sharing (snapshots copy their cell and slot maps)"
-echo "NOT PROVEN: edge output-vs-slot type check (vacuous while every λ yields str)"
+echo "NOT PROVEN: a collection λ evaluating — count yields int and project/sort/filter yield"
+echo "            lists, so gate 2 refuses every edge carrying one and none reaches eval;"
+echo "            project/sort/filter also carry payloads and have no wire form yet. Both"
+echo "            wait on the repeater (data 5). The output-vs-slot check itself is now"
+echo "            non-vacuous and proven in tests.TestParse."
 echo
 
 if [ "$PASS" -eq 1 ]; then

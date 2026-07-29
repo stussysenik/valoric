@@ -1,6 +1,9 @@
 package tests;
 
+import haxe.ds.Option;
 import kernel.ir.Ir;
+import kernel.scale.Scale;
+import kernel.scale.Scale.Style;
 
 // Seeded generator of valid apps. Every draw is a 32-bit xorshift so the
 // sequence is byte-identical on every target (canon 21: seeded determinism).
@@ -49,6 +52,12 @@ class Gen {
       case TInt: VInt(next(1000) - 500);
       case TStr: VStr("s" + next(1000));
       case TBool: VBool(next(2) == 0);
+      case TList(of): VList(of, []);
+      case TRec(fields): {
+        var m = new Map<String, Val>();
+        for (f in fields) m.set(f.name, init(f.ty));
+        VRec(m);
+      }
     }
   }
 
@@ -61,14 +70,16 @@ class Gen {
     var id = "n" + (nid++);
     if (depth <= 0 || next(3) == 0) return leaf(id);
     var kids = [for (i in 0...(1 + next(3))) treeEntry(depth - 1)];
-    return {id: id, k: NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids)};
+    var k = NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+    return {id: id, k: k, style: style(k)};
   }
 
   function treeEntry(depth: Int): ChildEntry {
     var id = "n" + (nid++);
     if (depth <= 0 || next(3) == 0) return leafEntry(id);
     var kids = [for (i in 0...(1 + next(3))) treeEntry(depth - 1)];
-    return {id: id, pos: pos(), k: NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids)};
+    var k = NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+    return {id: id, pos: pos(), k: k, style: style(k)};
   }
 
   function leafEntry(id: String): ChildEntry {
@@ -83,7 +94,31 @@ class Gen {
       default:
         NInput(strCell, "p" + next(100));
     };
-    return {id: id, pos: pos(), k: k};
+    return {id: id, pos: pos(), k: k, style: style(k)};
+  }
+
+  // Applicability-lawful styles: bg/pad/radius everywhere, fg/step on
+  // text-bearing kinds, motion on interactive kinds. Half the nodes bare.
+  function style(k: NodeKind): Style {
+    if (next(2) == 0) return {};
+    var s: Style = {};
+    if (next(3) == 0) s.bg = Some(PRole(Scale.roles[next(10)]));
+    if (next(3) == 0) s.pad = Some(Ir.ranks[next(7)]);
+    if (next(3) == 0) s.radius = Some(Scale.radii[next(4)]);
+    switch k {
+      case NText(_) | NButton(_, _) | NInput(_, _):
+        if (next(3) == 0) s.fg = Some(PRole(Scale.roles[next(10)]));
+        if (next(3) == 0) s.step = Some(Scale.steps[next(10)]);
+      case NStack(_, _, _):
+      case NEach(_, _):
+    }
+    switch k {
+      case NButton(_, _) | NInput(_, _):
+        if (next(3) == 0) s.motion = Some(Scale.motions[next(3)]);
+      case NStack(_, _, _) | NText(_):
+      case NEach(_, _):
+    }
+    return s;
   }
 
   var posCtr = 0;
@@ -104,16 +139,17 @@ class Gen {
 
   function leaf(id: String): Node {
     var strCell = pick(TStr);
-    return switch next(strCell == null ? 2 : 3) {
+    var k = switch next(strCell == null ? 2 : 3) {
       case 0:
         texts.push(id);
-        {id: id, k: NText("t" + next(100))};
+        NText("t" + next(100));
       case 1:
         buttons.push(id);
-        {id: id, k: NButton("b" + next(100), act())};
+        NButton("b" + next(100), act());
       default:
-        {id: id, k: NInput(strCell, "p" + next(100))};
-    }
+        NInput(strCell, "p" + next(100));
+    };
+    return {id: id, k: k, style: style(k)};
   }
 
   // The action must fit the cell it writes: toggle needs bool, incr needs int.
@@ -122,9 +158,11 @@ class Gen {
     var cell = pick(t);
     if (cell == null) return act();
     return switch t {
-      case TBool: next(2) == 0 ? AToggle(cell) : ASet(cell, VBool(next(2) == 0));
+      case TBool: next(2) == 0 ? AToggle({root: cell, steps: []}) : ASet(cell, VBool(next(2) == 0));
       case TInt: next(2) == 0 ? AIncr(cell) : ASet(cell, VInt(next(1000) - 500));
       case TStr: ASet(cell, VStr("v" + next(1000)));
+      case TList(_): throw "generator cannot act on a list cell";
+      case TRec(_): throw "generator cannot act on a record cell";
     }
   }
 
@@ -137,12 +175,20 @@ class Gen {
         var src = pick(Ir.tys[next(3)]);
         if (src == null) continue;
         var ty = cellTy(src);
-        var fns = [for (f in Ir.fns) if (Ir.sig(f).inn == ty && Ir.sig(f).outt == Ir.slotTy(seat.slot)) f];
+        var fns = [for (f in Ir.fns) if (fits(f, ty, seat.slot)) f];
         if (fns.length == 0) continue;
-        out.push({src: src, fn: fns[next(fns.length)], dst: id, slot: seat.slot});
+        out.push({src: SCell(src), fn: fns[next(fns.length)], dst: id, slot: seat.slot});
       }
     }
     return out;
+  }
+
+  // A λ fits a seat when it types against the source and lands in the slot.
+  static function fits(f: Fn, ty: Ty, slot: Slot): Bool {
+    return switch Ir.check(f, ty) {
+      case COk(outt): Ir.eqTy(outt, Ir.slotTy(slot));
+      case CRefusal(_): false;
+    }
   }
 
   function cellTy(id: String): Ty {

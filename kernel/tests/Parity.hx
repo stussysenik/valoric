@@ -21,6 +21,7 @@ class Parity {
     say("--- serialize ---");
     say(Ser.serializeApp(Fix.counter()));
     say(Ser.serializeApp(Fix.kitchen()));
+    say(Ser.serializeApp(Fix.styled()));
 
     say("--- generated corpus ---");
     var g = new Gen(12345);
@@ -77,19 +78,19 @@ class Parity {
     out.push(refuse(Ser.serializeApp(mism)));
 
     var dangling = Fix.counter();
-    dangling.edges[0].src = "missing";
+    dangling.edges[0].src = SCell("missing");
     out.push(refuse(Ser.serializeApp(dangling)));
 
     var illTyped: App = {
       v: 0,
       cells: [{id: "name", ty: TStr, init: VStr("ada")}],
-      edges: [{src: "name", fn: FShowInt, dst: "t", slot: SText}],
+      edges: [{src: SCell("name"), fn: FShowInt, dst: "t", slot: SText}],
       root: {id: "t", k: NText("")}
     };
     out.push(refuse(Ser.serializeApp(illTyped)));
 
     var twoWriters = Fix.counter();
-    twoWriters.edges.push({src: "count", fn: FShowInt, dst: "cnt", slot: SText});
+    twoWriters.edges.push({src: SCell("count"), fn: FShowInt, dst: "cnt", slot: SText});
     out.push(refuse(Ser.serializeApp(twoWriters)));
 
     var badSlot = Fix.counter();
@@ -101,6 +102,7 @@ class Parity {
       case NStack(d, g, kids):
         kids[6] = {id: "in", pos: "b0", k: NInput("n", "type")};
         badInput.root.k = NStack(d, g, kids);
+      case NEach(_, kids):
       case NText(_) | NButton(_, _) | NInput(_, _):
     }
     out.push(refuse(Ser.serializeApp(badInput)));

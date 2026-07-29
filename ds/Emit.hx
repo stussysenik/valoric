@@ -62,7 +62,7 @@ class Emit {
 			lines.push('  --semantic-$k: var(--${Reflect.field(semantic, k)});');
 
 		var wb = Reflect.field(data, "workbench");
-		for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "popover", "preview"])
+		for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "popover", "preview", "gutter"])
 			lines.push('  --wb-$k: ${Reflect.field(wb, k)}px;');
 
 		for (b in ["side-dock", "slot"]) {
@@ -75,6 +75,10 @@ class Emit {
 		var rail = Reflect.field(wb, "rail");
 		lines.push('  --wb-rail: ${Reflect.field(rail, "default")}px;');
 		lines.push('  --wb-rail-icon-only: ${Reflect.field(rail, "icon-only")}px;');
+
+		var margin = Reflect.field(wb, "margin");
+		lines.push('  --wb-margin-page: ${Reflect.field(margin, "page")}px;');
+		lines.push('  --wb-margin-panel: ${Reflect.field(margin, "panel")}px;');
 
 		var page = Reflect.field(wb, "page");
 		for (p in ["design", "logic", "motion"]) {
@@ -89,6 +93,14 @@ class Emit {
 			var fo = Reflect.field(frame, f);
 			lines.push('  --wb-frame-$f-w: ${Reflect.field(fo, "w")}px;');
 			lines.push('  --wb-frame-$f-h: ${Reflect.field(fo, "h")}px;');
+		}
+
+		var bezel = Reflect.field(wb, "bezel");
+		lines.push('  --wb-bezel-band: ${Reflect.field(bezel, "band")}px;');
+		for (f in ["phone", "tablet", "desktop"]) {
+			var bo = Reflect.field(bezel, f);
+			lines.push('  --wb-bezel-$f-radius: ${Reflect.field(bo, "radius")}px;');
+			lines.push('  --wb-bezel-$f-color: ${Reflect.field(bo, "color")};');
 		}
 
 		var timeline = Reflect.field(wb, "timeline");

@@ -9,23 +9,23 @@ Never commit or stage. If the spec is ambiguous, write the question to
 it. Public hosting is USER-GATED: no task below touches a domain, provider,
 TLS, or billing; loopback is the complete deliverable.
 
-- [ ] 1. `sync/Wire.hx` — the five closed wire records (`Offer`, `OfferAck`,
+- [x] 1. `sync/Wire.hx` — the five closed wire records (`Offer`, `OfferAck`,
       `Send`, `SendAck`, `Pack`) over the ledger's canonical values;
       serializer and parser with path-qualified refusals, all bytes through
       `kernel/canonical/Canonical.hx`. Test: property round-trip byte
       identity (≥1000 cases), unknown-key refusal, float refusal,
       vector-clock-shape refusal. Runs on `--interp`, `--js`, `--cpp`.
-- [ ] 2. `sync/Store.hx` — creation-id derivation (genesis hash; zero/multi
+- [x] 2. `sync/Store.hx` — creation-id derivation (genesis hash; zero/multi
       root refusal), reachability walk, need-set as reachable difference.
       Pure, no I/O, no HTTP. Test: only-the-divergent-suffix property, id
       stability.
-- [ ] 3. `sync/Store.hx` — verified append: recompute op ids and version
+- [x] 3. `sync/Store.hx` — verified append: recompute op ids and version
       hashes, closure invariant (parents, ops, event ranges), arrival-order
       append into a three-file ledger, already-present ⇒ byte no-op. Test:
       orphan refusal, tamper refusal, idempotent re-append byte-compare,
       `kernel.ledger.Ledger` reads the store directly with no `sync` module
       on the classpath.
-- [ ] 4. `sync/Http.hx` — the minimal HTTP/1.1 surface over `sys.net.Socket`:
+- [x] 4. `sync/Http.hx` — the minimal HTTP/1.1 surface over `sys.net.Socket`:
       request line + headers to CRLFCRLF, exact `Content-Length` body read
       with a byte ceiling, response with `Content-Length` and
       `Connection: close`, closed method/path set, 404 naming the set, 413

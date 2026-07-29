@@ -18,7 +18,7 @@ echo "=== Layout Gate ==="
 
 # 1 — Language set. Haxe builds the product, sh orchestrates. A new extension
 # here is a new language in the stack and must be a decision, not a drive-by.
-ALLOWED='hx sh md mdx json yaml html css txt ir out log kdl hxml py'
+ALLOWED='hx sh md mdx json yaml html css txt ir out log kdl hxml py m'
 bad=''
 for f in $(git ls-files); do
   case "$f" in
@@ -35,17 +35,29 @@ done
 # 2 — Python is legacy, not policy. The list is the whole debt, by name.
 # ui/tests/audit.py — 549 lines, three call sites in ui/verify_canvas.sh.
 # Migration to Haxe is an open task; until then it is admitted here explicitly
-# so the debt is counted rather than assumed.
+# so the debt is counted rather than assumed. Untracked .py files are also
+# caught — clutter does not become debt by being uncommitted.
 PY_OK='ui/tests/audit.py'
-for f in $(git ls-files '*.py'); do
+for f in $(git ls-files '*.py'; git ls-files --others --exclude-standard '*.py'); do
   case " $PY_OK " in
     *" $f "*) ok "python exception (recorded): $f" ;;
     *) say "python outside the recorded exceptions: $f — port it to Haxe" ;;
   esac
 done
 
+# 2b — Objective-C is a boundary, not a language in the stack (D63). It exists
+# only where Cocoa must be spoken to, and the gate is what keeps that true: an
+# .m file anywhere but mac/ means the boundary has started to spread.
+for f in $(git ls-files '*.m'; git ls-files --others --exclude-standard '*.m'); do
+  case "$f" in
+    mac/*) ok "platform boundary (D63): $f" ;;
+    *) say "Objective-C outside mac/: $f — the boundary is mac/ only" ;;
+  esac
+done
+
 # 3 — Root is two entry points and the files that must sit beside them.
-ROOT_OK='.gitignore .gitmodules CLAUDE.md README.md build.hxml status.sh verify.sh'
+# GEMINI.md and CLAUDE.md are agent-instruction files that must sit at root.
+ROOT_OK='.gitignore .gitmodules CLAUDE.md GEMINI.md README.md build.hxml status.sh verify.sh'
 stray=''
 for f in $(git ls-files | grep -v '/'); do
   case " $ROOT_OK " in
@@ -53,12 +65,22 @@ for f in $(git ls-files | grep -v '/'); do
     *) stray="$stray $f" ;;
   esac
 done
-[ -z "$stray" ] && ok "root: entry points only" \
+# Also catch untracked files at root — they are clutter until committed.
+# Respect ROOT_OK: anything that would be allowed when tracked is also
+# allowed untracked (e.g. GEMINI.md before its first commit).
+for f in $(git ls-files --others --exclude-standard | grep -v '/'); do
+  case " $ROOT_OK " in *" $f "*) continue ;; esac
+  case "$f" in
+    .*) ;;  # dotfiles are allowed untracked (editor swap, personal config)
+    *) stray="$stray $f" ;;
+  esac
+done
+[ -z "$stray" ] && ok "root: entry points only, no untracked clutter" \
                 || say "root is entry points only; these belong elsewhere:$stray"
 
 # 4 — Script names are short and imperative. A new name is added here on
 # purpose, which is the point: the registry is the review.
-NAME='^(verify(_[a-z0-9]+)?|lint|serve|night|dispatcher|timeline|status)\.sh$'
+NAME='^(verify(_[a-z0-9]+)?|lint|serve|run|night|dispatcher|timeline|status)\.sh$'
 for f in $(git ls-files '*.sh'); do
   b=$(basename "$f")
   echo "$b" | grep -Eq "$NAME" || say "script name off convention: $f"

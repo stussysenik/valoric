@@ -49,13 +49,37 @@ class TestDag {
     var vC = new Version("C", ["B"], [op3.id]);
     var versions = [vA, vB, vC];
 
-    // Commit a new version from B → should create sibling D
+    // Commit a new version from B → a sibling of C, named by its own hash
     var op4 = makeOp("set_x", "x", JsonValue.nullV(), JsonValue.intV(42));
-    var commitResult = Ledger.commit("B", versions, [op4], "D");
-    assert(commitResult.version.v == "D", 'commit creates version D: ${commitResult.version.v}');
-    assert(commitResult.head == "D", 'head moves to D: ${commitResult.head}');
-    assert(commitResult.version.parents.length == 1, 'D has 1 parent');
-    assert(commitResult.version.parents[0] == "B", 'D parent is B');
+    var commitResult = Ledger.commit("B", [op4]);
+    var d = commitResult.version;
+    assert(commitResult.head == d.v, 'head moves to the new version: ${commitResult.head}');
+    assert(d.parents.length == 1, 'D has 1 parent');
+    assert(d.parents[0] == "B", 'D parent is B');
+
+    trace("=== a version is named by its own hash ===");
+    assert(d.v == Ledger.vhash(d), 'the name equals the recomputed hash: ${d.v}');
+    assert(d.v.length == 64, 'the name is a sha-256 hex digest');
+    assert(d.v == Ledger.vhash(new Version("zzz", d.parents, d.ops)),
+           'the carried v field does not feed its own hash');
+    var counter = ~/^v[0-9]+$/;
+    assert(!counter.match(d.v), 'the name is not a counter: ${d.v}');
+    // Tampering with the ops list moves the name, which is what the sync
+    // store's `.v: hash mismatch` refusal reads.
+    assert(Ledger.vhash(new Version(d.v, d.parents, [op1.id])) != d.v,
+           'a tampered ops list no longer recomputes to the carried name');
+
+    trace("=== genesis is a root, and history names itself ===");
+    var g1 = Ledger.commit("", [op1]);
+    assert(g1.version.parents.length == 0, 'an empty head commits a parentless root');
+    var g2 = Ledger.commit("", [op1]);
+    assert(g1.version.toString() == g2.version.toString(),
+           'two commits of the same history from genesis are byte-identical');
+    var chain1 = Ledger.commit(g1.head, [op2]);
+    var chain2 = Ledger.commit(g2.head, [op2]);
+    assert(chain1.head == chain2.head, 'the name is transitive through parents');
+    assert(Ledger.commit(g1.head, [op3]).head != chain1.head,
+           'a different op yields a different name');
 
     trace("=== C is untouched ===");
     assert(vC.v == "C", 'C still exists: ${vC.v}');

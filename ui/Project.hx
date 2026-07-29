@@ -71,6 +71,42 @@ class Project {
     return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
   }
 
+  public static function overlay(rt: Rt, hits: Array<Hit>, sel: Null<NodeId>, drag: Null<{id: String, px: Int, py: Int}>, vw: Int, vh: Int, m: Measure): Frame {
+    var cmds: Array<DrawCmd> = [];
+    if (sel != null) {
+      for (h in hits) {
+        if ((h.id : String) == (sel : String)) {
+          var o = Tok.space(Micro);
+          cmds.push(DRect(h.x - o, h.y - o, h.w + o * 2, h.h + o * 2, CGrammarSoft, CRing, RS));
+          
+          var hw = 8;
+          var hw2 = 4;
+          var hx = [h.x - o, h.x + h.w/2, h.x + h.w + o];
+          var hy = [h.y - o, h.y + h.h/2, h.y + h.h + o];
+          for (i in 0...3) {
+            for (j in 0...3) {
+              if (i == 1 && j == 1) continue;
+              cmds.push(DRect(Std.int(hx[i]) - hw2, Std.int(hy[j]) - hw2, hw, hw, CDesk, CGrammar, RNone));
+            }
+          }
+          break;
+        }
+      }
+    }
+    if (drag != null) {
+      var n = null;
+      var all = order(rt.app);
+      for (x in all) if ((x.id : String) == drag.id) { n = x; break; }
+      if (n != null) {
+        cmds.push(DAlpha(true));
+        var l = lay(rt, n, drag.px, drag.py, m);
+        paint(rt, cmds, l, null);
+        cmds.push(DAlpha(false));
+      }
+    }
+    return {w: vw, h: vh, cmds: cmds};
+  }
+
   // --- logic --------------------------------------------------------------
 
   // A part enters the graph by touching a value, never by existing: the shape
@@ -98,7 +134,8 @@ class Project {
 
     for (n in order(rt.app)) {
       var writes: Null<CellId> = switch n.k {
-        case NButton(_, ASet(c, _)) | NButton(_, AToggle(c)) | NButton(_, AIncr(c)): c;
+        case NButton(_, ASet(c, _)) | NButton(_, AIncr(c)): c;
+        case NButton(_, AToggle(p)): p.root;
         case NInput(c, _): c;
         case _: null;
       }
@@ -108,8 +145,12 @@ class Project {
       }
       for (e in rt.app.edges) {
         if ((e.dst : String) != (n.id : String)) continue;
-        var i = held(e.src);
-        if (i >= 0) wires.push({v: i, p: seat(n), into: true});
+        switch e.src {
+          case SCell(id):
+            var i = held(id);
+            if (i >= 0) wires.push({v: i, p: seat(n), into: true});
+          case SField(_):
+        }
       }
     }
     return {vals: vals, parts: parts, wires: wires};
@@ -192,10 +233,11 @@ class Project {
         live != null ? live : label;
       case NInput(_, placeholder): placeholder;
       case NStack(_, _, _): "";
+      case NEach(_, _): "";
     }
   }
 
-  static function lay(rt: Rt, n: Node, x: Int, y: Int, m: Measure): Lay {
+  static function lay(rt: Rt, n: Node, x: Int, y: Int, m: Measure, ?item: Val): Lay {
     return switch n.k {
       case NStack(dir, gap, kids):
         var g = Tok.space(gap);
@@ -207,8 +249,8 @@ class Project {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         for (k in sorted) {
-          var kn: Node = {id: k.id, k: k.k};
-          var l = lay(rt, kn, cx, cy, m);
+          var kn: Node = item == null ? {id: k.id, k: k.k} : nodeFor(rt, k, item);
+          var l = lay(rt, kn, cx, cy, m, item);
           laid.push(l);
           switch dir {
             case DH:
@@ -249,18 +291,82 @@ class Project {
           h: Tok.line(TrBody) + pady * 2,
           kids: []
         } : Lay);
+
+      case NEach(src, kids):
+        var laid: Array<Lay> = [];
+        var cx = x;
+        var cy = y;
+        var w = 0;
+        var h = 0;
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        for (item in eachItems(rt, src)) {
+          for (k in sorted) {
+            var l = lay(rt, nodeFor(rt, k, item), cx, cy, m, item);
+            laid.push(l);
+            cy += l.h;
+            h = cy - y;
+            w = Std.int(Math.max(w, l.w));
+          }
+        }
+        ({n: n, x: x, y: y, w: w, h: h, kids: laid} : Lay);
     }
+  }
+
+  static function keyOf(item: Val): String {
+    return switch Ir.resolve(item, [PField("key")]) { case VStr(k): k; case _: "?"; };
+  }
+
+  static function eachItems(rt: Rt, src: CellId): Array<Val> {
+    return switch Eval.cellVal(rt, src) { case VList(_, items): items; case _: []; }
+  }
+
+  static function fieldText(rt: Rt, id: NodeId, slot: Slot, item: Null<Val>): Null<String> {
+    if (item == null) return null;
+    for (e in rt.app.edges) {
+      if ((e.dst : String) != (id : String) || e.slot != slot) continue;
+      switch e.src {
+        case SField(name):
+          var v = Ir.resolve(item, [PField(name)]);
+          return v == null ? null : fieldLam(e.fn, v);
+        case SCell(_):
+      }
+    }
+    return null;
+  }
+
+  static function fieldLam(f: Fn, v: Val): String {
+    return switch [f, v] {
+      case [FIdStr, VStr(s)]: s;
+      case [FUpper, VStr(s)]: s.toUpperCase();
+      case [FShowInt, VInt(i)]: Std.string(i);
+      case [FShowBool, VBool(b)]: b ? "true" : "false";
+      case _: "";
+    }
+  }
+
+  static function itemText(rt: Rt, id: NodeId, slot: Slot, fallback: String, item: Null<Val>): String {
+    var local = fieldText(rt, id, slot, item);
+    if (local != null) return local;
+    var live = Eval.slotVal(rt, id, slot);
+    return live != null ? live : fallback;
+  }
+
+  static function nodeFor(rt: Rt, e: ChildEntry, item: Val): Node {
+    var id: NodeId = Ir.scopeId(e.id, keyOf(item));
+    var k = switch e.k {
+      case NText(content): NText(itemText(rt, e.id, SText, content, item));
+      case NButton(label, act): NButton(itemText(rt, e.id, SLabel, label, item), act);
+      case NStack(dir, gap, kids): NStack(dir, gap, kids);
+      case NInput(cell, placeholder): NInput(cell, placeholder);
+      case NEach(src, kids): NEach(src, kids);
+    };
+    return {id: id, k: k};
   }
 
   // --- painting -----------------------------------------------------------
 
   static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>): Void {
-    if (isSel(l, sel)) {
-      // wash first: it sits under the node it marks, never over it
-      var o = Tok.space(Micro);
-      cmds.push(DRect(l.x - o, l.y - o, l.w + o * 2, l.h + o * 2,
-        CGrammarSoft, CGrammar, RS));
-    }
     switch l.n.k {
       case NStack(_, _, _):
         for (k in l.kids) paint(rt, cmds, k, sel);
@@ -277,6 +383,9 @@ class Project {
         cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RS));
         cmds.push(DText(l.x + Tok.space(GroupPad),
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+
+      case NEach(_, _):
+        for (k in l.kids) paint(rt, cmds, k, sel);
     }
     if (isSel(l, sel)) {
       // ring last: selection is the topmost thing on the stage
@@ -335,7 +444,7 @@ class Project {
   static function walk(n: Node, out: Array<Node>): Void {
     out.push(n);
     switch n.k {
-      case NStack(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -345,7 +454,7 @@ class Project {
   static function walkEntry(e: ChildEntry, out: Array<Node>): Void {
     out.push({id: e.id, k: e.k});
     switch e.k {
-      case NStack(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -358,6 +467,7 @@ class Project {
       case NStack(_, _, _): false;
       case NText(_): false;
       case NInput(_, _): false;
+      case NEach(_, _): false;
     }
   }
 
@@ -388,6 +498,7 @@ class Say {
       case NText(_): "Label";
       case NButton(_, _): "Button";
       case NInput(_, _): "Field";
+      case NEach(_, _): "Each";
     }
   }
 
@@ -395,42 +506,64 @@ class Say {
   public static function val(rt: Rt, n: Node): String {
     return switch n.k {
       case NStack(_, _, kids): Std.string(kids.length);
+      case NEach(_, kids): Std.string(kids.length);
       case NText(_) | NButton(_, _) | NInput(_, _): clip(Project.textOf(rt, n));
     }
   }
 
   // Inspector contents: [label, value] pairs, in a fixed order per kind.
-  public static function rows(rt: Rt, n: Node): Array<Array<String>> {
+  public static function rows(rt: Rt, n: Node): Array<{name: String, val: String, kind: String, ?opts: Array<String>}> {
     return switch n.k {
       case NStack(dir, gap, kids): [
-        ["Axis", dir == DV ? "Vertical" : "Horizontal"],
-        ["Gap", Std.string(Tok.space(gap))],
-        ["Items", Std.string(kids.length)]
+        {name: "Axis", val: dir == DV ? "Vertical" : "Horizontal", kind: "enum", opts: ["Vertical", "Horizontal"]},
+        {name: "Gap", val: kernel.ir.Ir.rankName(gap), kind: "enum",
+         opts: [for (r in kernel.ir.Ir.ranks) kernel.ir.Ir.rankName(r)]},
+        {name: "Items", val: Std.string(kids.length), kind: "readonly"}
       ];
-      case NText(_):
+      // A text an edge writes is not the node's to be told: the pulse would
+      // put the cell's value back over anything typed here, so the row reads
+      // what the part shows and offers no field. Otherwise the row IS the
+      // authored string — whole, never clipped, since the field commits what
+      // it holds and a clipped value would commit the ellipsis.
+      case NText(content):
         var src = feeds(rt, n.id, SText);
-        var out = [["Text", clip(Project.textOf(rt, n))]];
-        if (src != null) out.push(["Source", thing(rt, src)]);
+        var out: Array<{name: String, val: String, kind: String, ?opts: Array<String>}> = [
+          src == null
+            ? {name: "Text", val: content, kind: "string"}
+            : {name: "Text", val: clip(Project.textOf(rt, n)), kind: "readonly"}
+        ];
+        if (src != null) out.push({name: "Source", val: thing(rt, src), kind: "readonly"});
         out;
-      case NButton(_, act): [
-        ["Text", clip(Project.textOf(rt, n))],
-        ["Press", does(rt, act)]
-      ];
+      case NButton(label, act):
+        var src = feeds(rt, n.id, SLabel);
+        var out: Array<{name: String, val: String, kind: String, ?opts: Array<String>}> = [
+          src == null
+            ? {name: "Text", val: label, kind: "string"}
+            : {name: "Text", val: clip(Project.textOf(rt, n)), kind: "readonly"},
+          {name: "Press", val: does(rt, act), kind: "readonly"}
+        ];
+        out;
       case NInput(cell, hint): [
-        ["Target", thing(rt, cell)],
-        ["Hint", clip(hint)]
+        {name: "Target", val: thing(rt, cell), kind: "readonly"},
+        {name: "Hint", val: hint, kind: "string"}
+      ];
+      case NEach(src, kids): [
+        {name: "Source", val: thing(rt, src), kind: "readonly"},
+        {name: "Items", val: Std.string(kids.length), kind: "readonly"}
       ];
     }
   }
 
   // The whole app, when nothing is selected — the panel is never blank.
-  public static function app(rt: Rt): Array<Array<String>> {
-    var out = [["Parts", Std.string(Project.order(rt.app).length)]];
+  public static function app(rt: Rt): Array<{name: String, val: String, kind: String, ?opts: Array<String>}> {
+    var out: Array<{name: String, val: String, kind: String, ?opts: Array<String>}> = [
+      {name: "Parts", val: Std.string(Project.order(rt.app).length), kind: "readonly"}
+    ];
     var ids = [for (c in rt.cellTy.keys()) c];
     ids.sort(function(a, b) return Reflect.compare((a : String), (b : String)));
     for (id in ids) {
       var v = Eval.cellVal(rt, id);
-      out.push([thing(rt, id), v == null ? "—" : show(v)]);
+      out.push({name: thing(rt, id), val: v == null ? "—" : show(v), kind: "readonly"});
     }
     return out;
   }
@@ -438,8 +571,12 @@ class Say {
   static function does(rt: Rt, a: ActionData): String {
     return switch a {
       case AIncr(c): thing(rt, c) + " + 1";
-      case AToggle(c): "Flip " + thing(rt, c).toLowerCase();
+      case AToggle(p): "Flip " + thing(rt, p.root).toLowerCase();
       case ASet(c, v): thing(rt, c) + " = " + show(v);
+      case AAppend(_, _, _): "Append";
+      case ADrop(_, _): "Drop";
+      case APatch(_, _): "Patch";
+      case AMove(_, _, _, _): "Move";
     }
   }
 
@@ -451,6 +588,8 @@ class Say {
       case TInt: "Number";
       case TStr: "Text";
       case TBool: "Switch";
+      case TList(_): "List";
+      case TRec(_): "Record";
     }
   }
 
@@ -459,7 +598,14 @@ class Say {
       case VInt(i): Std.string(i);
       case VStr(s): clip(s);
       case VBool(b): b ? "On" : "Off";
+      // Composites read as a count, never as their contents.
+      case VList(_, items): count(items.length, "item");
+      case VRec(fields): count(Lambda.count(fields), "field");
     }
+  }
+
+  static function count(n: Int, noun: String): String {
+    return n + " " + noun + (n == 1 ? "" : "s");
   }
 
   static function clip(s: String): String {
@@ -468,7 +614,10 @@ class Say {
 
   static function feeds(rt: Rt, id: NodeId, s: Slot): Null<CellId> {
     for (e in rt.app.edges)
-      if ((e.dst : String) == (id : String) && e.slot == s) return e.src;
+      if ((e.dst : String) == (id : String) && e.slot == s) switch e.src {
+        case SCell(id): return id;
+        case SField(_):
+      }
     return null;
   }
 }

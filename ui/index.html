@@ -66,6 +66,15 @@
     background: var(--semantic-hairline);
     box-shadow: inset var(--elev-1);
   }
+  .zv {
+    height: var(--wb-ctl);
+    min-width: calc(var(--space-between-sections) + var(--space-within-group));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: var(--type-mono_1);
+    color: var(--semantic-text-muted);
+  }
 
   /* Publish Popover */
   .pop {
@@ -99,6 +108,23 @@
     overflow: hidden;
     white-space: nowrap;
   }
+
+  /* Command Palette */
+  .pal {
+    position: fixed;
+    top: calc(var(--wb-toolbar) + var(--space-within-group));
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--wb-popover);
+    padding: var(--space-inline);
+    background: var(--semantic-surface-raised);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    box-shadow: var(--elev-3);
+    z-index: 100;
+  }
+  .pal input.cmd { width: 100%; }
+  .pal .rows { max-height: calc(8 * var(--wb-row)); }
 
   /* Body & Panes */
   .body { flex: 1; display: flex; min-height: 0; min-width: 0; }
@@ -179,7 +205,8 @@
     min-height: 0;
     align-items: center;
     justify-content: center;
-    padding: var(--space-page);
+    padding: var(--wb-gutter);
+    background: var(--semantic-surface-desk);
     overflow: auto;
   }
   
@@ -236,10 +263,48 @@
   .timeline {
     height: var(--wb-timeline-min);
     flex: none;
+    width: 100%;
     background: var(--semantic-surface-raised);
     border-top: var(--hairline-w) solid var(--semantic-hairline);
     display: flex;
     flex-direction: column;
+  }
+  .tl-ruler {
+    height: var(--wb-row);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-between-groups);
+    padding: 0 var(--space-within-group);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+    font: var(--type-mono_1);
+    color: var(--semantic-text-muted);
+    overflow: hidden;
+  }
+  .tl-tracks {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .tl-header {
+    height: var(--wb-row);
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-within-group);
+    font: var(--type-_2);
+    text-transform: uppercase;
+    letter-spacing: var(--track-wide);
+    color: var(--semantic-text-muted);
+  }
+  .tl-row {
+    height: var(--wb-row);
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-within-group);
+    font: var(--type-_1);
+    color: var(--semantic-text-primary);
   }
 
   /* Grips */
@@ -261,6 +326,7 @@
 
   /* Bottom Rail */
   .rail {
+    position: relative;
     height: var(--wb-rail);
     flex: none;
     display: flex;
@@ -340,6 +406,8 @@
   <span hidden id="swap"></span>
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
+  <span hidden id="share"></span>
+  <span hidden id="bound"></span>
   <span hidden id="act"></span>
   <span hidden id="rows"></span>
   <span hidden id="dense"></span>
@@ -349,8 +417,18 @@
   <span hidden id="dev"></span>
   <span hidden id="part"></span>
   <span hidden id="prop"></span>
+  <span hidden id="told"></span>
   <span hidden id="cat"></span>
   <span hidden id="wire"></span>
   <span hidden id="peek"></span>
+  <span hidden id="undo"></span>
+  <span hidden id="run"></span>
+  <span hidden id="gutt"></span>
+  <span hidden id="zero"></span>
+  <span hidden id="time"></span>
+  <span hidden id="play"></span>
+  <span hidden id="chord"></span>
+  <span hidden id="pal"></span>
+  <span hidden id="marg"></span>
 </footer>
 <script src="../bin/canvas.js"></script>
