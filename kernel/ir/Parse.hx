@@ -131,6 +131,10 @@ class Parse {
         case NText(_) | NButton(_, _) | NInput(_, _):
         case NEach(_, _):
           g2('$path.style.fg', 'a repeater bears no type; fg belongs to text-bearing nodes (text, button, input)');
+        case NGrid(_, _, _):
+          g2('$path.style.fg', 'a grid bears no type; fg belongs to text-bearing nodes (text, button, input)');
+        case NImg(_, _):
+          g2('$path.style.fg', 'an image bears no type; fg belongs to text-bearing nodes (text, button, input)');
       }
       case None:
     }
@@ -143,6 +147,10 @@ class Parse {
         case NButton(_, _) | NInput(_, _):
         case NEach(_, _):
           g2('$path.style.motion', 'a repeater has no state flips; motion belongs to interactive nodes (button, input)');
+        case NGrid(_, _, _):
+          g2('$path.style.motion', 'a grid has no state flips; motion belongs to interactive nodes (button, input)');
+        case NImg(_, _):
+          g2('$path.style.motion', 'an image has no state flips; motion belongs to interactive nodes (button, input)');
       }
       case None:
     }
@@ -153,6 +161,10 @@ class Parse {
         case NText(_) | NButton(_, _) | NInput(_, _):
         case NEach(_, _):
           g2('$path.style.step', 'a repeater bears no type; steps belong to text-bearing nodes (text, button, input)');
+        case NGrid(_, _, _):
+          g2('$path.style.step', 'a grid bears no type; steps belong to text-bearing nodes (text, button, input)');
+        case NImg(_, _):
+          g2('$path.style.step', 'an image bears no type; steps belong to text-bearing nodes (text, button, input)');
       }
       case None:
     }
@@ -165,7 +177,8 @@ class Parse {
     switch n.k {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -175,7 +188,8 @@ class Parse {
     switch e.k {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -185,7 +199,9 @@ class Parse {
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NEach(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, true);
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NGrid(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -196,7 +212,9 @@ class Parse {
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NEach(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, true);
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NGrid(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -231,6 +249,12 @@ class Parse {
         }
         dup(n, path, seen);
         for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+      case NImg(_, alt):
+        if (alt == "") g2('$path.alt', 'image "${n.id}" has no alt; an image carries a description');
+        dup(n, path, seen);
+      case NGrid(_, _, kids):
+        dup(n, path, seen);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
     applies(n.k, n.style, path);
   }
@@ -261,6 +285,10 @@ class Parse {
           case TInt | TStr | TBool | TRec(_):
             g2('$path.src', 'each source cell "$cid" is ${Ir.tyName(held)}, each needs a list');
         }
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+      case NImg(_, alt):
+        if (alt == "") g2('$path.alt', 'image "$eid" has no alt; an image carries a description');
+      case NGrid(_, _, kids):
         for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
     applies(e.k, e.style, path);
@@ -526,6 +554,20 @@ class Parse {
         var kidsJson = arr(o.get("kids"), '$path.kids');
         var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
         ({id: nid, k: NEach(src, kids), style: sty(o, path)} : Node);
+      case "img":
+        keys(o, path, ["alt", "id", "k", "src"]);
+        var nid = id(str(o.get("id"), '$path.id'), '$path.id');
+        var src = str(o.get("src"), '$path.src');
+        var alt = str(o.get("alt"), '$path.alt');
+        ({id: nid, k: NImg(src, alt), style: sty(o, path)} : Node);
+      case "grid":
+        keys(o, path, ["cols", "gap", "id", "k", "kids"]);
+        var cols = colsOf(o.get("cols"), '$path.cols');
+        var gap = rank(o.get("gap"), '$path.gap');
+        var nid = id(str(o.get("id"), '$path.id'), '$path.id');
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        ({id: nid, k: NGrid(cols, gap, kids), style: sty(o, path)} : Node);
       default: g1('$path.k', 'unknown kind "$kName"');
     }
   }
@@ -560,6 +602,20 @@ class Parse {
       switch k {
         case "bg": s.bg = Some(role(fv, p));
         case "fg": s.fg = Some(role(fv, p));
+        case "border": {
+          var bo = obj(fv, p);
+          var w = Scale.readStroke(str(bo.get("w"), '$p.w'));
+          if (w == null) g1('$p.w', 'unknown stroke "${str(bo.get("w"), '$p.w')}"');
+          var pn = Scale.readPaint(str(bo.get("p"), '$p.p'));
+          if (pn == null) g1('$p.p', 'unknown paint "${str(bo.get("p"), '$p.p')}"');
+          s.border = Some({w: w, p: pn});
+        }
+        case "shadow": s.shadow = Some(elevOf(fv, p));
+        case "measure": s.measure = Some(measureOf(fv, p));
+        case "align": s.align = Some(alignOf(fv, p));
+        case "family": s.family = Some(familyOf(fv, p));
+        case "weight": s.weight = Some(weightOf(fv, p));
+        case "track": s.track = Some(trackOf(fv, p));
         case "motion": s.motion = Some(motionOf(fv, p));
         case "pad": s.pad = Some(rank(fv, p));
         case "radius": s.radius = Some(radiusOf(fv, p));
@@ -601,6 +657,63 @@ class Parse {
     return m;
   }
 
+  static function elevOf(v: JsonValue, path: String): Elev {
+    if (v.kind == JInt) g1(path, 'elevation ${v.ival} is not a member; elevations are 1, 2, 3, hard');
+    var s = str(v, path);
+    var e = Scale.readElev(s);
+    if (e == null) g1(path, Scale.badElevation(s));
+    return e;
+  }
+
+  static function measureOf(v: JsonValue, path: String): Measure {
+    if (v.kind == JInt) g1(path, 'measure ${v.ival} is not a member; measures: narrow, text, wide, full');
+    var s = str(v, path);
+    var m = Scale.readMeasure(s);
+    if (m == null) g1(path, Scale.badMeasure(s));
+    return m;
+  }
+
+  static function alignOf(v: JsonValue, path: String): Align {
+    if (v.kind == JInt) g1(path, 'alignment ${v.ival} is not a member; alignments: start, center, end');
+    var s = str(v, path);
+    var a = Scale.readAlign(s);
+    if (a == null) g1(path, Scale.badAlign(s));
+    return a;
+  }
+
+  static function familyOf(v: JsonValue, path: String): Family {
+    if (v.kind == JInt) g1(path, 'family ${v.ival} is not a member; families: sans, serif, mono');
+    var s = str(v, path);
+    var f = Scale.readFamily(s);
+    if (f == null) g1(path, Scale.badFamily(s));
+    return f;
+  }
+
+  static function weightOf(v: JsonValue, path: String): Weight {
+    if (v.kind == JInt) g1(path, 'weight ${v.ival} is not a member; weights: light, book, med, bold, black');
+    var s = str(v, path);
+    var w = Scale.readWeight(s);
+    if (w == null) g1(path, Scale.badWeight(s));
+    return w;
+  }
+
+  static function trackOf(v: JsonValue, path: String): Track {
+    if (v.kind == JInt) g1(path, 'track ${v.ival} is not a member; tracks: tight, flat, wide');
+    var s = str(v, path);
+    var t = Scale.readTrack(s);
+    if (t == null) g1(path, Scale.badTrack(s));
+    return t;
+  }
+
+  // A column count is a member of a closed set, never an authored integer.
+  static function colsOf(v: JsonValue, path: String): Cols {
+    if (v.kind == JInt) g1(path, 'column count ${v.ival} is not a member; grids take 2, 3, 4, 6');
+    var s = str(v, path);
+    var c = Ir.readCols(s);
+    if (c == null) g1(path, 'unknown column count "$s"; grids take 2, 3, 4, 6');
+    return c;
+  }
+
   static function child(v: JsonValue, path: String): ChildEntry {
     var o = obj(v, path);
     if (o.get("k") == null) g1(path, 'missing key "k"');
@@ -637,6 +750,18 @@ class Parse {
         var kidsJson = arr(o.get("kids"), '$path.kids');
         var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
         NEach(src, kids);
+      case "img":
+        keys(o, path, ["alt", "id", "k", "pos", "src"]);
+        var src = str(o.get("src"), '$path.src');
+        var alt = str(o.get("alt"), '$path.alt');
+        NImg(src, alt);
+      case "grid":
+        keys(o, path, ["cols", "gap", "id", "k", "kids", "pos"]);
+        var cols = colsOf(o.get("cols"), '$path.cols');
+        var gap = rank(o.get("gap"), '$path.gap');
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        NGrid(cols, gap, kids);
       default: g1('$path.k', 'unknown kind "$kName"');
     };
     return {id: cid, pos: pos, k: k, style: sty(o, path)};

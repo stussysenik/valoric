@@ -31,12 +31,33 @@ TLS, or billing; loopback is the complete deliverable.
       `Connection: close`, closed method/path set, 404 naming the set, 413
       over the ceiling, no hang on a truncated body. Test: unknown-route
       body, truncated-body termination.
-- [ ] 5. `kernel/eval/Eval.hx` — add the `renderPage(stateBytes): String`
+- [x] 5. `kernel/eval/Eval.hx` — add the `renderPage(stateBytes): String`
       seam (thin wrapper over the existing `init` / `renderView` path,
       emitting the HTML document with `data-valoric-creation`). Test: pure,
-      deterministic, byte-identical across `--interp`/`--js`/`--cpp`;
-      compile test proving `sync` builds against a façade exposing only
-      `Ledger` and `renderPage`.
+      deterministic, byte-identical across `--interp`/`--js`/`--cpp`.
+      Landed 2026-07-29: emission lives in `kernel/eval/Site.hx`;
+      `Site.css` is now the single token-pack → CSS derivation and
+      `ds/Emit.hx` calls it, so the stylesheet and a served page cannot
+      drift. A served page has no runtime behind it, so the web target
+      admits the editorial subset (stack, text, each) and refuses a
+      document carrying a button or an input, naming the node — D44 held
+      by refusal rather than by a dead control. Themes are overlays over
+      the base pack (`ds/themes/`); language packs key authored node ids
+      (`kernel/corpus/lang/`) and never touch ledger data. Gate:
+      `tests.TestSite` 27/0 in `kernel/verify_ircore.sh`, plus a
+      cpp-vs-interp byte comparison of the served page.
+      Web fit 2026-07-29: the page carries a viewport, a `measure` centres
+      the column it names, grid columns ride a class derived from `Ir.cols`
+      and collapse to 2 at 52rem and 1 at 34rem, a row wraps rather than
+      pushing the page sideways, and no workbench token reaches a served
+      creation — the document's own `pad` is the page gutter. Gate:
+      `tests.TestSite` 37/0. The page gutter itself (`--space-page`, 64px)
+      is knowingly large on a phone; shrinking it means a fluid space
+      token, which reaches the workbench and D68, so it waits on a
+      decision rather than being patched at the emitter.
+- [ ] 5b. Compile test proving `sync` builds against a kernel façade
+      exposing only `Ledger` and `renderPage` — the seam exists and is
+      gated, the *no-reaching-past-it* proof does not.
 - [ ] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
       loopback refusal law, endpoints `POST /v0/offer`, `POST /v0/send`,
       `GET /v0/pull/<c>`, `GET /v0/boundary`, `GET /c/<c>`. Test:

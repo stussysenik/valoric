@@ -70,7 +70,10 @@ class Gen {
     var id = "n" + (nid++);
     if (depth <= 0 || next(3) == 0) return leaf(id);
     var kids = [for (i in 0...(1 + next(3))) treeEntry(depth - 1)];
-    var k = NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+    var k = switch next(3) {
+      case 0 | 1: NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+      default: NGrid(Ir.cols[next(4)], Ir.ranks[next(7)], kids);
+    }
     return {id: id, k: k, style: style(k)};
   }
 
@@ -78,21 +81,31 @@ class Gen {
     var id = "n" + (nid++);
     if (depth <= 0 || next(3) == 0) return leafEntry(id);
     var kids = [for (i in 0...(1 + next(3))) treeEntry(depth - 1)];
-    var k = NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+    var k = switch next(3) {
+      case 0 | 1: NStack(Ir.dirs[next(2)], Ir.ranks[next(7)], kids);
+      default: NGrid(Ir.cols[next(4)], Ir.ranks[next(7)], kids);
+    }
     return {id: id, pos: pos(), k: k, style: style(k)};
   }
 
   function leafEntry(id: String): ChildEntry {
-    var strCell = pick(TStr);
-    var k = switch next(strCell == null ? 2 : 3) {
+    var k = switch next(4) {
       case 0:
         texts.push(id);
         NText("t" + next(100));
       case 1:
         buttons.push(id);
         NButton("b" + next(100), act());
+      case 2:
+        var strCell = pick(TStr);
+        if (strCell == null) {
+          texts.push(id);
+          NText("t" + next(100));
+        } else {
+          NInput(strCell, "p" + next(100));
+        }
       default:
-        NInput(strCell, "p" + next(100));
+        NImg("https://picsum.photos/400/300?img=" + next(100), "img " + next(100));
     };
     return {id: id, pos: pos(), k: k, style: style(k)};
   }
@@ -105,18 +118,29 @@ class Gen {
     if (next(3) == 0) s.bg = Some(PRole(Scale.roles[next(10)]));
     if (next(3) == 0) s.pad = Some(Ir.ranks[next(7)]);
     if (next(3) == 0) s.radius = Some(Scale.radii[next(4)]);
+    if (next(3) == 0) s.border = Some({w: Scale.strokes[next(Scale.strokes.length)], p: PRole(Scale.roles[next(10)])});
+    if (next(3) == 0) s.shadow = Some(Scale.elevs[next(Scale.elevs.length)]);
+    if (next(3) == 0) s.measure = Some(Scale.measures[next(Scale.measures.length)]);
+    if (next(3) == 0) s.align = Some(Scale.aligns[next(Scale.aligns.length)]);
+    if (next(3) == 0) s.family = Some(Scale.families[next(Scale.families.length)]);
+    if (next(3) == 0) s.weight = Some(Scale.weights[next(Scale.weights.length)]);
+    if (next(3) == 0) s.track = Some(Scale.tracks[next(Scale.tracks.length)]);
     switch k {
       case NText(_) | NButton(_, _) | NInput(_, _):
         if (next(3) == 0) s.fg = Some(PRole(Scale.roles[next(10)]));
         if (next(3) == 0) s.step = Some(Scale.steps[next(10)]);
       case NStack(_, _, _):
       case NEach(_, _):
+      case NImg(_, _):
+      case NGrid(_, _, _):
     }
     switch k {
       case NButton(_, _) | NInput(_, _):
         if (next(3) == 0) s.motion = Some(Scale.motions[next(3)]);
       case NStack(_, _, _) | NText(_):
       case NEach(_, _):
+      case NImg(_, _):
+      case NGrid(_, _, _):
     }
     return s;
   }
@@ -138,16 +162,23 @@ class Gen {
   }
 
   function leaf(id: String): Node {
-    var strCell = pick(TStr);
-    var k = switch next(strCell == null ? 2 : 3) {
+    var k = switch next(4) {
       case 0:
         texts.push(id);
         NText("t" + next(100));
       case 1:
         buttons.push(id);
         NButton("b" + next(100), act());
+      case 2:
+        var strCell = pick(TStr);
+        if (strCell == null) {
+          texts.push(id);
+          NText("t" + next(100));
+        } else {
+          NInput(strCell, "p" + next(100));
+        }
       default:
-        NInput(strCell, "p" + next(100));
+        NImg("https://picsum.photos/400/300?img=" + next(100), "img " + next(100));
     };
     return {id: id, k: k, style: style(k)};
   }

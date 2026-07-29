@@ -1,118 +1,14 @@
 package ds;
 
+import kernel.eval.Site;
+
+// The stylesheet is one rendering of the token pack; a served page is the
+// other. Both come out of Site.css, so a token added once reaches the
+// workbench and the web target together — this file only reads and writes.
 class Emit {
 	static function main() {
 		var data = haxe.Json.parse(sys.io.File.getContent("ds/tokens.json"));
-		var lines:Array<String> = [];
-
-		var ramps = ["paper", "ink", "blue", "amber", "green", "red"];
-		for (r in ramps) {
-			var obj:Dynamic = Reflect.field(data, r);
-			for (k in Reflect.fields(obj))
-				lines.push('  --$r-$k: ${Reflect.field(obj, k)};');
-		}
-		lines.push('  --grid-dot: ${Reflect.field(data, "grid-dot")};');
-
-		// Platform stacks lead: -apple-system / ui-monospace resolve to the
-		// OS face (SF Pro, SF Mono on macOS). The keywords stay unquoted —
-		// quoted they become literal family names and never resolve. The
-		// named family covers machines where the keyword maps elsewhere.
-		var type = Reflect.field(data, "type");
-		lines.push('  --type-sans: -apple-system, BlinkMacSystemFont, "${Reflect.field(type, "sans")}", ui-sans-serif, system-ui, sans-serif;');
-		lines.push('  --type-mono: ui-monospace, "${Reflect.field(type, "mono")}", SFMono-Regular, Menlo, monospace;');
-		lines.push('  --type-serif: "${Reflect.field(type, "serif")}", ui-serif, Georgia, serif;');
-
-		var scale = Reflect.field(type, "scale");
-		for (k in Reflect.fields(scale)) {
-			var s = Reflect.field(scale, k);
-			var w = Reflect.field(s, "w");
-			var sz = Reflect.field(s, "s");
-			var lh = Reflect.field(s, "l");
-			var family = (StringTools.startsWith(k, "mono")) ? "var(--type-mono)" : "var(--type-sans)";
-			lines.push('  --type-$k: $w ${sz}px/${lh}px $family;');
-		}
-
-		var space = Reflect.field(data, "space");
-		for (k in Reflect.fields(space))
-			lines.push('  --space-$k: ${Reflect.field(space, k)}px;');
-
-		var radius = Reflect.field(data, "radius");
-		for (k in Reflect.fields(radius))
-			lines.push('  --radius-$k: ${Reflect.field(radius, k)}px;');
-
-		var elev = Reflect.field(data, "elevation");
-		for (k in Reflect.fields(elev))
-			lines.push('  --elev-$k: ${Reflect.field(elev, k)};');
-
-		var track = Reflect.field(data, "track");
-		for (k in Reflect.fields(track))
-			lines.push('  --track-$k: ${Reflect.field(track, k)};');
-
-		var motion = Reflect.field(data, "motion");
-		for (k in Reflect.fields(motion))
-			lines.push('  --motion-$k: ${Reflect.field(motion, k)};');
-
-		lines.push('  --focus-ring: ${Reflect.field(data, "focus-ring")};');
-
-		var hl = Reflect.field(data, "hairline");
-		lines.push('  --hairline-w: ${Reflect.field(hl, "w")}px;');
-
-		var semantic = Reflect.field(data, "semantic");
-		for (k in Reflect.fields(semantic))
-			lines.push('  --semantic-$k: var(--${Reflect.field(semantic, k)});');
-
-		var wb = Reflect.field(data, "workbench");
-		for (k in ["toolbar", "panel-title-row", "row", "ctl", "stage-min", "status-bar", "popover", "preview", "gutter"])
-			lines.push('  --wb-$k: ${Reflect.field(wb, k)}px;');
-
-		for (b in ["side-dock", "slot"]) {
-			var o = Reflect.field(wb, b);
-			lines.push('  --wb-$b: ${Reflect.field(o, "default")}px;');
-			lines.push('  --wb-$b-max: ${Reflect.field(o, "max")}px;');
-			lines.push('  --wb-$b-min: ${Reflect.field(o, "min")}px;');
-		}
-
-		var rail = Reflect.field(wb, "rail");
-		lines.push('  --wb-rail: ${Reflect.field(rail, "default")}px;');
-		lines.push('  --wb-rail-icon-only: ${Reflect.field(rail, "icon-only")}px;');
-
-		var margin = Reflect.field(wb, "margin");
-		lines.push('  --wb-margin-page: ${Reflect.field(margin, "page")}px;');
-		lines.push('  --wb-margin-panel: ${Reflect.field(margin, "panel")}px;');
-
-		var page = Reflect.field(wb, "page");
-		for (p in ["design", "logic", "motion"]) {
-			var po = Reflect.field(page, p);
-			lines.push('  --wb-page-$p-toolbar: ${Reflect.field(po, "toolbar")}px;');
-			lines.push('  --wb-page-$p-panel1: ${Reflect.field(po, "panel1")}px;');
-			lines.push('  --wb-page-$p-panel2: ${Reflect.field(po, "panel2")}px;');
-		}
-
-		var frame = Reflect.field(wb, "frame");
-		for (f in ["phone", "tablet", "desktop"]) {
-			var fo = Reflect.field(frame, f);
-			lines.push('  --wb-frame-$f-w: ${Reflect.field(fo, "w")}px;');
-			lines.push('  --wb-frame-$f-h: ${Reflect.field(fo, "h")}px;');
-		}
-
-		var bezel = Reflect.field(wb, "bezel");
-		lines.push('  --wb-bezel-band: ${Reflect.field(bezel, "band")}px;');
-		for (f in ["phone", "tablet", "desktop"]) {
-			var bo = Reflect.field(bezel, f);
-			lines.push('  --wb-bezel-$f-radius: ${Reflect.field(bo, "radius")}px;');
-			lines.push('  --wb-bezel-$f-color: ${Reflect.field(bo, "color")};');
-		}
-
-		var timeline = Reflect.field(wb, "timeline");
-		lines.push('  --wb-timeline-min: ${Reflect.field(timeline, "min")}px;');
-		lines.push('  --wb-timeline-max: ${Reflect.field(timeline, "max")}px;');
-
-		lines.sort(Reflect.compare);
-
-		// Retina draws the true hairline; 1x rounds up to a device pixel.
-		var css = "/* generated by ds/emit.hx — do not edit */\n:root {\n"
-			+ lines.join("\n") + "\n}\n"
-			+ '@media (min-resolution: 2dppx) {\n  :root { --hairline-w: ${Reflect.field(hl, "retina")}px; }\n}\n';
-		sys.io.File.saveContent("ds/valoric.css", css);
+		sys.io.File.saveContent("ds/valoric.css",
+			"/* generated by ds/emit.hx — do not edit */\n" + Site.css(data));
 	}
 }

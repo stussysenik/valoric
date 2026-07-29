@@ -232,8 +232,10 @@ class Project {
         var live = Eval.slotVal(rt, n.id, SLabel);
         live != null ? live : label;
       case NInput(_, placeholder): placeholder;
+      case NImg(_, alt): alt;
       case NStack(_, _, _): "";
       case NEach(_, _): "";
+      case NGrid(_, _, _): "";
     }
   }
 
@@ -310,6 +312,49 @@ class Project {
           }
         }
         ({n: n, x: x, y: y, w: w, h: h, kids: laid} : Lay);
+
+      case NGrid(cols, gap, kids):
+        var g = Tok.space(gap);
+        var cn = Ir.colsCount(cols);
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        // Two passes: the track width and the row height are the maxima of the
+        // cells, so a column holds still when one cell's text grows (D68).
+        var cw = 0;
+        var rh = 0;
+        var probe: Array<Lay> = [];
+        for (k in sorted) {
+          var kn: Node = item == null ? {id: k.id, k: k.k} : nodeFor(rt, k, item);
+          var l = lay(rt, kn, x, y, m, item);
+          probe.push(l);
+          cw = Std.int(Math.max(cw, l.w));
+          rh = Std.int(Math.max(rh, l.h));
+        }
+        var laid: Array<Lay> = [];
+        for (i in 0...probe.length) {
+          var kn = probe[i].n;
+          laid.push(lay(rt, kn, x + (i % cn) * (cw + g), y + Std.int(i / cn) * (rh + g), m, item));
+        }
+        var rows = probe.length == 0 ? 0 : Std.int((probe.length - 1) / cn) + 1;
+        var used = probe.length < cn ? probe.length : cn;
+        ({
+          n: n, x: x, y: y,
+          w: used == 0 ? 0 : used * cw + (used - 1) * g,
+          h: rows == 0 ? 0 : rows * rh + (rows - 1) * g,
+          kids: laid
+        } : Lay);
+
+      // No raster reaches the stage: the workbench draws the image's box and
+      // the description it carries, which is what the document actually holds.
+      case NImg(_, _):
+        var padx = Tok.space(GroupPad);
+        var pady = Tok.space(Within);
+        ({
+          n: n, x: x, y: y,
+          w: m(textOf(rt, n), TrBody) + padx * 2,
+          h: Tok.line(TrBody) + pady * 2,
+          kids: []
+        } : Lay);
     }
   }
 
@@ -360,6 +405,8 @@ class Project {
       case NStack(dir, gap, kids): NStack(dir, gap, kids);
       case NInput(cell, placeholder): NInput(cell, placeholder);
       case NEach(src, kids): NEach(src, kids);
+      case NImg(src, alt): NImg(src, alt);
+      case NGrid(cols, gap, kids): NGrid(cols, gap, kids);
     };
     return {id: id, k: k};
   }
@@ -384,8 +431,13 @@ class Project {
         cmds.push(DText(l.x + Tok.space(GroupPad),
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
 
-      case NEach(_, _):
+      case NEach(_, _) | NGrid(_, _, _):
         for (k in l.kids) paint(rt, cmds, k, sel);
+
+      case NImg(_, _):
+        cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RM));
+        cmds.push(DText(l.x + Tok.space(GroupPad),
+          base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
     }
     if (isSel(l, sel)) {
       // ring last: selection is the topmost thing on the stage
@@ -444,20 +496,22 @@ class Project {
   static function walk(n: Node, out: Array<Node>): Void {
     out.push(n);
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
+      case NImg(_, _): {}
     }
   }
 
   static function walkEntry(e: ChildEntry, out: Array<Node>): Void {
     out.push({id: e.id, k: e.k});
     switch e.k {
-      case NStack(_, _, kids) | NEach(_, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
+      case NImg(_, _): {}
     }
   }
 
@@ -468,6 +522,8 @@ class Project {
       case NText(_): false;
       case NInput(_, _): false;
       case NEach(_, _): false;
+      case NImg(_, _): false;
+      case NGrid(_, _, _): false;
     }
   }
 
@@ -499,6 +555,8 @@ class Say {
       case NButton(_, _): "Button";
       case NInput(_, _): "Field";
       case NEach(_, _): "Each";
+      case NImg(_, _): "Image";
+      case NGrid(_, _, _): "Grid";
     }
   }
 
@@ -507,12 +565,23 @@ class Say {
     return switch n.k {
       case NStack(_, _, kids): Std.string(kids.length);
       case NEach(_, kids): Std.string(kids.length);
-      case NText(_) | NButton(_, _) | NInput(_, _): clip(Project.textOf(rt, n));
+      case NGrid(_, _, kids): Std.string(kids.length);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): clip(Project.textOf(rt, n));
     }
   }
 
-  // Inspector contents: [label, value] pairs, in a fixed order per kind.
+  // Inspector contents: the rows the kind owns, then the style algebra read
+  // straight off `Scale.props`. The style half is never listed here — an axis
+  // added to the algebra appears in the panel with no edit to this file,
+  // which is the whole reason the vocabulary is data.
   public static function rows(rt: Rt, n: Node): Array<{name: String, val: String, kind: String, ?opts: Array<String>}> {
+    var out = kindRows(rt, n);
+    for (p in kernel.scale.Scale.props)
+      out.push({name: p.name, val: p.get(n.style), kind: "enum", opts: p.opts});
+    return out;
+  }
+
+  static function kindRows(rt: Rt, n: Node): Array<{name: String, val: String, kind: String, ?opts: Array<String>}> {
     return switch n.k {
       case NStack(dir, gap, kids): [
         {name: "Axis", val: dir == DV ? "Vertical" : "Horizontal", kind: "enum", opts: ["Vertical", "Horizontal"]},
@@ -549,6 +618,17 @@ class Say {
       ];
       case NEach(src, kids): [
         {name: "Source", val: thing(rt, src), kind: "readonly"},
+        {name: "Items", val: Std.string(kids.length), kind: "readonly"}
+      ];
+      case NImg(src, alt): [
+        {name: "Source", val: src, kind: "string"},
+        {name: "Alt", val: alt, kind: "string"}
+      ];
+      case NGrid(cols, gap, kids): [
+        {name: "Columns", val: kernel.ir.Ir.colsName(cols), kind: "enum",
+         opts: [for (c in kernel.ir.Ir.cols) kernel.ir.Ir.colsName(c)]},
+        {name: "Gap", val: kernel.ir.Ir.rankName(gap), kind: "enum",
+         opts: [for (r in kernel.ir.Ir.ranks) kernel.ir.Ir.rankName(r)]},
         {name: "Items", val: Std.string(kids.length), kind: "readonly"}
       ];
     }

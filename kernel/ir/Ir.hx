@@ -11,6 +11,10 @@ abstract CellId(String) from String to String {}
 
 enum Dir { DH; DV; }
 
+// Closed column count: the grid's only integer comes from the enum, never
+// from the document.
+enum Cols { C2; C3; C4; C6; }
+
 // names ARE the ds tokens.json space ranks
 enum SpaceRank { Micro; Inline; Within; GroupPad; Between; Sections; Page; }
 
@@ -104,6 +108,8 @@ enum NodeKind {
   NButton(label: String, act: ActionData);
   NInput(cell: CellId, placeholder: String);
   NEach(src: CellId, kids: Array<ChildEntry>);
+  NImg(src: String, alt: String);
+  NGrid(cols: Cols, gap: SpaceRank, kids: Array<ChildEntry>);
 }
 
 @:structInit class Cell {
@@ -369,6 +375,8 @@ class Ir {
       case [NStack(_, _, _), _]: false;
       case [NInput(_, _), _]: false;
       case [NEach(_, _), _]: false;
+      case [NImg(_, _), _]: false;
+      case [NGrid(_, _, _), _]: false;
     }
   }
 
@@ -379,6 +387,36 @@ class Ir {
       case NButton(_, _): "button";
       case NInput(_, _): "input";
       case NEach(_, _): "each";
+      case NImg(_, _): "img";
+      case NGrid(_, _, _): "grid";
+    }
+  }
+
+  public static function colsName(c: Cols): String {
+    return switch c {
+      case C2: "2";
+      case C3: "3";
+      case C4: "4";
+      case C6: "6";
+    }
+  }
+
+  public static function colsCount(c: Cols): Int {
+    return switch c {
+      case C2: 2;
+      case C3: 3;
+      case C4: 4;
+      case C6: 6;
+    }
+  }
+
+  public static function readCols(s: String): Null<Cols> {
+    return switch s {
+      case "2": C2;
+      case "3": C3;
+      case "4": C4;
+      case "6": C6;
+      case _: null;
     }
   }
 
@@ -592,6 +630,7 @@ class Ir {
   }
 
   public static final dirs: Array<Dir> = [DH, DV];
+  public static final cols: Array<Cols> = [C2, C3, C4, C6];
   public static final ranks: Array<SpaceRank> = [Micro, Inline, Within, GroupPad, Between, Sections, Page];
   // Scalar types only — composite types (TList, TRec) need JSON object format.
   public static final tys: Array<Ty> = [TInt, TStr, TBool];
@@ -692,7 +731,11 @@ class Ir {
 
   // Option payloads are immutable enum values; only the holder is fresh.
   public static function copyStyle(s: Style): Style {
-    return {bg: s.bg, fg: s.fg, motion: s.motion, pad: s.pad, radius: s.radius, step: s.step};
+    return {
+      align: s.align, bg: s.bg, border: s.border, family: s.family, fg: s.fg,
+      measure: s.measure, motion: s.motion, pad: s.pad, radius: s.radius,
+      shadow: s.shadow, step: s.step, track: s.track, weight: s.weight
+    };
   }
 
   public static function copyVal(v: Val): Val {
@@ -734,6 +777,8 @@ class Ir {
       case NButton(label, act): NButton(label, copyAct(act));
       case NInput(cell, placeholder): NInput(cell, placeholder);
       case NEach(src, kids): NEach(src, [for (kid in kids) copyEntry(kid)]);
+      case NImg(src, alt): NImg(src, alt);
+      case NGrid(c, gap, kids): NGrid(c, gap, [for (kid in kids) copyEntry(kid)]);
     }
   }
 

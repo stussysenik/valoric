@@ -14,6 +14,7 @@
   --elev-1: 0 1px 2px rgba(0,0,0,0.06);
   --elev-2: 0 2px 6px rgba(0,0,0,0.08);
   --elev-3: 0 8px 24px rgba(0,0,0,0.12);
+  --elev-hard: 4px 4px 0 0 #141414;
   --focus-ring: 0 0 0 1px #FFFFFF, 0 0 0 3px #7FC0FF;
   --green-10: #EAF8F0;
   --green-20: #D6F1E2;
@@ -25,6 +26,10 @@
   --ink-30: #BDBDBD;
   --ink-50: #8C8C8C;
   --ink-70: #575757;
+  --measure-full: none;
+  --measure-narrow: 34rem;
+  --measure-text: 44rem;
+  --measure-wide: 64rem;
   --motion-base: 150ms;
   --motion-ease: cubic-bezier(0.3,0.7,0.4,1);
   --motion-fast: 80ms;
@@ -67,6 +72,9 @@
   --space-page: 64px;
   --space-unit: 8px;
   --space-within-group: 8px;
+  --stroke-hair: var(--hairline-w);
+  --stroke-thick: 6px;
+  --stroke-thin: 2px;
   --track-flat: 0em;
   --track-tight: -0.01em;
   --track-wide: 0.08em;
@@ -75,6 +83,9 @@
   --type-2: 600 14px/20px var(--type-sans);
   --type-3: 600 18px/24px var(--type-sans);
   --type-4: 600 24px/32px var(--type-sans);
+  --type-5: 600 32px/40px var(--type-sans);
+  --type-6: 600 48px/56px var(--type-sans);
+  --type-7: 600 72px/76px var(--type-sans);
   --type-_1: 400 11px/16px var(--type-sans);
   --type-_2: 400 9px/12px var(--type-sans);
   --type-mono0: 400 12px/20px var(--type-mono);
@@ -126,6 +137,11 @@
   --wb-timeline-max: 320px;
   --wb-timeline-min: 96px;
   --wb-toolbar: 40px;
+  --weight-black: 900;
+  --weight-bold: 700;
+  --weight-book: 400;
+  --weight-light: 300;
+  --weight-med: 500;
 }
 @media (min-resolution: 2dppx) {
   :root { --hairline-w: 0.5px; }

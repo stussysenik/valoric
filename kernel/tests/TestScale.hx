@@ -38,7 +38,7 @@ class TestScale {
     assert(Scale.tighter(Micro) == Micro, "micro stays micro");
     assert(Scale.looser(Page) == Page, "page stays page");
     assert(Scale.smaller(TsM2) == TsM2, "_2 stays _2");
-    assert(Scale.larger(Ts4) == Ts4, "4 stays 4");
+    assert(Scale.larger(Ts7) == Ts7, "7 stays 7");
     assert(Scale.smaller(TsMonoM2) == TsMonoM2, "mono_2 stays mono_2");
     assert(Scale.larger(TsMono0) == TsMono0, "mono0 stays mono0");
     assert(Scale.soften(CrGrammar) == CrGrammarSoft, "grammar softens");
@@ -90,9 +90,23 @@ class TestScale {
     for (r in Scale.radii) assert(Scale.readRadius(Scale.radiusName(r)) == r, 'radius round-trip ${Scale.radiusName(r)}');
     for (m in Scale.motions) assert(Scale.readMotion(Scale.motionName(m)) == m, 'motion round-trip ${Scale.motionName(m)}');
     assert(Scale.readRole("blue-60") == null, "a ramp is not a role");
-    assert(Scale.readStep("5") == null, "an off-ladder step is null");
+    assert(Scale.readStep("8") == null, "an off-ladder step is null");
     assert(Scale.readRadius("xl") == null, "an off-scale radius is null");
     assert(Scale.readMotion("ease") == null, "the curve is not a duration");
+    for (s in Scale.strokes) assert(Scale.readStroke(Scale.strokeName(s)) == s, 'stroke round-trip ${Scale.strokeName(s)}');
+    for (e in Scale.elevs) assert(Scale.readElev(Scale.elevName(e)) == e, 'elev round-trip ${Scale.elevName(e)}');
+    for (m in Scale.measures) assert(Scale.readMeasure(Scale.measureName(m)) == m, 'measure round-trip ${Scale.measureName(m)}');
+    for (a in Scale.aligns) assert(Scale.readAlign(Scale.alignName(a)) == a, 'align round-trip ${Scale.alignName(a)}');
+    for (f in Scale.families) assert(Scale.readFamily(Scale.familyName(f)) == f, 'family round-trip ${Scale.familyName(f)}');
+    for (w in Scale.weights) assert(Scale.readWeight(Scale.weightName(w)) == w, 'weight round-trip ${Scale.weightName(w)}');
+    for (t in Scale.tracks) assert(Scale.readTrack(Scale.trackName(t)) == t, 'track round-trip ${Scale.trackName(t)}');
+    assert(Scale.readStroke("fat") == null, "off-scale stroke is null");
+    assert(Scale.readElev("max") == null, "off-scale elev is null");
+    assert(Scale.readMeasure("big") == null, "off-scale measure is null");
+    assert(Scale.readAlign("left") == null, "start is the alignment word, not left");
+    assert(Scale.readFamily("hand") == null, "off-scale family is null");
+    assert(Scale.readWeight("900") == null, "off-scale weight is null");
+    assert(Scale.readTrack("loose") == null, "off-scale track is null");
   }
 
   static function refuse(bytes: String): String {
@@ -183,13 +197,20 @@ class TestScale {
     var frag = [
       "bg" => '"bg":"grammar-soft"', "fg" => '"fg":"text-primary"',
       "motion" => '"motion":"base"', "pad" => '"pad":"micro"',
-      "radius" => '"radius":"m"', "step" => '"step":"mono0"'
+      "radius" => '"radius":"m"', "step" => '"step":"mono0"',
+      "border" => '"border":{"w":"hair","p":"grammar"}',
+      "shadow" => '"shadow":"hard"',
+      "measure" => '"measure":"text"',
+      "align" => '"align":"start"',
+      "family" => '"family":"sans"',
+      "weight" => '"weight":"book"',
+      "track" => '"track":"tight"'
     ];
     var allowed = [
-      "stack" => ["bg", "pad", "radius"],
-      "text" => ["bg", "fg", "pad", "radius", "step"],
-      "button" => ["bg", "fg", "motion", "pad", "radius", "step"],
-      "input" => ["bg", "fg", "motion", "pad", "radius", "step"]
+      "stack" => ["bg", "pad", "radius", "border", "shadow", "measure", "align", "family", "weight", "track"],
+      "text" => ["bg", "fg", "pad", "radius", "step", "border", "shadow", "measure", "align", "family", "weight", "track"],
+      "button" => ["bg", "fg", "motion", "pad", "radius", "step", "border", "shadow", "measure", "align", "family", "weight", "track"],
+      "input" => ["bg", "fg", "motion", "pad", "radius", "step", "border", "shadow", "measure", "align", "family", "weight", "track"]
     ];
     for (kind in ["stack", "text", "button", "input"]) {
       for (prop in allowed.get(kind)) {
@@ -318,6 +339,13 @@ class TestScale {
     for (r in Ir.ranks) all.push(Scale.cssOf({pad: Some(r)}));
     for (r in Scale.radii) all.push(Scale.cssOf({radius: Some(r)}));
     for (t in Scale.steps) all.push(Scale.cssOf({step: Some(t)}));
+    for (s in Scale.strokes) all.push(Scale.cssOf({border: Some({w: s, p: PRole(Scale.roles[0])})}));
+    for (e in Scale.elevs) all.push(Scale.cssOf({shadow: Some(e)}));
+    for (m in Scale.measures) all.push(Scale.cssOf({measure: Some(m)}));
+    for (a in Scale.aligns) all.push(Scale.cssOf({align: Some(a)}));
+    for (f in Scale.families) all.push(Scale.cssOf({family: Some(f)}));
+    for (w in Scale.weights) all.push(Scale.cssOf({weight: Some(w)}));
+    for (t in Scale.tracks) all.push(Scale.cssOf({track: Some(t)}));
     var joined = all.join("\n");
     var again = [
       for (c in Scale.roles) Scale.cssOf({bg: Some(PRole(c))})
@@ -325,7 +353,14 @@ class TestScale {
      .concat([for (m in Scale.motions) Scale.cssOf({motion: Some(m)})])
      .concat([for (r in Ir.ranks) Scale.cssOf({pad: Some(r)})])
      .concat([for (r in Scale.radii) Scale.cssOf({radius: Some(r)})])
-     .concat([for (t in Scale.steps) Scale.cssOf({step: Some(t)})]).join("\n");
+     .concat([for (t in Scale.steps) Scale.cssOf({step: Some(t)})])
+     .concat([for (s in Scale.strokes) Scale.cssOf({border: Some({w: s, p: PRole(Scale.roles[0])})})])
+     .concat([for (e in Scale.elevs) Scale.cssOf({shadow: Some(e)})])
+     .concat([for (m in Scale.measures) Scale.cssOf({measure: Some(m)})])
+     .concat([for (a in Scale.aligns) Scale.cssOf({align: Some(a)})])
+     .concat([for (f in Scale.families) Scale.cssOf({family: Some(f)})])
+     .concat([for (w in Scale.weights) Scale.cssOf({weight: Some(w)})])
+     .concat([for (t in Scale.tracks) Scale.cssOf({track: Some(t)})]).join("\n");
     assert(joined == again, "emission is byte-identical across runs");
     assert(!new EReg("[0-9]+px", "").match(joined), "no pixel value in any emission");
     assert(!new EReg("[0-9]+ms", "").match(joined), "no millisecond value in any emission");
@@ -405,6 +440,70 @@ class TestScale {
       tones.sort(Reflect.compare);
       assert(keys.join(",") == tones.join(","),
              '$r tone set equality: ds=${keys.join(",")} paints=${tones.join(",")}');
+    }
+
+    // Set equality: stroke vs ds/tokens.json border scale
+    if (Reflect.fields(data).indexOf("border") >= 0) {
+      var borderKeys = Reflect.fields(Reflect.field(data, "border"));
+      borderKeys.sort(Reflect.compare);
+      var strokeNames = [for (s in Scale.strokes) Scale.strokeName(s)];
+      strokeNames.sort(Reflect.compare);
+      assert(borderKeys.join(",") == strokeNames.join(","),
+             'Stroke set equality: ds=${borderKeys.join(",")} batch=${strokeNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("elevation") >= 0) {
+      var elevKeys = Reflect.fields(Reflect.field(data, "elevation"));
+      elevKeys.sort(Reflect.compare);
+      var elevNames = [for (e in Scale.elevs) Scale.elevName(e)];
+      elevNames.sort(Reflect.compare);
+      assert(elevKeys.join(",") == elevNames.join(","),
+             'Elev set equality: ds=${elevKeys.join(",")} batch=${elevNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("measure") >= 0) {
+      var measureKeys = Reflect.fields(Reflect.field(data, "measure"));
+      measureKeys.sort(Reflect.compare);
+      var measureNames = [for (m in Scale.measures) Scale.measureName(m)];
+      measureNames.sort(Reflect.compare);
+      assert(measureKeys.join(",") == measureNames.join(","),
+             'Measure set equality: ds=${measureKeys.join(",")} batch=${measureNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("align") >= 0) {
+      var alignKeys = Reflect.fields(Reflect.field(data, "align"));
+      alignKeys.sort(Reflect.compare);
+      var alignNames = [for (a in Scale.aligns) Scale.alignName(a)];
+      alignNames.sort(Reflect.compare);
+      assert(alignKeys.join(",") == alignNames.join(","),
+             'Align set equality: ds=${alignKeys.join(",")} batch=${alignNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("family") >= 0) {
+      var familyKeys = Reflect.fields(Reflect.field(data, "family"));
+      familyKeys.sort(Reflect.compare);
+      var familyNames = [for (f in Scale.families) Scale.familyName(f)];
+      familyNames.sort(Reflect.compare);
+      assert(familyKeys.join(",") == familyNames.join(","),
+             'Family set equality: ds=${familyKeys.join(",")} batch=${familyNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("weight") >= 0) {
+      var weightKeys = Reflect.fields(Reflect.field(data, "weight"));
+      weightKeys.sort(Reflect.compare);
+      var weightNames = [for (w in Scale.weights) Scale.weightName(w)];
+      weightNames.sort(Reflect.compare);
+      assert(weightKeys.join(",") == weightNames.join(","),
+             'Weight set equality: ds=${weightKeys.join(",")} batch=${weightNames.join(",")}');
+    }
+
+    if (Reflect.fields(data).indexOf("track") >= 0) {
+      var trackKeys = Reflect.fields(Reflect.field(data, "track"));
+      trackKeys.sort(Reflect.compare);
+      var trackNames = [for (t in Scale.tracks) Scale.trackName(t)];
+      trackNames.sort(Reflect.compare);
+      assert(trackKeys.join(",") == trackNames.join(","),
+             'Track set equality: ds=${trackKeys.join(",")} batch=${trackNames.join(",")}');
     }
   }
 }

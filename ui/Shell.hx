@@ -3,6 +3,7 @@ package ui;
 import kernel.ir.Ir;
 import kernel.ir.Ser;
 import kernel.eval.Eval;
+import kernel.events.EventKind;
 import ui.Backend;
 import ui.Project;
 
@@ -360,6 +361,11 @@ class Shell {
       run: function(cmd: String) run(cmd)
     };
 
+    // The corpus reads the wall clock here and nowhere else: coalescing is a
+    // law about when acts landed, so the one place that knows is the surface
+    // taking them.
+    Log.clock = function() return Std.int(Date.now().getTime());
+
     Browser.window.addEventListener("resize", function(_) { contentDirty = true; overlayDirty = true; });
     Browser.window.addEventListener("keydown", key);
     Browser.window.addEventListener("pointerdown", away);
@@ -553,6 +559,10 @@ class Shell {
         // the press MEANT is read on release: a pointer that never moved is a
         // press, one that moved is a move.
         if (h != null) {
+          // The press opens a gesture, and a mark is what closes the group
+          // before it: whatever was being typed is one op, and what this
+          // gesture becomes is another.
+          Log.emit(Mark, (id : String));
           st = select(st, id);
           dragNode = {id: id, ox: x - h.x, oy: y - h.y, px: h.x, py: h.y,
                       sx: x, sy: y, moved: false};
@@ -593,7 +603,7 @@ class Shell {
         if (doc == null) { fill(); return; }
         switch ui.Hist.Doc.morph(rt, doc) {
           case SOk(next): into(next, "move");
-          case SRefusal(r): say(r.render());
+          case SRefusal(r): say(r);
         }
         fill();
       };
@@ -885,12 +895,31 @@ class Shell {
 
   static function into(next: Rt, act: String): Void {
     rt = next;
+    var was = hist.head;
     hist = ui.Hist.Doc.step(hist, rt, act);
-    contentDirty = true;
+    // A step that patched nothing is no struct: the corpus records the act
+    // that landed — the pointer, the keystroke — and the commit only when a
+    // version carries it. The path is the one the op patched, so the acts and
+    // the ledger name the same place.
+    if (hist.head != was) {
+      Log.emit(Struct, patched(), act);
+      contentDirty = true;
+    }
     overlayDirty = true;
   }
 
+  // The path the newest op patched, or "" when the ledger holds none.
+  static function patched(): String {
+    if (hist.ops.length == 0) return "";
+    var op = hist.ops[hist.ops.length - 1];
+    return op.fwd.length == 0 ? "" : op.fwd[0].path;
+  }
+
   static function tap(id: Null<NodeId>): Void {
+    // A press on the artboard is an act whether or not it moves anything: the
+    // corpus holds where the hand went, and the version DAG only where the
+    // document did.
+    Log.emit(Pointer, id == null ? "" : (id : String));
     st = select(st, id);
     var acted = false;
     if (id != null)
@@ -898,15 +927,20 @@ class Shell {
         if ((n.id : String) == (id : String) && Project.pressable(n))
           switch Eval.press(rt, id) {
             case SOk(next): into(next, "press"); acted = true;
-            case SRefusal(r): say(r.render());
+            case SRefusal(r): say(r);
           }
     if (!acted) into(rt, "pointer");
     fill();
   }
 
-  static function say(msg: String): Void {
+  // A refusal reaches two places from one call: the strip, where it is a
+  // sentence the person reads, and the corpus, where it is the record of a
+  // place the grammar pinched. It takes the refusal rather than its rendering
+  // so the record keeps the path the sentence only says.
+  static function say(r: Refusal): Void {
+    Log.emit(Reject, r.path, r.render());
     var bar = Browser.document.getElementById("note");
-    if (bar != null) bar.textContent = msg;
+    if (bar != null) bar.textContent = r.render();
   }
 
   static function gripV(dock: Element, mirror: Bool, side: String): Element {
@@ -1058,8 +1092,18 @@ class Shell {
         inp.value = r.val;
         inp.setAttribute("value", r.val);
         // Keystrokes are not the edit; the commit is. `change` fires on Enter
-        // and on blur, so a run of typing reaches the ledger as one step.
-        if (node != null) inp.onchange = function(_) edit(node.id, r.name, inp.value);
+        // and on blur, so a run of typing reaches the ledger as one step. The
+        // keys themselves reach the corpus, each carrying the value on either
+        // side of it, so the run is readable as the one patch it was.
+        if (node != null) {
+          var path = (node.id : String) + "." + r.name;
+          var prev = r.val;
+          inp.oninput = function(_) {
+            Log.emit(Key, path, prev, inp.value);
+            prev = inp.value;
+          };
+          inp.onchange = function(_) edit(node.id, r.name, inp.value);
+        }
         v = inp;
       } else {
         var sp = el("span", "pv");
@@ -1080,13 +1124,13 @@ class Shell {
     var doc = Edit.prop(rt.app, id, name, value);
     if (doc == null) {
       say(({gate: G2Graph, path: name.toLowerCase(),
-            msg: "not a value on this scale"} : Refusal).render());
+            msg: "not a value on this scale"} : Refusal));
       fill();
       return;
     }
     switch ui.Hist.Doc.morph(rt, doc) {
       case SOk(next): into(next, "prop");
-      case SRefusal(r): say(r.render());
+      case SRefusal(r): say(r);
     }
     fill();
   }
@@ -1300,6 +1344,7 @@ class Shell {
     }
 
     var told = told();
+    var keys = typed();
 
     // The palette is the grammar read back as names: the parts Insert offers,
     // in that order, under the word the page gives the left panel. It stands
@@ -1387,6 +1432,7 @@ class Shell {
     put("part", part);
     put("prop", prop);
     put("told", told);
+    put("keys", keys);
     put("cat", cat);
     put("wire", wire);
     put("peek", peek);
@@ -1488,6 +1534,89 @@ class Shell {
     return ok && hist.versions.length == vs + 2
       && Ser.serializeApp(rt.app) == was
       && back != null && back.value != "Sideways";
+  }
+
+  // The event path, driven the way a hand drives it: an input per keystroke,
+  // a change on commit, and a value the scale refuses. What the corpus holds
+  // afterwards is what the surface actually emitted — a run of typing that
+  // moved the ledger once, and a refusal that moved it not at all.
+  static function typed(): Bool {
+    var inp = wrote();
+    if (inp == null) return false;
+
+    var e0 = Log.count();
+    var vs = hist.versions.length;
+    var word = inp.value;
+    for (i in 0...14) {
+      word += "x";
+      inp.value = word;
+      inp.dispatchEvent(new js.html.Event("input"));
+    }
+    var keys = 0;
+    for (e in Log.since(e0)) if (e.k == Key) keys++;
+    // Keystrokes are not the edit: fourteen of them, and the ledger has not
+    // moved.
+    var ok = keys == 14 && hist.versions.length == vs;
+
+    inp.dispatchEvent(new js.html.Event("change"));
+    var structs = 0;
+    for (e in Log.since(e0)) if (e.k == Struct) structs++;
+    // The field is read back from the rebuilt panel rather than by choosing
+    // the part again: a press on a layers row is an act of its own, and this
+    // is counting the ones typing made.
+    var back = inked();
+    ok = ok && hist.versions.length == vs + 1 && structs == 1
+      && back != null && back.value == word;
+
+    // A refusal is the other half of the same path: a record, and no version.
+    var dd = scaled();
+    if (dd == null) return false;
+    var o = Browser.document.createOptionElement();
+    o.value = "Sideways";
+    o.textContent = "Sideways";
+    dd.appendChild(o);
+    var e1 = Log.count();
+    var v1 = hist.versions.length;
+    choose(dd, "Sideways");
+    var rejects = 0;
+    for (e in Log.since(e1)) if (e.k == Reject) rejects++;
+    return ok && rejects == 1 && hist.versions.length == v1;
+  }
+
+  // The first part that offers a closed scale — the field an off-scale value
+  // is told to, which is where a refusal comes from.
+  static function scaled(): js.html.SelectElement {
+    var rows = Browser.document.querySelectorAll(".pane.r .node");
+    for (i in 0...rows.length) {
+      var b: js.html.ButtonElement = cast rows.item(i);
+      b.click();
+      var dd = field("Axis");
+      if (dd != null) return dd;
+    }
+    return null;
+  }
+
+  // The first part in the layers panel that offers a field to type into.
+  static function wrote(): js.html.InputElement {
+    var rows = Browser.document.querySelectorAll(".pane.r .node");
+    for (i in 0...rows.length) {
+      var b: js.html.ButtonElement = cast rows.item(i);
+      b.click();
+      var inp = inked();
+      if (inp != null) return inp;
+    }
+    return null;
+  }
+
+  // The field the panel currently offers, as it stands — no selection made.
+  static function inked(): js.html.InputElement {
+    var props = Browser.document.querySelectorAll(".pane.l .rows .prop");
+    for (j in 0...props.length) {
+      var p: Element = cast props.item(j);
+      var v = p.querySelector(".pv");
+      if (v != null && v.tagName.toLowerCase() == "input") return cast v;
+    }
+    return null;
   }
 
   static function field(name: String): js.html.SelectElement {

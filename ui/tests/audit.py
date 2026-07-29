@@ -69,6 +69,9 @@ VERDICTS = [
              "is none, and the same rows on every page"),
     ("told", "an inspector field commits one step, reads its new value back, "
              "and refuses a value off its scale"),
+    ("keys", "a run of typing reaches the corpus as one key event per "
+             "keystroke and the ledger as one step on commit, and a refused "
+             "value is recorded with no step at all"),
     ("cat", "the palette names the grammar's parts, on the logic page only"),
     ("wire", "the logic is one drawn region, the largest on its page, "
              "carrying no word of chrome"),

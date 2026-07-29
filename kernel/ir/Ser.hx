@@ -172,6 +172,20 @@ class Ser {
     var m = new Map<String, JsonValue>();
     switch s.bg { case Some(c): m.set("bg", new JsonString(Scale.paintName(c))); case None: }
     switch s.fg { case Some(c): m.set("fg", new JsonString(Scale.paintName(c))); case None: }
+    switch s.border {
+      case Some(b):
+        var bm = new Map<String, JsonValue>();
+        bm.set("w", new JsonString(Scale.strokeName(b.w)));
+        bm.set("p", new JsonString(Scale.paintName(b.p)));
+        m.set("border", new JsonObject(bm));
+      case None:
+    }
+    switch s.shadow { case Some(e): m.set("shadow", new JsonString(Scale.elevName(e))); case None: }
+    switch s.measure { case Some(ms): m.set("measure", new JsonString(Scale.measureName(ms))); case None: }
+    switch s.align { case Some(a): m.set("align", new JsonString(Scale.alignName(a))); case None: }
+    switch s.family { case Some(f): m.set("family", new JsonString(Scale.familyName(f))); case None: }
+    switch s.weight { case Some(w): m.set("weight", new JsonString(Scale.weightName(w))); case None: }
+    switch s.track { case Some(t): m.set("track", new JsonString(Scale.trackName(t))); case None: }
     switch s.motion { case Some(mo): m.set("motion", new JsonString(Scale.motionName(mo))); case None: }
     switch s.pad { case Some(r): m.set("pad", new JsonString(Ir.rankName(r))); case None: }
     switch s.radius { case Some(r): m.set("radius", new JsonString(Scale.radiusName(r))); case None: }
@@ -207,6 +221,15 @@ class Ser {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NImg(src, alt):
+        m.set("src", new JsonString(src));
+        m.set("alt", new JsonString(alt));
+      case NGrid(cols, gap, kids):
+        m.set("cols", new JsonString(Ir.colsName(cols)));
+        m.set("gap", new JsonString(Ir.rankName(gap)));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
     }
     return new JsonObject(m);
   }
@@ -235,6 +258,15 @@ class Ser {
         m.set("placeholder", new JsonString(placeholder));
       case NEach(src, kids):
         m.set("src", new JsonString(src));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NImg(src, alt):
+        m.set("src", new JsonString(src));
+        m.set("alt", new JsonString(alt));
+      case NGrid(cols, gap, kids):
+        m.set("cols", new JsonString(Ir.colsName(cols)));
+        m.set("gap", new JsonString(Ir.rankName(gap)));
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));

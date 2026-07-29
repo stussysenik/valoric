@@ -102,8 +102,8 @@ class Parity {
       case NStack(d, g, kids):
         kids[6] = {id: "in", pos: "b0", k: NInput("n", "type")};
         badInput.root.k = NStack(d, g, kids);
-      case NEach(_, kids):
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NEach(_, _) | NGrid(_, _, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
     out.push(refuse(Ser.serializeApp(badInput)));
 

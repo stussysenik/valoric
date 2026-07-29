@@ -23,14 +23,14 @@ Everything below the status line is derived from disk on every regeneration — 
 | | |
 |---|---|
 | Wave | **4 of 5** |
-| Tasks | **85 done · 69 open** (55% of implementable) |
-| Gates | **57 of 63 passing** — `verify.sh` cumulative |
+| Tasks | **115 done · 76 open** (60% of implementable) |
+| Gates | **59 of 65 passing** — `verify.sh` cumulative |
 | State recorded | 2026-07-29 |
 | Blocked | no |
 <!-- /gen:pulse -->
 
 <!-- gen:repo -->
-**36 commits** on `main` · HEAD `a30fc49 chore: session record for the README and tooling-law unit` · 2026-07-27 14:36
+**37 commits** on `main` · HEAD `a0ec5d5 feat: inspector fields commit, and the drag gets a threshold` · 2026-07-29 13:21
 <!-- /gen:repo -->
 
 ### Progress by wave
@@ -45,25 +45,28 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 | 2 | ✓ `kernel` | the brain that proves — IR types, parser, repair, evaluator | `████████████` | 8/8 |
 | 3 | → `canvas` | where the app is seen — spatial render, backend seam | `███████████░` | 9/10 |
 | 4 | → `workspace` | the workbench — Resolve page model, device frames, logic graph | `█████████░░░` | 32/43 |
-| 4 | → `editor` | direct manipulation — property-grain ops, selection, undo | `███████░░░░░` | 18/33 |
+| 4 | → `editor` | direct manipulation — property-grain ops, selection, undo | `████████░░░░` | 21/33 |
 | 4 | `scale` | taste as a type — typed scale into the IR | `░░░░░░░░░░░░` | 0/6 |
-| 5 | → `ship` | sync, one-click deploy, the paid tier | `██████░░░░░░` | 4/8 |
+| 5 | → `ship` | sync, one-click deploy, the paid tier | `███████░░░░░` | 5/9 |
 | — | `data` | collections in the algebra — the aggregate type | `██████░░░░░░` | 14/29 |
 | — | `studio` | many projects — project store, per-project preview | `············` | proposal only |
 | — | `golem` | the proposer seam — provider as a registry entry | `············` | proposal only |
+| — | `body` |  | `░░░░░░░░░░░░` | 0/8 |
 | — | `clock` |  | `░░░░░░░░░░░░` | 0/7 |
 | — | `console` |  | `░░░░░░░░░░░░` | 0/33 |
 | — | `edit` | direct manipulation, Nim-era | `░░░░░░░░░░░░` | superseded by `editor` (D27) |
 | — | `mac` |  | `████████████` | 7/7 |
 | — | `palette` |  | `█████████░░░` | 5/7 |
 | — | `proof` |  | `░░░░░░░░░░░░` | 0/10 |
+| — | `range` |  | `░░░░░░░░░░░░` | 0/8 |
+| — | `tile` |  | `············` | 0/0 |
 | — | archived | `typed-scale` | `████████████` | — |
 <!-- /gen:progress -->
 
 ### Gates
 
 <!-- gen:gates -->
-**57 passing · 6 open or informational.**
+**59 passing · 6 open or informational.**
 
 Gates print what they did not prove; a gate is never restated as fresh without being re-run.
 
@@ -91,6 +94,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `canvas_shell` | passed — 547/0 switch-and-return preserves selection, dock clamps on lattice |
 | `canvas_tok` | passed — 72/0 every role resolves to a Face Law token |
 | `canvas_usability` | passed — audit.py structural gate all green (named thing, labelled switcher, command, parts by kind, >=2 property values, part count in strip, zero grammar wor… |
+| `editor_corpus` | passed — 17/0 order and index, fourteen keystrokes one op, a mark splits the run, a pause past the 12ms window breaks it, a refusal patches nothing and keeps i… |
 | `editor_drag` | passed 2026-07-29 — task 5.1. New ui/Edit.hx (pure reorder/reparent) + ui/tests/TestEdit.hx 22/0, wired into ui/verify_canvas.sh as `edit`. Doc.snap/diff/resto… |
 | `editor_history` | passed — 33/0 ui.tests.TestHist: snap/restore round-trip, one step one op, undo/redo, fold agrees with incremental head, sibling on fork, quiet step writes not… |
 | `editor_nostack` | passed — no undo stack outside the ledger's own versions/ops; rt moves through one seam (2 assignments: mount, land) |
@@ -119,6 +123,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `scale_retarget` | passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user |
 | `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy… |
 | `ship_sync` | passed — wire 64/0, store 37/0, http 29/0, layering grep; round trip NOT PROVEN (task 8) |
+| `site_web` | passed — 27/0 tests.TestSite: renderPage deterministic, editorial corpus served, control-bearing document refused (not drawn), theme moves the pack only, langu… |
 | `workspace_bezel` | passed 2026-07-27T21:30 — new gate record for 3.6. Token roles 83/0, workspace 1598/0, first render 33ms, all 15 selftest verdicts ok, audit bezel checks green… |
 | `workspace_dom` | passed — 19.3ms first render, six regions exactly once, selftest verdicts swap/press/pop/act all ok, four-state CSS audit with named-failure fixture, 150ms slo… |
 | `workspace_frame` | passed 2026-07-27T04:46 — task 3.2. Served-page proof: the `frame` verdict measures the device frame on Design and on Motion — the frame's box against frameSiz… |
@@ -151,7 +156,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 
 <!-- gen:next -->
 1. **USER** — LIVE REVIEW: the inspector edits, and the drag has a threshold. editor 4.1/4.3 closed 2026-07-29 — choosing an axis or a gap, or typing a label and pressing Enter, commits one reversible step; an off-scale value refuses in the status strip and the field reverts. The drag now needs one full lattice unit of movement bef…
-2. **FACTORY** — editor 6.1: wire the event path (key/mark/struct/reject). It is now the blocker for THREE tasks that are otherwise done work — 4.2's per-keystroke events, 4.3's reject event, and 7.x's refusal record. The op law and the refusal surface already work without it; what is missing is that refusals and keystrokes are not co…
+2. **FACTORY** — editor: the event path is wired (Log.hx, 6.1/4.2/7.3 closed 2026-07-29). What remains in the change is 6.2/6.3 (dirty-flag split, morph across undo/redo), 8.x golem seam, 9.x the change's own gate, and 10.x THE FALSIFIER GATE — the 500-step latency harness, which is the thesis-bearing wall and must be run once, verbat…
 3. **FACTORY** — data sections 5-6 REQUIRE ui/ edits. Proven empirically: adding NEach to NodeKind breaks 7 exhaustive switches in ui/Project.hx plus one over ActionData, none carrying a default. data is not a kernel-only change; schedule it with ui/ held by one agent only.
 4. **FACTORY** — data 7.4 and 7.5 are STRUCTURALLY UNWRITABLE today, not skipped (NOTES N2). Every edge writes a node slot and every slot holds str, so gate 2 refuses any edge that could carry a predicate; nothing writes a cell from an edge, so the graph is bipartite and a predicate cycle cannot be represented. A cycle gate written to…
 5. **FACTORY** — data/tasks.md: 29 Haxe tasks, spec written 2026-07-27, openspec validate --strict VALID. D18's single unlock (aggregate type). Highest importance under D30: it changes the IR SCHEMA, and the fidelity hierarchy puts schema above kernel above projections, so it is the one change that gets more expensive the longer it wa…
@@ -188,16 +193,16 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 <!-- gen:log -->
 | When | Role | Unit |
 |---|---|---|
+| 2026-07-29 16:25 | Teacher | D70 independent stewardship (substrate as re-implementable standard |
+| 2026-07-29 16:10 | Teacher | body: one-body MDX spec complete (four registers direction/record/state/demo |
+| 2026-07-29 15:55 | Teacher | tile: workspace tiling algebra spec (Pane initial algebra, closed Ratio scale, sticky seams, drop zones, layout as ledg… |
+| 2026-07-29 15:40 | Student | range: style algebra widened (border/shadow/measure/align/family/weight/track + Ts5-7 display register) |
+| 2026-07-29 21:40 | Student | web target: Eval.renderPage seam (ship 5), kernel/eval/Site.hx, editorial subset refuses controls |
+| 2026-07-29 13:45 | Student | board derivation — the headline done/open were hand-typed in accounting and 29 tasks stale (85/69 vs 114/60 |
+| 2026-07-29 13:43 | Student | editor 6.1+4.2+7.3 — the event path: ui/Log.hx is the corpus, five seams in Shell (pointer/mark/key/struct/reject), say… |
+| 2026-07-29 13:21 | Student | editor 4.1+4.3 — inspector fields commit through Edit.prop -> Doc.morph -> into |
 | 2026-07-29 14:05 | Student | editor 5.1 closed — a drag commits |
 | 2026-07-29 12:58 | Teacher | space conservation (D68) and queue doctrine (D69) written into law |
-| 2026-07-29 12:51 | Student | palette opened and mostly closed |
-| 2026-07-29 12:31 | Student | ledger 9 closed — Ledger.commit names versions by hash and gives genesis empty parents (the red: a kernel-written ledge… |
-| 2026-07-29 00:00 | Teacher | closed the 3 spec-level open gates: version-hash recipe into LEDGER-FORMAT + ledger spec + D67 + ledger task 9 (ship bl… |
-| 2026-07-28 01:29 | Teacher | proof change scaffolded — D66 (Lean 4 proof channel, proposed) + READINGS queued + proposal/specs/design/tasks |
-| 2026-07-28 01:04 | Student | data: D64 grammar extension (operand payloads, PRow, kernel-issued keys, row-decoding press) + kernel/corpus/todos.json… |
-| 2026-07-28 00:39 | Student | mac 6-7 — diagnostics and gate isolation after live-review defect: the gate deleted bin/Valoric.app and killed the app… |
-| 2026-07-28 00:32 | Student | mac 1-5 — new change (D34 executed, D63 recorded): Shell registry split into a pure table() + act() binder, window.vlr… |
-| 2026-07-27 23:05 | Student | central dispatch — three parallel agents on disjoint directories closed 12 tasks (workspace 3.7/3.8/4.4/4.5/5.4/5.5, da… |
 <!-- /gen:log -->
 
 ---
@@ -250,13 +255,15 @@ A third language in the tree is a **gate failure**, not a preference — that is
 <!-- gen:code -->
 | Tree | Haxe lines |
 |---|---|
-| `ds/` | 119 |
-| `kernel/` | 4,306 |
-| `kernel/tests/` | 2,298 |
-| `tasks/` | 455 |
-| `ui/` | 2,731 |
-| `ui/tests/` | 881 |
-| **total** | **10,790** |
+| `ds/` | 15 |
+| `kernel/` | 4,969 |
+| `kernel/tests/` | 2,888 |
+| `sync/` | 613 |
+| `sync/tests/` | 540 |
+| `tasks/` | 480 |
+| `ui/` | 3,463 |
+| `ui/tests/` | 1,417 |
+| **total** | **14,385** |
 <!-- /gen:code -->
 
 ### Repo map
@@ -392,7 +399,7 @@ Stated in advance, so the project can be proven wrong rather than defended:
 Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`**; a veto is binding and reverts dependent artifacts the same turn. Confidence is stated 0–1, one counter-argument maximum, then both positions are recorded. Full text with positions and confidences: [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md).
 
 <!-- gen:decisions -->
-**14** agreed · **5** contested · **1** superseded · **49** proposed
+**14** agreed · **5** contested · **1** superseded · **51** proposed
 
 | # | Decision | Status |
 |---|---|---|
@@ -465,6 +472,8 @@ Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`*
 | D67 | **A version is named by its own hash | proposed |
 | D68 | **Space is conserved — geometry is a function of the slot, not the content**: a box is size… | proposed |
 | D69 | **Queue doctrine — a board verdict is not a request for the user's opinion**: `state.json.n… | proposed |
+| D70 | **Independent stewardship | proposed |
+| D71 | **Absolute dogfood rule — nothing load-bearing lives in chat**: any direction, verdict, or… | proposed |
 <!-- /gen:decisions -->
 
 ---

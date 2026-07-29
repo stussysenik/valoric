@@ -183,3 +183,64 @@ all selftest verdicts ok including the new `told`.
 - **6.3 is closer but still open**: the counter survives a property edit
   (`the cell still stands at seven after the relabel`), but its survival across
   undo/redo of that edit is not asserted.
+
+## 6.1 + 4.2 + 7.3 — the event path (2026-07-29, student, attended)
+
+**What was missing was the corpus, not the loop.** Every other link in the
+chain 6.1 names already ran — pointer → `Edit`/`Eval` → `Hist.Doc.step` → op →
+version → dirty → rAF → project → submit. What no surface did was record the
+*acts*: a keystroke that never committed, the press that opened a gesture, and
+above all a refusal, which by construction leaves no version and so left no
+trace anywhere. Three tasks were held open by that one absence.
+
+`ui/Log.hx` is the corpus. In memory, because `kernel.events.Events` writes a
+file and the browser has no hand for one; the array is exposed whole so the
+project store persists it later as it stands. The clock is injected — the
+kernel groups acts by a 12 ms window, so a test that cannot say when a
+keystroke landed cannot prove anything about a run of them.
+
+Five seams in `Shell.hx`, one per kind:
+- `Pointer` in `tap` — the hand landed, whether or not the document moved.
+- `Mark` at canvas pointer-down — the press that opens a gesture closes the
+  coalescing group before it.
+- `Key` on the field's `oninput`, carrying the value on either side of the
+  keystroke, so the run reads back as the one patch it was.
+- `Struct` in `into`, **only when the head advanced**, at the path the op
+  patched — the acts and the ledger name the same place.
+- `Reject` in `say`, which now takes the `Refusal` rather than its rendering:
+  the strip gets the sentence, the corpus gets the path the sentence only says.
+
+**The strict grep stayed strict.** `Log.ops()` returned `Array<Op>` and tripped
+`a history collection exists outside the ledger` — correctly, as written. The
+fix was to delete the method, not widen the gate: coalescing is the kernel's
+derivation and is called there (`Ops.coalesce(Log.all())`), so no op collection
+exists in `ui/` at all.
+
+**The check found a real defect in itself.** `keys` first read `at=7` against
+`vs=5` — one version too many. Re-selecting the part to read the field back
+clicks a layers row, and a layers row is a `tap`, and a tap on a pressable part
+*presses it*. The panel is now read where it stands (`inked`), and the refusal
+half measures its own version delta. A check that drives the surface has to
+know which of its own moves are acts.
+
+Red/green: dropping the before-value from `emit` → `the inverse carries the
+value the first keystroke found`; the `onchange`-only path (no `oninput`) →
+served verdict `keys: no`.
+
+Gate: `ui/verify_canvas.sh` ALL GATES PASSED — new `corpus` test 17/0, new
+served verdict `keys: ok`, first render inside the bound.
+
+### Open, named rather than smuggled
+
+- **7.1 is not ticked.** The strip carries the refusal sentence in the refusal
+  crayon as *text colour*; the spec says `bg-refusal` background. That is a
+  face judgement, so it waits on a live review rather than on a gate.
+- **7.2 is not ticked.** Its scenario is *resize below minimum*, and no node in
+  the IR carries a coordinate — there is nothing to resize. The half the
+  document model can express (an off-scale property refuses, no version
+  advances, a reject is recorded) is now proven by `keys`.
+- **The 12 ms window is a real constraint, stated rather than hidden.** A
+  person types slower than that, so a run of keystrokes coalesces into several
+  ops, not one. This costs nothing today because keystrokes never reach the
+  ledger — the commit does, on Enter or blur, as one step. `TestLog.paused`
+  asserts the window rather than pretending it is wider.

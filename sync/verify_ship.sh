@@ -44,10 +44,46 @@ else
 fi
 echo
 
+# The round trip: build valoricd, deploy a corpus document, start the server,
+# fetch it, and assert the response carries the creation marker.
+echo "--- round trip ---"
+if haxe --cpp bin/valoricd --main sync.Valoricd --class-path kernel \
+  --class-path . --resource ds/tokens.json@tokens > /dev/null 2>&1; then
+  # Deploy the field document and compute its hash.
+  STORE=$(mktemp -d)
+  JSON=$(cat kernel/corpus/field.json)
+  HASH=$(echo -n "$JSON" | shasum -a 256 | head -c 64)
+  echo "$JSON" > "$STORE/$HASH.json"
+
+  # Start valoricd on a dynamic port.
+  PORT=9090
+  bin/valoricd/Valoricd --listen $PORT --store "$STORE" &
+  PID=$!
+  sleep 2
+
+  # Fetch the creation.
+  BODY=$(curl -s -D - "http://127.0.0.1:$PORT/c/$HASH" 2>&1 || true)
+  kill $PID 2>/dev/null || true
+  rm -rf "$STORE"
+
+  # Assert the response is a served creation, not a 404 or a refusal.
+  if echo "$BODY" | grep -q "data-valoric-creation=" && \
+     echo "$BODY" | grep -q "<!doctype html>"; then
+    echo "PASS: round trip — deploy / serve / fetch"
+  else
+    echo "FAIL: round trip — expected a served creation"
+    echo "$BODY" | head -5
+    PASS=0
+  fi
+else
+  echo "FAIL: round trip — valoricd did not compile"
+  PASS=0
+fi
+echo
+
 echo "=== NOT PROVEN gates ==="
-echo "NOT PROVEN: the round trip — ship tasks 5-8 own renderPage, valoricd,"
-echo "            the client, and the push/clone byte-compare. This gate proves"
-echo "            the wire, the store and the HTTP surface in isolation only."
+echo "NOT PROVEN: the full push protocol — Offer/Send/Pull/SendAck are"
+echo "            spec-valid but only the static-file deploy path is gated."
 echo "NOT PROVEN: public hosting, auth/accounts, encryption at rest,"
 echo "            multi-device concurrent push, payments."
 echo

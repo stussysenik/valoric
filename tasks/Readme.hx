@@ -103,6 +103,31 @@ class Readme {
 		return {done: done, total: total};
 	}
 
+	// The two headline numbers, derived from the same checkboxes the bars read
+	// — a ticked task moves them the moment it is ticked. What is not
+	// implementable is data rather than arithmetic: a superseded change, a
+	// change no one has approved, and the tasks only the user can close, each
+	// named in state.json and subtracted here.
+	static function tally(st:Dynamic):{done:Int, open:Int} {
+		final acc = st.accounting;
+		final skip = new Map<String, Bool>();
+		for (c in DEAD.keys()) skip.set(c, true);
+		if (acc != null && acc.not_approved != null)
+			for (f in Reflect.fields(acc.not_approved)) skip.set(f, true);
+
+		var done = 0, open = 0;
+		for (c in archived().concat(changes())) {
+			if (skip.exists(c)) continue;
+			final t = tasksOf(c);
+			done += t.done;
+			open += t.total - t.done;
+		}
+		if (acc != null && acc.user_owned_open != null)
+			for (f in Reflect.fields(acc.user_owned_open))
+				open -= Std.parseInt(Std.string(Reflect.field(acc.user_owned_open, f)));
+		return {done: done, open: open};
+	}
+
 	// ── text ───────────────────────────────────────────────────────────────
 
 	static function cmp(a:String, b:String):Int
@@ -154,9 +179,9 @@ class Readme {
 	// ── blocks ─────────────────────────────────────────────────────────────
 
 	static function pulse(st:Dynamic):String {
-		final acc = st.accounting;
-		final open:Int = acc != null && acc.implementable_open != null ? acc.implementable_open : 0;
-		final done:Int = acc != null && acc.done != null ? acc.done : 0;
+		final t = tally(st);
+		final open = t.open;
+		final done = t.done;
 		final gates = st.gates;
 		final names = gates == null ? [] : Reflect.fields(gates);
 		var passing = 0;
@@ -428,8 +453,8 @@ class Readme {
 		}
 		final un = [for (c in HORIZON) if (all.indexOf(c) >= 0) c];
 		if (un.length > 0) Sys.println('  unscheduled: ${un.join(" ")}');
-		final acc = st.accounting;
-		if (acc != null) Sys.println('━━ ${acc.done} DONE · ${acc.implementable_open} OPEN · COMMIT ${git(["rev-list", "--count", "HEAD"])} ━━');
+		final t = tally(st);
+		Sys.println('━━ ${t.done} DONE · ${t.open} OPEN · COMMIT ${git(["rev-list", "--count", "HEAD"])} ━━');
 		Sys.println("━━ OPEN GATES ━━");
 		final park:Array<String> = st.parked == null ? [] : st.parked;
 		var n = 0;

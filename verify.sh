@@ -51,6 +51,13 @@ if [ -f kernel/verify_scale.sh ]; then
   echo
 fi
 
+# Range subsystem gate (wave 4.5) — style algebra, modes, image/grid nodes
+if [ -f kernel/verify_range.sh ]; then
+  echo "=== Range Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_range.sh) || PASS=0
+  echo
+fi
+
 # Canvas subsystem gate (wave 3)
 if [ -f ui/verify_canvas.sh ]; then
   echo "=== Canvas Gate ==="

@@ -55,7 +55,8 @@ class TestEval {
     switch a.root.k {
       case NStack(d, g, kids): a.root.k = NStack(d, g, [{id: "cnt", pos: "a0", k: NText("stale")}, kids[1]]);
       case NEach(_, _):
-      case NText(_) | NButton(_, _) | NInput(_, _): assert(false, "counter root is a stack");
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
+      case NGrid(_, _, _): assert(false, "counter root is a stack");
     }
     Eval.evals = 0;
     var rt = Eval.init(a);

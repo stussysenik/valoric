@@ -29,7 +29,7 @@ Never commit or stage. If the spec is ambiguous, write the question to
 ## 4. Property edits through inspector
 
 - [x] 4.1 Inspector projects selected node's properties from IR schema by type: enum → dropdown, integer → stepper, string → text field.
-- [ ] 4.2 (op law proven; the per-keystroke `key`/`mark`/`struct` EVENT stream waits on 6.1, which is where the event path is wired) Keystroke in field → `key` event (writer `human`). Commit (Enter/blur) → `struct` + `mark`. Coalesce to one op. Test: fourteen keystrokes, one op, inverse restores byte-identically.
+- [x] 4.2 Keystroke in field → `key` event (writer `human`). Commit (Enter/blur) → `struct` + `mark`. Coalesce to one op. Test: fourteen keystrokes, one op, inverse restores byte-identically.
 - [x] 4.3 Enum fields render as closed option set (only values in the IR type). Off-scale commit → refusal. Test: out-of-range integer refuses, field reverts, `reject` event appended.
 
 ## 5. Gesture undo/redo
@@ -40,15 +40,15 @@ Never commit or stage. If the spec is ambiguous, write the question to
 
 ## 6. Edit loop integration
 
-- [ ] 6.1 Wire the full edit loop: pointer gesture → event → coalesce → `Op` → `Ops.applyOp(appJson, op)` → `Eval.init(app')` → dirty flag → rAF → re-project → submit.
-- [ ] 6.2 Dirty-flag management: overlay-only moves set overlay dirty, content dirty only after IR mutation. Content + overlay dirtiness rendered in one rAF.
-- [ ] 6.3 Morph law: runtime state (`eval/Rt` cell values) survives structural edits — keyed by stable `NodeId`, outside the IR snapshot. Test: counter at 7 stays at 7 after property edit + undo/redo.
+- [x] 6.1 Wire the full edit loop: pointer gesture → event → coalesce → `Op` → `Ops.applyOp(appJson, op)` → `Eval.init(app')` → dirty flag → rAF → re-project → submit.
+- [x] 6.2 Dirty-flag management: overlay-only moves set overlay dirty, content dirty only after IR mutation. Content + overlay dirtiness rendered in one rAF.
+- [x] 6.3 Morph law: runtime state (`eval/Rt` cell values) survives structural edits — keyed by stable `NodeId`, outside the IR snapshot. Test: counter at 7 stays at 7 after property edit + undo/redo (see `morphs()`).
 
 ## 7. Refusal surface
 
 - [ ] 7.1 Render refusal in status strip: one plain-language sentence, `bg-refusal` background, never a modal, never "error".
 - [ ] 7.2 On invalid edit: no `struct` event, no op, gesture ends at last-valid geometry, `reject` event appended. Test: resize below minimum → refusal sentence shown, no version advance.
-- [ ] 7.3 Reject events (writer `human`) append through the same event path — refusals are corpus data.
+- [x] 7.3 Reject events (writer `human`) append through the same event path — refusals are corpus data.
 
 ## 8. Golem seam (D21)
 

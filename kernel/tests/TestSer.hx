@@ -61,7 +61,8 @@ class TestSer {
     switch b.root.k {
       case NStack(_, _, kids): kids.push({id: "extra", pos: "zz", k: NText("x")});
       case NEach(_, _):
-      case NText(_) | NButton(_, _) | NInput(_, _): assert(false, "counter root is a stack");
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
+      case NGrid(_, _, _): assert(false, "counter root is a stack");
     }
     b.cells[0].init = VInt(99);
     b.edges[0].fn = FIdStr;

@@ -2,6 +2,7 @@ package kernel.eval;
 
 import kernel.canonical.*;
 import kernel.ir.Ir;
+import kernel.ir.Parse;
 import kernel.ir.Ser;
 
 // Opaque immutable runtime snapshot. Every step returns a new Rt; the fields
@@ -76,9 +77,11 @@ class Eval {
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NEach(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NGrid(_, _, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(n.id, SText), content);
       case NButton(label, _): slots.set(seat(n.id, SLabel), label);
-      case NInput(_, _):
+      case NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -91,9 +94,11 @@ class Eval {
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NEach(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NGrid(_, _, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(e.id, SText), content);
       case NButton(label, _): slots.set(seat(e.id, SLabel), label);
-      case NInput(_, _):
+      case NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -162,7 +167,8 @@ class Eval {
       case NButton(_, act):
         try pulse(rt, write(rt, act, row))
         catch (r: Refusal) SRefusal(r);
-      case NStack(_, _, _) | NText(_) | NInput(_, _) | NEach(_, _):
+      case NStack(_, _, _) | NText(_) | NInput(_, _) | NEach(_, _)
+         | NImg(_, _) | NGrid(_, _, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only buttons press'});
     }
@@ -175,6 +181,8 @@ class Eval {
       case NButton(_, _): "a button";
       case NInput(_, _): "an input";
       case NEach(_, _): "a repeater";
+      case NImg(_, _): "an image";
+      case NGrid(_, _, _): "a grid";
     }
   }
 
@@ -330,10 +338,30 @@ class Eval {
     var k = rt.kinds.get(nid);
     return switch k {
       case NInput(cell, _): pulse(rt, [{cell: cell, val: VStr(text)}]);
-      case NStack(_, _, _) | NText(_) | NButton(_, _) | NEach(_, _):
+      case NStack(_, _, _) | NText(_) | NButton(_, _) | NEach(_, _)
+         | NImg(_, _) | NGrid(_, _, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only inputs edit'});
     }
+  }
+
+  // The web seam (ship spec, `GET /c/<c>`). Canonical snapshot bytes in, one
+  // self-contained document out: the same parse and the same fold the
+  // workbench runs, then the page. A document the web target cannot serve
+  // comes back as its refusal rendered — never as a page with a dead control
+  // standing in it.
+  public static function renderPage(stateBytes: String, ?tokens: String, ?theme: String,
+                                    ?langJson: String, ?creation: String): String {
+    var look = Site.themed(tokens != null ? tokens : haxe.Resource.getString("tokens"), theme);
+    var lang = Site.readLang(langJson);
+    var c = creation == null ? "" : creation;
+    return switch Parse.parseApp(stateBytes) {
+      case PRefusal(r): Site.refused(r, look, lang, c);
+      case PApp(app): switch Site.check(app) {
+        case null: Site.html(init(app), look, lang, c);
+        case r: Site.refused(r, look, lang, c);
+      }
+    };
   }
 
   // The view is a projection: same Rt, same bytes, on every target.
@@ -350,6 +378,13 @@ class Eval {
         m.set("dir", new JsonString(Ir.dirName(dir)));
         m.set("gap", new JsonString(Ir.rankName(gap)));
         m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, null)]));
+      case NGrid(cols, gap, kids):
+        m.set("cols", new JsonString(Ir.colsName(cols)));
+        m.set("gap", new JsonString(Ir.rankName(gap)));
+        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, null)]));
+      case NImg(src, alt):
+        m.set("src", new JsonString(src));
+        m.set("alt", new JsonString(alt));
       case NText(_):
         m.set("content", new JsonString(rt.slots.get(seat(n.id, SText))));
       case NButton(_, act):
@@ -384,7 +419,7 @@ class Eval {
     return switch Ir.resolve(item, [PField("key")]) { case VStr(k): k; case _: "?"; };
   }
 
-  static function fieldSlot(rt: Rt, id: NodeId, slot: Slot, item: Null<Val>): Null<String> {
+  public static function fieldSlot(rt: Rt, id: NodeId, slot: Slot, item: Null<Val>): Null<String> {
     if (item == null) return null;
     for (e in rt.app.edges) {
       if ((e.dst : String) != (id : String) || e.slot != slot) continue;
@@ -408,6 +443,13 @@ class Eval {
         m.set("dir", new JsonString(Ir.dirName(dir)));
         m.set("gap", new JsonString(Ir.rankName(gap)));
         m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, item)]));
+      case NGrid(cols, gap, kids):
+        m.set("cols", new JsonString(Ir.colsName(cols)));
+        m.set("gap", new JsonString(Ir.rankName(gap)));
+        m.set("kids", new JsonArray([for (kid in kids) childView(rt, kid, item)]));
+      case NImg(src, alt):
+        m.set("src", new JsonString(src));
+        m.set("alt", new JsonString(alt));
       case NText(_):
         var live = fieldSlot(rt, e.id, SText, item);
         m.set("content", new JsonString(live != null ? live : rt.slots.get(seat(e.id, SText))));

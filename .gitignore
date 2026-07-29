@@ -9,3 +9,7 @@ bin/
 
 # nohup's duplicate of tasks/night.out; the runner's own log is tracked
 tasks/night.nohup.out
+
+# secrets — never tracked; copy .env.local between machines by hand
+.env
+.env.*

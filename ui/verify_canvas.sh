@@ -78,6 +78,7 @@ run_test "projection"   "ui.tests.TestProject"
 run_test "workspace"    "ui.tests.TestShell"
 run_test "history"      "ui.tests.TestHist"
 run_test "edit"         "ui.tests.TestEdit"
+run_test "corpus"       "ui.tests.TestLog"
 
 # The no-stack law: history is the version DAG, so the workbench holds no
 # collection of undo entries and no second copy of the runtime to roll back to.

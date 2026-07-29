@@ -46,6 +46,28 @@ run_test "repair"        "tests.TestRepair"
 run_test "eval"          "tests.TestEval"
 run_test "interactions"  "tests.TestAct"
 run_test "todos"         "tests.TestTodos"
+run_test "site"          "tests.TestSite"
+
+# The web seam is pure, so the page it renders is the same bytes under every
+# compiler. The test prints its own length and checksum; the gate compares one
+# target's line against the other's.
+echo "--- web seam parity ---"
+haxe $CLASSPATH --main tests.TestSite --interp 2>/dev/null | grep "^field page:" > bin/site_interp.txt
+if haxe $CLASSPATH --main tests.TestSite --cpp bin/site_cpp >/dev/null 2>&1; then
+  ./bin/site_cpp/TestSite | grep "^field page:" > bin/site_cpp.txt
+  if diff -q bin/site_interp.txt bin/site_cpp.txt >/dev/null; then
+    echo "PASS: the served page is the same bytes on cpp and interp"
+    cat bin/site_interp.txt
+  else
+    echo "FAIL: the served page drifts between targets"
+    diff bin/site_interp.txt bin/site_cpp.txt
+    PASS=0
+  fi
+else
+  echo "FAIL: tests.TestSite does not build on cpp"
+  PASS=0
+fi
+echo
 
 # Dual-target byte parity: serialization, every refusal rendering, and the
 # scripted 20-step trace must be identical on C++ and JS, and equal the golden.

@@ -80,6 +80,10 @@ class Edit {
       val: String): Null<App> {
     var k = kindOf(app, id);
     if (k == null) return null;
+    // A style row is a write to the node's style; a kind row rebuilds the
+    // kind. The two never collide because the style names come from the one
+    // vocabulary table rather than from a list kept here.
+    for (p in kernel.scale.Scale.props) if (p.name == name) return styled(app, id, p, val);
     var next = set(app, id, k, name, val);
     if (next == null) return null;
     var root: Node = (app.root.id : String) == (id : String)
@@ -122,6 +126,41 @@ class Edit {
 
   // The subtree with one node's kind replaced. The replacement already holds
   // that node's own children, so the walk stops where it lands.
+  // The same walk as `deep`, carrying a style instead of a kind. A word the
+  // scale does not carry comes back null from the prop's own reader, so the
+  // refusal is the vocabulary's and no document is written.
+  static function styled(app: App, id: NodeId, p: kernel.scale.Scale.Prop,
+      val: String): Null<App> {
+    if ((app.root.id : String) == (id : String)) {
+      var s = p.set(app.root.style, val);
+      if (s == null) return null;
+      var root: Node = {id: app.root.id, k: app.root.k, style: s};
+      return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+    }
+    var hit = false;
+    function walk(cur: NodeKind): NodeKind {
+      function subs(kids: Array<ChildEntry>): Array<ChildEntry> {
+        return [for (e in kids) {
+          if ((e.id : String) == (id : String)) {
+            var s = p.set(e.style, val);
+            if (s == null) return kids;
+            hit = true;
+            {id: e.id, pos: e.pos, style: s, k: e.k};
+          } else {id: e.id, pos: e.pos, style: e.style, k: walk(e.k)};
+        }];
+      }
+      return switch cur {
+        case NStack(dir, gap, kids): NStack(dir, gap, subs(kids));
+        case NEach(src, kids): NEach(src, subs(kids));
+        case other: other;
+      }
+    }
+    var k = walk(app.root.k);
+    if (!hit) return null;
+    var root: Node = {id: app.root.id, k: k, style: app.root.style};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+  }
+
   static function deep(cur: NodeKind, id: NodeId, k: NodeKind): NodeKind {
     return switch cur {
       case NStack(dir, gap, kids): NStack(dir, gap, sub(kids, id, k));

@@ -145,24 +145,24 @@ class Perf {
 
   static function count(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids):
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
         var total = 1;
         for (k in kids) total += count({id: k.id, k: k.k});
         return total;
-      case NText(_) | NButton(_, _) | NInput(_, _): return 1;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): return 1;
     }
   }
 
   static function deep(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids):
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
         var max = 0;
         for (k in kids) {
           var d = deep({id: k.id, k: k.k});
           if (d > max) max = d;
         }
         return 1 + max;
-      case NText(_) | NButton(_, _) | NInput(_, _): return 0;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): return 0;
     }
   }
 }

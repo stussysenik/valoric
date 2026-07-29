@@ -194,6 +194,28 @@ Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
 - **Nothing sits at 90% forever.** A change whose every remaining task needs the user's device, console, or signature is *implementation-complete*: archive it and route its proof into the owner's sitting. No agent could ever close it, so leaving it open misreports the build.
 - **A derived number is a claim.** The board is derived (`tasks/Readme.hx`), so a bug there reports fiction as state — brand-new work as the stalest thing in the queue, a green count over an unproven gate. Derivation bugs are defects of the same class as a wrong gate.
 
+## Dogfood Rule (D71, absolute)
+
+**Nothing load-bearing lives in chat.** Any direction, verdict, or stated
+uncertainty a future session would need is written to its register on disk the
+same session, dated — or it does not exist. Conversation history is assumed
+lost between *all* sessions, not only unattended ones; disk is the only memory.
+
+- **Direction** → `DOCS/VALORIC.mdx` and, when it is a decision,
+  `DOCS/DECISIONS.md` with status, holder, and confidence.
+- **Verdict** → written once with its date. A settled question is re-read,
+  never re-derived; re-asking costs the user twice (D69).
+- **Uncertainty** → an **open question**: a dated "IDK" naming who holds it
+  and the single act that would close it. An unresolved sequencing call is a
+  tracked row, not a feeling that evaporates with the session.
+- **Design register / taste** → the change that owns the surface, so the next
+  session builds to it instead of re-deriving it from a screenshot.
+
+The factory eats its own output: a session is judged by whether its artifacts
+survive it. Capturing is the rewarded behaviour — a session that ends with the
+work on disk and the questions filed has done its job even mid-plan; one that
+ends with the reasoning only in the transcript has not, however much it built.
+
 ## Continue Protocol
 
 This project runs as an autonomous software factory. Every session starts by reading the factory state:

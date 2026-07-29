@@ -33,6 +33,7 @@ class TestEdit {
     flips();
     scale();
     relabels();
+    morphs();
     threshold();
 
     Sys.println('$passed passed, $failed failed');
@@ -346,6 +347,67 @@ class TestEdit {
         assert(row(after, node(after, n.id), "Text").val == long,
           "the part wears the whole word it was told");
       case SRefusal(r): assert(false, 'morph refused: ${r.render()}');
+    }
+  }
+
+  // The morph law across undo/redo: a cell value that survived a property edit
+  // must also survive undoing that edit and redoing it — the runtime is keyed
+  // by stable NodeId, which the ledger's patches walk, not the shell's snaps.
+  static function morphs() {
+    var rt = run();
+    var cell = rt.app.cells.length > 0 ? rt.app.cells[0].id : null;
+    var n = fieldOf(rt, "Text");
+    if (cell == null || n == null) {
+      assert(false, "the golden document holds a cell and an editable text field");
+      return;
+    }
+
+    var ticked = switch Eval.pulse(rt, [{cell: cell, val: VInt(7)}]) {
+      case SOk(r): r;
+      case SRefusal(r): throw 'pulse refused: ${r.render()}';
+    }
+    assert(Type.enumEq(Eval.cellVal(ticked, cell), VInt(7)),
+      "the cell stands at seven before the edit");
+
+    var was = row(ticked, node(ticked, n.id), "Text").val;
+    assert(was != "Changed label", "the label before the edit is not the new one");
+
+    var doc = Edit.prop(ticked.app, n.id, "Text", "Changed label");
+    assert(doc != null, "the text field can be told a new value");
+
+    var edited = switch Doc.morph(ticked, doc) {
+      case SOk(r): r;
+      case SRefusal(r): throw 'morph refused: ${r.render()}';
+    }
+    assert(Type.enumEq(Eval.cellVal(edited, cell), VInt(7)),
+      "the cell still stands at seven after the edit");
+    assert(row(edited, node(edited, n.id), "Text").val == "Changed label",
+      "the label changed after the edit");
+
+    var h = Doc.start(ticked);
+    h = Doc.step(h, edited, "prop");
+    assert(h.versions.length == 1, "a property edit is one version");
+
+    var u = Doc.undo(h);
+    assert(u.head != h.head, "undo moved the head");
+    switch Doc.restore(ticked, u.cur) {
+      case SOk(back):
+        assert(Type.enumEq(Eval.cellVal(back, cell), VInt(7)),
+          "the cell still stands at seven after undo");
+        assert(row(back, node(back, n.id), "Text").val == was,
+          "the label is restored after undo");
+      case SRefusal(r): assert(false, 'restore after undo refused: ${r.render()}');
+    }
+
+    var f = Doc.redo(u);
+    assert(f.head == h.head, "redo returned to the original head");
+    switch Doc.restore(ticked, f.cur) {
+      case SOk(fwd):
+        assert(Type.enumEq(Eval.cellVal(fwd, cell), VInt(7)),
+          "the cell still stands at seven after redo");
+        assert(row(fwd, node(fwd, n.id), "Text").val == "Changed label",
+          "the label changed again after redo");
+      case SRefusal(r): assert(false, 'restore after redo refused: ${r.render()}');
     }
   }
 }

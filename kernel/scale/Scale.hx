@@ -37,8 +37,12 @@ enum Paint {
 }
 
 // Ladder order ascending, per family. Names map to ds/tokens.json type keys.
+// Ts0..Ts4 is the chrome register; Ts5..Ts7 is the display register a
+// document sets a hero line in. The chrome-neutrality gate refuses the
+// display steps in ui/, so Face Law's editorial/chrome split is a compile
+// error rather than a convention.
 enum TypeStep {
-  TsM2; TsM1; Ts0; Ts1; Ts2; Ts3; Ts4;
+  TsM2; TsM1; Ts0; Ts1; Ts2; Ts3; Ts4; Ts5; Ts6; Ts7;
   TsMonoM2; TsMonoM1; TsMono0;
 }
 
@@ -46,16 +50,57 @@ enum Radius { RaS; RaM; RaL; RaFull; }
 
 enum Motion { MoFast; MoBase; MoSlow; }
 
+// A rule and a brutalist frame are one property at two ranks.
+enum Stroke { SkHair; SkThin; SkThick; }
+
+@:structInit class Border {
+  public var w: Stroke;
+  public var p: Paint;
+}
+
+// Three blurred elevations plus one hard offset; a blurred shadow cannot
+// express an offset frame, and an offset cannot express depth.
+enum Elev { ElSoft; ElMid; ElDeep; ElHard; }
+
+enum Measure { MeNarrow; MeText; MeWide; MeFull; }
+
+// One property for both axes: a centred block whose text stays left-aligned
+// is a defect nobody intends.
+enum Align { AlStart; AlCenter; AlEnd; }
+
+enum Family { FaSans; FaSerif; FaMono; }
+
+enum Weight { WtLight; WtBook; WtMed; WtBold; WtBlack; }
+
+enum Track { TkTight; TkFlat; TkWide; }
+
+// One property of the style algebra, as data: its name, its closed member
+// list, and the pair of maps between Style and a member name. `set` answers
+// null on a word the scale does not carry — the refusal is the reader's.
+typedef Prop = {
+  var name: String;
+  var opts: Array<String>;
+  var get: Style -> String;
+  var set: (Style, String) -> Null<Style>;
+}
+
 // Uniform property algebra (canon 4); every field optional via the ADT,
 // never via null or a sentinel member. All-None is the default so a bare
 // node literal carries no style and serializes without one.
 @:structInit class Style {
+  public var align: Option<Align> = None;
   public var bg: Option<Paint> = None;
+  public var border: Option<Border> = None;
+  public var family: Option<Family> = None;
   public var fg: Option<Paint> = None;
+  public var measure: Option<Measure> = None;
   public var motion: Option<Motion> = None;
   public var pad: Option<SpaceRank> = None;
   public var radius: Option<Radius> = None;
+  public var shadow: Option<Elev> = None;
   public var step: Option<TypeStep> = None;
+  public var track: Option<Track> = None;
+  public var weight: Option<Weight> = None;
 }
 
 class Scale {
@@ -64,10 +109,23 @@ class Scale {
     CrGolem, CrGolemSoft, CrAlive, CrAliveSoft, CrRefusal, CrRefusalSoft
   ];
   public static final steps: Array<TypeStep> = [
-    TsM2, TsM1, Ts0, Ts1, Ts2, Ts3, Ts4, TsMonoM2, TsMonoM1, TsMono0
+    TsM2, TsM1, Ts0, Ts1, Ts2, Ts3, Ts4, Ts5, Ts6, Ts7,
+    TsMonoM2, TsMonoM1, TsMono0
   ];
   public static final radii: Array<Radius> = [RaS, RaM, RaL, RaFull];
   public static final motions: Array<Motion> = [MoFast, MoBase, MoSlow];
+  // The chrome register: what ui/ may set. Ts5..Ts7 are editorial.
+  public static final chromeSteps: Array<TypeStep> = [
+    TsM2, TsM1, Ts0, Ts1, Ts2, TsMonoM2, TsMonoM1, TsMono0
+  ];
+  public static final strokes: Array<Stroke> = [SkHair, SkThin, SkThick];
+  public static final elevs: Array<Elev> = [ElSoft, ElMid, ElDeep, ElHard];
+  public static final measures: Array<Measure> = [MeNarrow, MeText, MeWide, MeFull];
+  public static final aligns: Array<Align> = [AlStart, AlCenter, AlEnd];
+  public static final families: Array<Family> = [FaSans, FaSerif, FaMono];
+  public static final weights: Array<Weight> =
+    [WtLight, WtBook, WtMed, WtBold, WtBlack];
+  public static final tracks: Array<Track> = [TkTight, TkFlat, TkWide];
 
   // The private numeric token tables — normative ds/tokens.json values at
   // 2026-07-27, cross-checked by the gate. Reachable only through refusal
@@ -75,8 +133,8 @@ class Scale {
   static final SPACE_PX = [2, 4, 8, 12, 16, 32, 64]; // Ir.ranks order
   static final RADIUS_PX = [2, 4, 6, 999];           // radii order
   static final MOTION_MS = [80, 150, 240];           // motions order
-  static final STEP_SIZE = [9, 11, 13, 12, 14, 18, 24, 9, 10, 12]; // steps order
-  static final STEP_LINE = [12, 16, 20, 16, 20, 24, 32, 12, 16, 20];
+  static final STEP_SIZE = [9, 11, 13, 12, 14, 18, 24, 32, 48, 72, 9, 10, 12]; // steps order
+  static final STEP_LINE = [12, 16, 20, 16, 20, 24, 32, 40, 56, 76, 12, 16, 20];
 
   // Composition closure — the ONLY style derivations in the kernel. Each is
   // pure and total, enum -> same enum, saturating at ladder ends.
@@ -115,6 +173,9 @@ class Scale {
       case Ts2: Ts1;
       case Ts3: Ts2;
       case Ts4: Ts3;
+      case Ts5: Ts4;
+      case Ts6: Ts5;
+      case Ts7: Ts6;
       case TsMonoM2: TsMonoM2;
       case TsMonoM1: TsMonoM2;
       case TsMono0: TsMonoM1;
@@ -129,7 +190,10 @@ class Scale {
       case Ts1: Ts2;
       case Ts2: Ts3;
       case Ts3: Ts4;
-      case Ts4: Ts4;
+      case Ts4: Ts5;
+      case Ts5: Ts6;
+      case Ts6: Ts7;
+      case Ts7: Ts7;
       case TsMonoM2: TsMonoM1;
       case TsMonoM1: TsMono0;
       case TsMono0: TsMono0;
@@ -225,6 +289,9 @@ class Scale {
       case Ts2: "2";
       case Ts3: "3";
       case Ts4: "4";
+      case Ts5: "5";
+      case Ts6: "6";
+      case Ts7: "7";
       case TsMonoM2: "mono_2";
       case TsMonoM1: "mono_1";
       case TsMono0: "mono0";
@@ -246,6 +313,101 @@ class Scale {
       case MoBase: "base";
       case MoSlow: "slow";
     }
+  }
+
+  public static function strokeName(s: Stroke): String {
+    return switch s {
+      case SkHair: "hair";
+      case SkThin: "thin";
+      case SkThick: "thick";
+    }
+  }
+
+  public static function elevName(e: Elev): String {
+    return switch e {
+      case ElSoft: "1";
+      case ElMid: "2";
+      case ElDeep: "3";
+      case ElHard: "hard";
+    }
+  }
+
+  public static function measureName(m: Measure): String {
+    return switch m {
+      case MeNarrow: "narrow";
+      case MeText: "text";
+      case MeWide: "wide";
+      case MeFull: "full";
+    }
+  }
+
+  public static function alignName(a: Align): String {
+    return switch a {
+      case AlStart: "start";
+      case AlCenter: "center";
+      case AlEnd: "end";
+    }
+  }
+
+  public static function familyName(f: Family): String {
+    return switch f {
+      case FaSans: "sans";
+      case FaSerif: "serif";
+      case FaMono: "mono";
+    }
+  }
+
+  public static function weightName(w: Weight): String {
+    return switch w {
+      case WtLight: "light";
+      case WtBook: "book";
+      case WtMed: "med";
+      case WtBold: "bold";
+      case WtBlack: "black";
+    }
+  }
+
+  public static function trackName(t: Track): String {
+    return switch t {
+      case TkTight: "tight";
+      case TkFlat: "flat";
+      case TkWide: "wide";
+    }
+  }
+
+  public static function readStroke(s: String): Null<Stroke> {
+    for (k in strokes) if (strokeName(k) == s) return k;
+    return null;
+  }
+
+  public static function readElev(s: String): Null<Elev> {
+    for (e in elevs) if (elevName(e) == s) return e;
+    return null;
+  }
+
+  public static function readMeasure(s: String): Null<Measure> {
+    for (m in measures) if (measureName(m) == s) return m;
+    return null;
+  }
+
+  public static function readAlign(s: String): Null<Align> {
+    for (a in aligns) if (alignName(a) == s) return a;
+    return null;
+  }
+
+  public static function readFamily(s: String): Null<Family> {
+    for (f in families) if (familyName(f) == s) return f;
+    return null;
+  }
+
+  public static function readWeight(s: String): Null<Weight> {
+    for (w in weights) if (weightName(w) == s) return w;
+    return null;
+  }
+
+  public static function readTrack(s: String): Null<Track> {
+    for (t in tracks) if (trackName(t) == s) return t;
+    return null;
   }
 
   // Token-name readers in the kernel's Ir.readRank idiom: Null on unknown,
@@ -270,12 +432,125 @@ class Scale {
     return null;
   }
 
-  // Emission: var() refs only, in Style's sorted key order. The var names
-  // are the ones ds/Emit.hx writes into ds/valoric.css.
+  // The style vocabulary as data. Every property of the algebra appears here
+  // once, carrying its closed member list and its reader/writer over Style.
+  // Emission, the inspector, and the edit path are three renderings of this
+  // one table, so an axis added to the algebra reaches the GUI, the wire and
+  // the page together — a property listed twice is the drift this removes.
+  // `NONE` leads every member list: an unset property is a value like any
+  // other, so a row is always a closed choice.
+  public static final NONE = "—";
+
+  public static final props: Array<Prop> = [
+    {name: "Fill", opts: withNone([for (p in paints) paintName(p)]),
+     get: s -> switch s.bg { case Some(p): paintName(p); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.bg = None)
+       : { var p = readPaint(v); p == null ? null : some(s, b -> b.bg = Some(p)); }},
+    {name: "Ink", opts: withNone([for (p in paints) paintName(p)]),
+     get: s -> switch s.fg { case Some(p): paintName(p); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.fg = None)
+       : { var p = readPaint(v); p == null ? null : some(s, b -> b.fg = Some(p)); }},
+    // A border is a pair, so it reads as two rows over one field: setting
+    // either side keeps the other at its standing value.
+    {name: "Rule", opts: withNone([for (k in strokes) strokeName(k)]),
+     get: s -> switch s.border { case Some(b): strokeName(b.w); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.border = None)
+       : { var k = readStroke(v); k == null ? null
+           : some(s, b -> b.border = Some({w: k, p: ruleInk(s)})); }},
+    {name: "Rule Ink", opts: withNone([for (p in paints) paintName(p)]),
+     get: s -> switch s.border { case Some(b): paintName(b.p); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.border = None)
+       : { var p = readPaint(v); p == null ? null
+           : some(s, b -> b.border = Some({w: ruleWidth(s), p: p})); }},
+    {name: "Shadow", opts: withNone([for (e in elevs) elevName(e)]),
+     get: s -> switch s.shadow { case Some(e): elevName(e); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.shadow = None)
+       : { var e = readElev(v); e == null ? null : some(s, b -> b.shadow = Some(e)); }},
+    {name: "Measure", opts: withNone([for (m in measures) measureName(m)]),
+     get: s -> switch s.measure { case Some(m): measureName(m); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.measure = None)
+       : { var m = readMeasure(v); m == null ? null : some(s, b -> b.measure = Some(m)); }},
+    {name: "Align", opts: withNone([for (a in aligns) alignName(a)]),
+     get: s -> switch s.align { case Some(a): alignName(a); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.align = None)
+       : { var a = readAlign(v); a == null ? null : some(s, b -> b.align = Some(a)); }},
+    {name: "Size", opts: withNone([for (t in steps) stepName(t)]),
+     get: s -> switch s.step { case Some(t): stepName(t); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.step = None)
+       : { var t = readStep(v); t == null ? null : some(s, b -> b.step = Some(t)); }},
+    {name: "Family", opts: withNone([for (f in families) familyName(f)]),
+     get: s -> switch s.family { case Some(f): familyName(f); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.family = None)
+       : { var f = readFamily(v); f == null ? null : some(s, b -> b.family = Some(f)); }},
+    {name: "Weight", opts: withNone([for (w in weights) weightName(w)]),
+     get: s -> switch s.weight { case Some(w): weightName(w); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.weight = None)
+       : { var w = readWeight(v); w == null ? null : some(s, b -> b.weight = Some(w)); }},
+    {name: "Track", opts: withNone([for (t in tracks) trackName(t)]),
+     get: s -> switch s.track { case Some(t): trackName(t); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.track = None)
+       : { var t = readTrack(v); t == null ? null : some(s, b -> b.track = Some(t)); }},
+    {name: "Pad", opts: withNone([for (r in Ir.ranks) Ir.rankName(r)]),
+     get: s -> switch s.pad { case Some(r): Ir.rankName(r); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.pad = None)
+       : { var r = Ir.readRank(v); r == null ? null : some(s, b -> b.pad = Some(r)); }},
+    {name: "Radius", opts: withNone([for (r in radii) radiusName(r)]),
+     get: s -> switch s.radius { case Some(r): radiusName(r); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.radius = None)
+       : { var r = readRadius(v); r == null ? null : some(s, b -> b.radius = Some(r)); }},
+    {name: "Motion", opts: withNone([for (m in motions) motionName(m)]),
+     get: s -> switch s.motion { case Some(m): motionName(m); case None: NONE; },
+     set: (s, v) -> v == NONE ? some(s, b -> b.motion = None)
+       : { var m = readMotion(v); m == null ? null : some(s, b -> b.motion = Some(m)); }}
+  ];
+
+  static function withNone(a: Array<String>): Array<String> {
+    return [NONE].concat(a);
+  }
+
+  // The standing half of a border when only the other half is being set.
+  static function ruleInk(s: Style): Paint {
+    return switch s.border { case Some(b): b.p; case None: PInk(Ik30); };
+  }
+
+  static function ruleWidth(s: Style): Stroke {
+    return switch s.border { case Some(b): b.w; case None: SkHair; };
+  }
+
+  // Style is a value: a write returns a new record, never a mutated one.
+  static function some(s: Style, f: Style -> Void): Style {
+    var n: Style = {
+      align: s.align, bg: s.bg, border: s.border, family: s.family, fg: s.fg,
+      measure: s.measure, motion: s.motion, pad: s.pad, radius: s.radius,
+      shadow: s.shadow, step: s.step, track: s.track, weight: s.weight
+    };
+    f(n);
+    return n;
+  }
+
+  // Emission: var() refs only. The order is declared, not alphabetical —
+  // `step` writes the `font` shorthand, which resets family and weight, so
+  // its overrides must follow it. Fixed order keeps emission deterministic.
+  // The var names are the ones ds/Emit.hx writes into ds/valoric.css.
   public static function cssOf(s: Style): String {
     var out: Array<String> = [];
     switch s.bg { case Some(p): out.push('background-color:var(--${paintVar(p)})'); case None: }
     switch s.fg { case Some(p): out.push('color:var(--${paintVar(p)})'); case None: }
+    switch s.border {
+      case Some(b): out.push('border:var(--stroke-${strokeName(b.w)}) solid var(--${paintVar(b.p)})');
+      case None:
+    }
+    switch s.shadow { case Some(e): out.push('box-shadow:var(--elev-${elevName(e)})'); case None: }
+    switch s.measure { case Some(m): out.push('max-width:var(--measure-${measureName(m)})'); case None: }
+    // Logical keywords on both axes, so an RTL document mirrors without a
+    // second authoring pass.
+    switch s.align {
+      case Some(a): {
+        var f = switch a { case AlStart: "flex-start"; case AlCenter: "center"; case AlEnd: "flex-end"; };
+        out.push('align-items:$f;text-align:${alignName(a)}');
+      }
+      case None:
+    }
     switch s.motion {
       case Some(m): out.push('transition-duration:var(--motion-${motionName(m)});transition-timing-function:var(--motion-ease)');
       case None:
@@ -283,6 +558,9 @@ class Scale {
     switch s.pad { case Some(r): out.push('padding:var(--space-${Ir.rankName(r)})'); case None: }
     switch s.radius { case Some(r): out.push('border-radius:var(--radius-${radiusName(r)})'); case None: }
     switch s.step { case Some(t): out.push('font:var(--type-${stepName(t)})'); case None: }
+    switch s.family { case Some(f): out.push('font-family:var(--type-${familyName(f)})'); case None: }
+    switch s.weight { case Some(w): out.push('font-weight:var(--weight-${weightName(w)})'); case None: }
+    switch s.track { case Some(t): out.push('letter-spacing:var(--track-${trackName(t)})'); case None: }
     return out.join(";");
   }
 
@@ -332,6 +610,34 @@ class Scale {
 
   public static function badMotion(s: String): String {
     return '"$s" is not a motion; motions: ${[for (m in motions) motionName(m)].join(", ")}';
+  }
+
+  public static function badStroke(s: String): String {
+    return '"$s" is not a stroke; strokes: ${[for (k in strokes) strokeName(k)].join(", ")}';
+  }
+
+  public static function badElevation(s: String): String {
+    return '"$s" is not an elevation; elevations: ${[for (e in elevs) elevName(e)].join(", ")}';
+  }
+
+  public static function badMeasure(s: String): String {
+    return '"$s" is not a measure; measures: ${[for (m in measures) measureName(m)].join(", ")}';
+  }
+
+  public static function badAlign(s: String): String {
+    return '"$s" is not an alignment; alignments: ${[for (a in aligns) alignName(a)].join(", ")}';
+  }
+
+  public static function badFamily(s: String): String {
+    return '"$s" is not a family; families: ${[for (f in families) familyName(f)].join(", ")}';
+  }
+
+  public static function badWeight(s: String): String {
+    return '"$s" is not a weight; weights: ${[for (w in weights) weightName(w)].join(", ")}';
+  }
+
+  public static function badTrack(s: String): String {
+    return '"$s" is not a track; tracks: ${[for (t in tracks) trackName(t)].join(", ")}';
   }
 
   // Hex and ramp forms carry the roles-only law; any other unknown string
