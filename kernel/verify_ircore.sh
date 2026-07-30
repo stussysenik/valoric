@@ -138,8 +138,25 @@ echo "NOT PROVEN: behavior parity vs reference/ir-experiment — pinned at b42e9
 echo "            irVersion 0.1 IR is a different, larger algebra (themes, screens, intents,"
 echo "            derived state, floats, hex colours). Byte parity is not defined between the"
 echo "            two schemas; only refusal-category parity is (see kernel NOTES.md N7)."
+echo
+echo "--- the kernel reads no clock ---"
+# Measurement harnesses time by definition; kernel modules do not. The rule is
+# every .hx under kernel/ that is not a test.
+if grep -rnE '\b(Date|Timer|Sys\.time|getTime|setTimeout|setInterval|requestAnimationFrame)\b' kernel --include='*.hx' --exclude='Test*.hx' --exclude-dir=tests; then
+  echo "FAIL: a kernel module reads a wall clock, a timer or a frame counter"
+  PASS=0
+else
+  echo "PASS: no kernel module references a date, time or timer API"
+fi
+echo
 echo "NOT PROVEN: full component vocabulary (4 node kinds, 8 lambdas, 2 slots only)"
-echo "NOT PROVEN: golem integration (repair seam exercised by stubs only)"
+# Closed 2026-07-30: golem/verify_golem.sh drives the seam with a live provider
+# (scorecard 10/10 valid, 0 copied). What is still not proven is whether an
+# accepted document is USEFUL — the algebra has no arithmetic, so a tip
+# calculator parses green with its tip set to the literal "15%" (D73).
+echo "NOT PROVEN: a generated document computes anything — both gates judge shape"
+echo "            and graph; no Fn or ActionData derives a value from another value,"
+echo "            so a valid document can be a dead app (D73, golem NOTES N1)"
 echo "NOT PROVEN: js pulse latency under a real browser event loop"
 echo "NOT PROVEN: exhaustiveness law under future enum growth (human review)"
 echo "NOT PROVEN: structural sharing (snapshots copy their cell and slot maps)"

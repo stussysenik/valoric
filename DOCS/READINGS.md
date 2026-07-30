@@ -757,6 +757,181 @@ belong here. Full evidence: `STUDY-tldraw.md`, `STUDY-canvas-class.md`.
   that way. D44 plus the two-day wall is the built-in defense against both death loops;
   when a wave overruns, the law is *cut to the core mechanic*, never extend the wall.
 
+## The intent continuum (feeds: D81 interview, D86 nLPCLI, `grain`, golem surface)
+
+Scholar pass 2026-07-30, user-directed: *"kittl … hasn't the one progressive continuum user
+generative pattern … the standards of the generative ui commerce interface … has been not
+finished."* The claim is checkable and it holds — but not because the field lacks the pattern.
+**The pattern is thirty years of published HCI; no shipped generative tool implements it.**
+Every entry below is a mechanism the incumbents' prompt-box surface violates.
+
+- **Kittl — the shipped generative surface, measured from one screenshot**
+  (app.kittl.com, user screenshot 2026-07-30) — `distilled 2026-07-30`
+  Takeaway: five discontinuities, each visible without using the product. (1) **Two languages,
+  two surfaces** — a chat box floats over the artboard, detached from the selection it acts on;
+  language and manipulation share an artifact but not an instrument. (2) **Intent is a dead
+  record** — the right panel's `Prompt Details` is a truncated frozen string behind a `More`
+  link; the sentence that produced the art cannot be edited, re-run, or re-scoped. (3) **A
+  modal wait** — a `Thinking…` pill replaces feedback for the duration; object constancy breaks
+  between ask and answer. (4) **The result is a leaf** — generation returns raster pixels, so
+  refinement means re-prompting from zero rather than adjusting what exists; the AI verbs
+  (`Remove BG`, `Remix`, `Generate Video`, `8 more`) are one-shot commands on an opaque blob,
+  eight of them already hidden. (5) **History is a rollback list** — undo/redo plus a history
+  icon, no branch, no addressable point to re-ask from.
+  Spec-impact: these five are the acceptance scenarios for `grain` inverted — each must fail to
+  reproduce in Valoric, and each is gate-checkable (one op stream, editable intent op, no
+  spinner state, generated nodes carry grips, fork-from-any-version).
+
+- **Beaudouin-Lafon — Instrumental Interaction** (CHI 2000) — `distilled 2026-07-30`
+  Takeaway: interaction decomposes into **domain objects** and **instruments** — a mediator with
+  its own reification, degree of indirection, integration and compatibility. Power comes from
+  instruments being first-class and few, applied polymorphically across objects, not from one
+  command per capability. An instrument is judged by three measurable properties, so
+  "is this control good" becomes arithmetic rather than taste.
+  Spec-impact: the language line is **an instrument**, not a panel — the same instrument the
+  drag handle is, differing only in indirection. Directly grounds D40 (one block library, many
+  placements) and forbids a second, chat-shaped interaction model bolted beside the canvas.
+
+- **Mackay & Beaudouin-Lafon — Interaction Substrates: Combining Power and Simplicity**
+  (CHI 2025, HAL hal-05058495) — `distilled 2026-07-30`
+  Takeaway: today's GUIs are *simple but limited* or *powerful but complex*; substrates —
+  "places for interaction" that structure data, enforce user-defined constraints among objects,
+  and manage dependencies with other substrates — are the proposed exit. Two principles are
+  added to instrumental interaction: **Adjustment** (tune/tweak a relationship in place) and
+  **Specialization** (curry a general instrument into a specific one; abstract a relationship
+  into a reusable template).
+  Spec-impact: Valoric's thesis published by someone else, in HCI vocabulary — the substrate
+  claim (§2 shapeless water) is now citable rather than invented. Specialization is precisely
+  D37's cluster law (a named IR subgraph is a curried instrument); Adjustment is the reason an
+  intent op must stay editable in place rather than being consumed on submit.
+
+- **Horvitz — Principles of Mixed-Initiative User Interfaces** (CHI 1999) —
+  `distilled 2026-07-30`
+  Takeaway: twelve principles for coupling automation to direct manipulation. The load-bearing
+  ones here: consider the **uncertainty** about the user's goal rather than acting as if certain;
+  **scope the precision of the service to match that uncertainty**; **minimize the cost of poor
+  guesses** about action and timing; allow **efficient direct invocation and termination**;
+  maintain a **working memory of recent interactions**; use dialog only to resolve uncertainty
+  that matters. A system confident enough to act fully, and wrong, is worse than one that
+  proposes at the grain it can defend.
+  Spec-impact: "scope precision to uncertainty" is the **grain dial** stated as a principle —
+  the model proposes at property grain when it is sure of the property and at document grain
+  when it is not. "Minimize cost of poor guesses" is Valoric's billing law arriving from the
+  1999 literature: a refused proposal costs the user nothing.
+
+- **Tanimoto — A Perspective on the Evolution of Live Programming** (2013; four levels 1990)
+  — `distilled 2026-07-30`
+  Takeaway: six liveness levels — (1) informative, (2) informative+executable, (3) edit-triggered
+  re-execution, (4) **live** (the running program continuously reflects the notation, feedback
+  immediate), (5) **tactically predictive** (the environment infers future behaviours and the
+  programmer selects among them), (6) **strategically predictive** (large-scale functionality
+  inferred). The levels are a ladder, not a taxonomy: 5 and 6 are only coherent *on top of* 4.
+  Spec-impact: the field's own name for the continuum the user says is missing. Incumbents ship
+  level 6 (a whole app inferred) standing on level 2 (regenerate and reload) — which is exactly
+  why an edit risks the last feature. Valoric holds level 4 already (`canvas_live`: a counter
+  presses to 3 with document bytes unchanged), so the golem is level 5 *on a live substrate*.
+  Acceptance line for `grain`: no proposal may leave the artifact non-live while it is pending.
+
+- **Heer, Hellerstein & Kandel — Predictive Interaction for Data Transformation**
+  (CIDR 2015; shipped as Trifacta/Wrangler) — `distilled 2026-07-30`
+  Takeaway: the user supplies **guides** (a selection, a highlight — cheap, low-precision), the
+  system infers a *ranked set of typed transforms*, each **previewed on the real artifact**, and
+  the user picks or edits the inferred program. Specification burden moves to the algorithm;
+  judgment and expressive power stay with the user. Field-reported order-of-magnitude gains,
+  and non-technical users wrangling their own data.
+  Spec-impact: the shipped, commercially validated shape of propose/dispose, ten years before
+  the prompt box — and it is *selection-scoped*, not conversation-scoped. `grain` adopts it
+  literally: selection is the guide, proposals are ranked and previewed in place, accepting one
+  writes a typed op the user can then edit by hand.
+
+- **Hempel, Lubin & Chugh — Sketch-n-Sketch: Output-Directed Programming for SVG**
+  (UIST 2019; PLDI 2016 *Programmatic and Direct Manipulation, Together at Last*) —
+  `distilled 2026-07-30`
+  Takeaway: direct manipulation of the output **infers a program update** (live
+  synchronization), and anything the mouse cannot express stays available as a text edit to the
+  same program — one artifact, two authoring channels, no mode. Later work exposes intermediate
+  execution products for manipulation, provides GUI refactorings, and traces domain-agnostic
+  provenance; a recursive function was built entirely by output-directed manipulation.
+  Spec-impact: proof the continuum is implementable, not aspirational — and the strongest
+  argument that the generated result must be *structure with handles*, never pixels. Valoric
+  has the easier half of this problem: the drag already writes the op (`editor`), so no program
+  inference is required — only that the language channel writes ops into the same stream.
+
+- **Subramonyam, Pea, Pondoc, Agrawala & Seifert — Bridging the Gulf of Envisioning**
+  (CHI 2024) — `distilled 2026-07-30`
+  Takeaway: a third gulf beside Norman's execution and evaluation — the distance between an
+  intention and a prompt that anticipates what the model can do. It decomposes into the
+  **capability gap** (what can it do), the **instruction gap** (how do I say it), and the
+  **intentionality gap** (what will come back). Prompting fails at all three at once, which is
+  why users iterate blindly.
+  Spec-impact: the empirical reason a prompt box is the wrong primary instrument, citable in
+  the `grain` proposal. Valoric closes the capability gap structurally — the lexicon is closed
+  and ~100 words (D53), so what can be said *is* what can be built, and a refusal is
+  path-qualified rather than a shrug. The instruction gap shrinks when selection carries the
+  scope the sentence would otherwise have to describe.
+
+- **Hutchins, Hollan & Norman — Direct Manipulation Interfaces** (HCI 1985) ·
+  **Shneiderman** (1983) — `distilled 2026-07-30`
+  Takeaway: directness is not a feature but the felt **distance** across two gulfs, reduced by
+  *semantic* and *articulatory* directness plus **engagement** — the sense of acting on the
+  objects themselves rather than commanding an intermediary. Their own caution: direct
+  manipulation is bad for the repetitive and the abstract, where a language is superior. The
+  1985 conclusion is explicitly that the two are complementary, not rival.
+  Spec-impact: settles the composition question at the root — language earns its place for the
+  abstract and the repeated ("every card gets a due date"), manipulation owns the specific.
+  A tool that ships only one has read half the paper. Valoric's version: both write the same op.
+
+- **Vermeulen, Luyten, van den Hoven & Coninx — Feedforward** (CHI 2013) ·
+  Djajadiningrat's earlier framing — `distilled 2026-07-30`
+  Takeaway: Norman's loop is missing a term. **Feedforward** answers *what will happen if I do
+  this* — before commitment, distinct from a label (which names the action) and from feedback
+  (which reports the past). Its absence is what makes powerful actions feel unsafe.
+  Spec-impact: the acceptance criterion that kills the spinner. A pending proposal must render
+  its effect on the artifact *before* acceptance — a ghost of the change, at the grain it will
+  land — which is also how `Displayed means ready` (D44) survives contact with generation: the
+  ghost is honestly labelled as pending state, not a dead control.
+
+- **Heer, Mackinlay, Stolte & Agrawala — Graphical Histories for Visualization**
+  (InfoVis 2008; shipped in Tableau) — `distilled 2026-07-30`
+  Takeaway: history rendered as a **branching, thumbnailed, addressable space** rather than a
+  linear undo stack — chunked by semantic operation, revisitable, forkable, and shareable as an
+  artifact in its own right. Users navigate by recognizing states, not by counting undos.
+  Spec-impact: the missing surface behind Kittl's history icon, and the exact projection D32
+  (hypertime) already owns. Constrains `grain`'s re-run act: an intent op is re-runnable
+  *from its own point*, so re-asking forks rather than destroys — the ledger DAG makes this a
+  read, not a feature.
+
+- **Parasuraman, Sheridan & Wickens — levels of automation** (IEEE SMC 2000; Sheridan
+  1978 ladder) — `distilled 2026-07-30`
+  Takeaway: automation is a ten-level continuum applied independently across four stages
+  (acquisition, analysis, decision, action), not a binary. The durable empirical finding is the
+  **out-of-the-loop performance decrement**: fixed high automation degrades the operator's
+  ability to detect and recover from its failures; *adaptable* level, chosen by the operator,
+  outperforms fixed high automation on exactly the cases automation gets wrong.
+  Spec-impact: the safety argument for the grain dial being *user-held*, and an answer to
+  "why not just generate the whole app": at fixed maximum automation the user cannot see the
+  error they are billed for. The dial is also the D43 cost lever — grain bounds the tokens.
+
+- **The 2026 industry state — generative UI has protocols and no interaction model**
+  (CopilotKit developer guide 2026; A2UI, Open-JSON-UI, MCP Apps) — `distilled 2026-07-30`
+  Takeaway: the shipped meaning of "generative UI" is *an agent selecting from a catalogue of
+  pre-approved components and passing structured arguments*, rendered natively — never raw
+  markup. Three competing wire protocols exist and one framework advertises supporting all of
+  them, which is what an unfinished standard looks like from the inside. Every one of them
+  standardizes the **wire format**; none standardizes the **interaction** — how a person steers,
+  scopes, previews, refuses, or re-runs.
+  Spec-impact: confirms the user's claim with a source, and locates the opening precisely.
+  Valoric already has the typed catalogue (the IR + closed lexicon) that these protocols are
+  converging on, so the contested ground is the interaction model — which is `grain`.
+
+**The finding, distilled.** The continuum is not missing from the literature; it is missing
+from the products. Predictive Interaction (2015) shipped selection-scoped ranked previews;
+Sketch-n-Sketch (2016–19) shipped manipulation and language over one artifact; Tanimoto (1990)
+named the ladder; Horvitz (1999) specified the uncertainty coupling; Heer (2008) shipped
+branching history. Incumbents replaced all five with one text box because their artifact is a
+**string** — strings cannot carry a grain, a handle, a preview, or a fork. Valoric's artifact
+is a typed graph, so every mechanism above is a projection it can afford and they cannot.
+
 ## Queued (scholar pass owns distillation; no spec may cite until distilled)
 
 - **AI-Engineer-circuit sweep — context engineering, spec-driven agents, agent memory**

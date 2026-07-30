@@ -73,6 +73,10 @@ Forbidden in any surface string: second person and instruction (`press the butto
 
 **Density is the signal of a tool.** Chrome type 11/12/14px; rows 24px; controls 24px; panel gutter 8px; hairlines 1px; radii 2/4/6. Editorial sizes (18px+) and generous padding belong to documents. **Margins are editorial** (D40): page-edge gutters and whitespace are composed like a one-page editorial layout — generous and deliberate at the edges, dense inside the panel. The page is meant to be read; the panel is meant to be used.
 
+**The surface is distilled** (D80). Valoric reaches the range of the target class with **1/64 to 1/128 of its control count**, and is legible and fully usable at that count — the reduction is the product scenario, not a stage it grows out of. Reduction removes the concept; it never hides the control behind a mode, so a function buried in a submenu still counts. Measurable, so gated: controls reachable per page, against the target-class tool doing the same job.
+
+**Proportion is the default composition** (D80). Each function takes a share of space, value, and attention proportional to its part in the work; the split all others derive from is **60/30/10** — 60 the work (artboard), 30 the controls that edit it (panels), 10 the state (status strip, the crayon). The 10 is the only place colour lives, which is the Palette law arriving as a number. A page that deviates states its ratio in the change that owns the surface.
+
 **Space is conserved** (D68, hard rule). A surface's geometry is a function of its slot, never of what happens to be inside it — so the interface holds still while the work moves. Four rules, and no fifth:
 
 1. **A box is sized by its slot.** Chrome is laid out from the token scale and the 8u grid; nothing measures itself to its content. A row is 24px whether it holds `0` or `1.4 ms`.
@@ -151,12 +155,65 @@ Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
 - **Script names are short, imperative, and on a fixed registry**: `verify_*.sh` proves, `lint.sh` refuses, `serve.sh` runs. A new name is added to the gate's registry deliberately — the registry is the review.
 - **One derivation, many renderings.** A number the tree already records is never re-typed: `README.md`'s live regions, `status.sh`'s board, and the rundown check are three renderings of `tasks/Readme.hx`. A list written twice is a list that drifts — which is what `status.sh` was before it was collapsed.
 
-## Communication Format
+## Communication Format — five times simpler (user direction 2026-07-29)
 
-- **Default reply: ~5 sentences**, each one clear, inferred, and deeply thought out (reason deeply, surface only the distilled conclusion per sentence).
-- **Structure for clarity**: bullet points and short paragraphs — never walls of prose; each bullet carries one load-bearing conclusion.
-- Full picture per reply: what happened, why, what's open. Expand only on explicit request for depth or a document; contract to one line for pure confirmations.
-- **Answer first, act second**: every response begins with a text answer stating what will be done. Tool calls follow the answer, never precede it.
+Send the finished thought, not the road to it. Thinking happens before the reply, never inside it. A reply is pre-digested: intention stated plainly, once.
+
+- **Lead with the answer or the decision, in one sentence.** Everything after it is support and must survive being cut.
+- **One intention per reply.** Two intentions is two replies.
+- **Do not narrate what you are about to do and then do it.** Do it, then state the result.
+- Bullets and short paragraphs, one load-bearing conclusion each — never walls of prose. A number, a path, or a name beats an adjective.
+- Default ceiling is a short paragraph. Headings, tables and long lists only when the content is genuinely a set — not to look thorough.
+- No option menus, no closing offer. A question is one fork with the recommendation named.
+- **Answer first, act second**: the reply states what will be done; tool calls follow it, never precede it.
+
+## Context Budget — land the unit before the wall (user direction 2026-07-29)
+
+200k is the working ceiling. A session that hits it mid-task loses the reasoning
+and leaves the tree in a state the next session has to reverse-engineer, which
+costs more than the work saved.
+
+- **Size the unit to the budget, not the budget to the unit.** Pick the largest
+  increment that can be implemented, proven and *recorded* well inside the
+  ceiling. One openspec task is usually right; three small kernel tasks can be.
+- **Land at a checkbox, never mid-edit.** A unit ends with its tasks.md boxes
+  checked, its NOTES.md handoff written, `tasks/state.json` updated and one
+  `tasks/session.log` line — in that order, with budget left to do it.
+- **The handoff is the deliverable when the wall is near.** At roughly 70% of the
+  ceiling, stop opening new files: finish the proof you have, write the records,
+  and name the next task by number in NOTES.md. Conversation history is assumed
+  lost; disk is the only memory (`tasks/loop.md`).
+- **A NOTES.md handoff names the next task, its file, and any question it
+  inherits.** "Next unit: task 4" with no pointer is not a handoff.
+
+## Multi-Agent Tandem (user direction 2026-07-30)
+
+Multiple agents on one change. The protocol makes N agents produce
+staff-level output — contract-first thinking, token discipline across
+all seats, minimum viable interface — at N× wall-clock throughput,
+never N× bug surface or N× spend without N× speed.
+
+- **Partition by contract, not by file.** Each agent owns one subsystem.
+  Shared boundaries (types, state shape, registry entries) are written
+  to disk before parallel implementation begins. Two agents touching
+  the same file is overlap — split finer. The contract is the
+  synchronous point and arrives once; no agent waits on another's typing.
+
+- **Disk is the bus (extends D71).** No agent reads another's transcript.
+  A writes the contract; B and C read it and implement. A contract
+  revision means writing a new version and re-deriving — never patching
+  around it. Token budget accounts all agents; parallelism that doubles
+  spend without halving wall time is waste, not leverage.
+
+- **One agent gates.** The agent holding the visual surface runs the
+  integration gate. Others prove their units independently (narrow
+  subsystem gate) and stop at their boundary.
+
+- **Supervisor handoff** = a `tasks/tandem.md` recording the split:
+  agent letter, subsystem, contract status (proposed → locked →
+  satisfied), next gate per agent. Rendered by `status.sh` so the
+  supervisor sees the whole increment in one read. A session that ends
+  without updating `tandem.md` has not finished its handoff.
 
 ## Decision Ledger & Confidence (enforcement)
 
@@ -255,6 +312,42 @@ First release is `1.0.0` — set by git tag when the steel thread is live (M14 s
 - **Claude never commits or stages files in an attended session** — the user reviews and commits. This protects the commit boundary as a user decision.
 - **Unattended loop runs are the sole exception** (user direction 2026-07-27): the loop commits per completed unit on a `night/YYYY-MM-DD` branch cut from `main`, so the morning review is a readable diff instead of a mixed working tree. `main` is never written to by the loop, nothing is pushed, and merging remains the user's act. Rules in `tasks/loop.md`.
 - "If it's not said, it's assumed" — every assumption explicit in a spec or this file, or it does not exist.
+
+### Branch Lifecycle (user direction 2026-07-30)
+
+**A branch is a day, not a project.** One branch per day of agent work, named
+for the day it was cut, landed on `main` by the next session that opens the
+repo. A branch that outlives its own date is drift with a timestamp on it —
+its name stops describing its contents and the log stops being the record.
+
+- **One clock, and it is this machine's.** A branch name is `night/$(date +%F)`;
+  a `session.log` stamp is `$(date "+%Y-%m-%dT%H:%M%z")`. Both are read from the
+  shell, never typed from a model's idea of the time and never in another
+  timezone — `2026-07-30T17:05+08:00` sitting above `01:50+0200` in the same log
+  makes the log unorderable, which is the one job it has. Past
+  midnight the date has turned even if the session has not — a run that starts
+  on the 29th at 23:00 keeps `night/2026-07-29` to the end of the run, and the
+  next cut is `night/2026-07-30`. Nobody guesses the date and no record carries
+  a date the machine did not produce.
+- **Land it the next session.** Any session — attended or not — that finds
+  itself on a `night/*` branch older than today fast-forwards `main` to it and
+  cuts today's branch from `main` before doing any work. Landing is the first
+  act of the session, not a chore deferred to the user; asking permission to
+  land yesterday's own green work is the failure mode.
+- **Fast-forward only.** `main` is linear: `git branch -f main <tip>` from the
+  night branch, never a merge commit, never a rebase of published commits. If
+  it will not fast-forward, `main` moved from outside the loop — stop and say
+  so, and do not resolve it silently.
+- **Landing keeps the working tree.** In-flight uncommitted work belongs to
+  whoever is holding it; carry it onto the new branch with `git switch -c` and
+  never stash, reset, or commit another session's edits to make a branch tidy.
+- **Delete the branch once its commits are on `main`.** A merged branch left
+  standing is the thing that makes the next session ask "why are we still on
+  the feature branch". Remote refs are the user's to delete — name the command,
+  do not push.
+- **`main` is still never written to by the loop**, and Claude writes to `main`
+  only as a fast-forward of already-green night commits. A merge that would
+  change `main`'s tree beyond that is the user's act.
 
 ## Model Usage Restrictions
 - **Fable 5:** Fable 5 should always be only used as the planner, never as the agent.

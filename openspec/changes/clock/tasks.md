@@ -8,15 +8,15 @@ Never commit or stage. If the spec is ambiguous, write the question to
 `openspec/changes/clock/NOTES.md` and stop that task — never improvise around
 it.
 
-- [ ] 1. `kernel/ir/Ir.hx` — `App.clock: Null<CellId>`; gate-2 check refusing
+- [x] 1. `kernel/ir/Ir.hx` — `App.clock: Null<CellId>`; gate-2 check refusing
       a clock that names no cell or a cell that is not `TInt`, path-qualified
       at `clock`. Test: both refusals with exact paths, a valid clock parses.
-- [ ] 2. `kernel/ir/Ser.hx` + `Parse.hx` — the optional `clock` key, emitted
+- [x] 2. `kernel/ir/Ser.hx` + `Parse.hx` — the optional `clock` key, emitted
       iff present, accepted in the closed key set. Test: `counter.json`,
       `kitchen.json` and the parity golden re-serialize byte-identically with
       no `clock` key; a clock-bearing document round-trips byte-identically on
       `--interp`, `--js`, `--cpp`.
-- [ ] 3. Determinism proof — advance a clock-bearing document through a
+- [x] 3. Determinism proof — advance a clock-bearing document through a
       recorded delta sequence twice and across the three targets; canonical
       states byte-identical. Add the grep asserting no `kernel/` module
       references a date, time, or timer API.

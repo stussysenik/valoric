@@ -423,6 +423,16 @@ class Readme {
 	static function board() {
 		final st = state();
 		final all = changes();
+		if (sys.FileSystem.exists("tasks/tandem.md")) {
+			final lines = sys.io.File.getContent("tasks/tandem.md").split("\n");
+			var i = 0;
+			while (i < lines.length && !lines[i].startsWith("| **")) i++;
+			Sys.println("━━ TANDEM ━━");
+			while (i < lines.length && lines[i].startsWith("|")) {
+				Sys.println("  " + lines[i]);
+				i++;
+			}
+		}
 		Sys.println("━━ BUILT ━━");
 		for (a in archived())
 			Sys.println('  ✓ $a — archived');

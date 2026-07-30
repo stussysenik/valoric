@@ -48,14 +48,15 @@ class Parse {
   // returned is the first one in document order.
   static function app(v: JsonValue): App {
     var o = obj(v, "$");
-    keys(o, "", ["cells", "edges", "root", "v"]);
+    keys(o, "", ["cells", "edges", "root", "v"], ["clock"]);
     var cellsJson = arr(o.get("cells"), "cells");
     var cells = [for (i in 0...cellsJson.length) cell(cellsJson[i], 'cells[$i]')];
     var edgesJson = arr(o.get("edges"), "edges");
     var edges = [for (i in 0...edgesJson.length) edge(edgesJson[i], 'edges[$i]')];
     var root = node(o.get("root"), "root");
     var ver = int(o.get("v"), "v");
-    return {v: ver, cells: cells, edges: edges, root: root};
+    var clock = o.get("clock") == null ? null : str(o.get("clock"), "clock");
+    return {v: ver, cells: cells, edges: edges, root: root, clock: clock};
   }
 
   // Gate 2 is meaning: declared once, references resolved, every edge typed at
@@ -68,13 +69,51 @@ class Parse {
       var c = a.cells[i];
       var cid: String = c.id;
       if (cellTy.exists(cid)) g2('cells[$i].id', 'cell "$cid" is already declared');
-      if (!Ir.eqTy(Ir.tyOf(c.init), c.ty)) {
-        g2('cells[$i].init',
-          'cell "$cid" is ${Ir.tyName(c.ty)}, init holds ${Ir.tyName(Ir.tyOf(c.init))}');
+      // A derived cell states no init: its type is checked against its
+      // expression instead, which needs the whole cell table and so runs once
+      // the table is complete.
+      if (c.init != null) {
+        if (!Ir.eqTy(Ir.tyOf(c.init), c.ty)) {
+          g2('cells[$i].init',
+            'cell "$cid" is ${Ir.tyName(c.ty)}, init holds ${Ir.tyName(Ir.tyOf(c.init))}');
+        }
+        checkVal(c.init, c.ty, 'cells[$i].init');
       }
-      checkVal(c.init, c.ty, 'cells[$i].init');
       checkTy(c.ty, 'cells[$i].ty');
       cellTy.set(cid, c.ty);
+    }
+
+    // Derived cells: their expression type must match their declared type.
+    // While the cell table is being walked, also index which cells are derived
+    // so actions and inputs can refuse to write to them.
+    var derived = new Map<String, Bool>();
+    for (i in 0...a.cells.length) {
+      var c = a.cells[i];
+      if (c.from != null) {
+        var cid: String = c.id;
+        derived.set(cid, true);
+        checkNoField(c.from, 'cells[$i].from');
+        var got = exprTy(c.from, cellTy, 'cells[$i].from');
+        if (got != null && !Ir.eqTy(got, c.ty)) {
+          g2('cells[$i].from', 'cell "$cid" is ${Ir.tyName(c.ty)}, expression yields ${Ir.tyName(got)}');
+        }
+      }
+    }
+
+    // Check for cycles among derived cells: if a derived cell's transitive
+    // dependencies reach back to itself, the expression would never settle.
+    checkCycle(derived, a.cells);
+
+    // The clock is a cell reference, so it is checked once the cell table is
+    // complete and reported at its own key — document order between cells and
+    // edges. Only an int cell can hold elapsed milliseconds.
+    if (a.clock != null) {
+      var cid: String = a.clock;
+      if (!cellTy.exists(cid)) g2("clock", 'no cell named "$cid"');
+      var held = cellTy.get(cid);
+      if (!Ir.eqTy(held, TInt)) {
+        g2("clock", 'cell "$cid" is ${Ir.tyName(held)}, the clock wants ${Ir.tyName(TInt)}');
+      }
     }
 
     var kinds = new Map<String, NodeKind>();
@@ -115,7 +154,7 @@ class Parse {
       writer.set(seat, true);
     }
 
-    check(a.root, "root", new Map<String, Bool>(), cellTy);
+    check(a.root, "root", new Map<String, Bool>(), cellTy, derived);
     if (a.v != 0) g2("v", 'schema version must be 0, found ${a.v}');
     return a;
   }
@@ -220,19 +259,20 @@ class Parse {
 
   // Per kind, keys are visited in canonical order: act before id on a button,
   // cell before id on an input, id before kids on a stack.
-  static function check(n: Node, path: String, seen: Map<String, Bool>, cellTy: Map<String, Ty>): Void {
+  static function check(n: Node, path: String, seen: Map<String, Bool>, cellTy: Map<String, Ty>, derived: Map<String, Bool>): Void {
     switch n.k {
       case NStack(_, _, kids):
         dup(n, path, seen);
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
       case NText(_):
         dup(n, path, seen);
       case NButton(_, act):
-        actTypes(act, path, cellTy);
+        actTypes(act, path, cellTy, derived);
         dup(n, path, seen);
       case NInput(cell, _):
         var cid: String = cell;
         if (!cellTy.exists(cid)) g2('$path.cell', 'no cell named "$cid"');
+        if (derived.exists(cid)) g2('$path.cell', 'cell "$cid" is derived, inputs need an authored cell');
         var held = cellTy.get(cid);
         if (held != TStr) {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
@@ -248,30 +288,31 @@ class Parse {
             g2('$path.src', 'each source cell "$cid" is ${Ir.tyName(held)}, each needs a list');
         }
         dup(n, path, seen);
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
       case NImg(_, alt):
         if (alt == "") g2('$path.alt', 'image "${n.id}" has no alt; an image carries a description');
         dup(n, path, seen);
       case NGrid(_, _, kids):
         dup(n, path, seen);
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
     }
     applies(n.k, n.style, path);
   }
 
-  static function checkEntry(e: ChildEntry, path: String, seen: Map<String, Bool>, cellTy: Map<String, Ty>): Void {
+  static function checkEntry(e: ChildEntry, path: String, seen: Map<String, Bool>, cellTy: Map<String, Ty>, derived: Map<String, Bool>): Void {
     var eid: String = e.id;
     if (seen.exists(eid)) g2('$path.id', 'node "$eid" is already declared');
     seen.set(eid, true);
     switch e.k {
       case NStack(_, _, kids):
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
       case NText(_):
       case NButton(_, act):
-        actTypes(act, path, cellTy);
+        actTypes(act, path, cellTy, derived);
       case NInput(cell, _):
         var cid: String = cell;
         if (!cellTy.exists(cid)) g2('$path.cell', 'no cell named "$cid"');
+        if (derived.exists(cid)) g2('$path.cell', 'cell "$cid" is derived, inputs need an authored cell');
         var held = cellTy.get(cid);
         if (held != TStr) {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
@@ -285,11 +326,11 @@ class Parse {
           case TInt | TStr | TBool | TRec(_):
             g2('$path.src', 'each source cell "$cid" is ${Ir.tyName(held)}, each needs a list');
         }
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
       case NImg(_, alt):
         if (alt == "") g2('$path.alt', 'image "$eid" has no alt; an image carries a description');
       case NGrid(_, _, kids):
-        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy, derived);
     }
     applies(e.k, e.style, path);
   }
@@ -320,23 +361,47 @@ class Parse {
     return cur;
   }
 
-  // The type an operand yields, or none when only the repeater's item could
-  // say — gate 2 holds the cell table, never the row.
-  static function opTy(o: Operand, cellTy: Map<String, Ty>, path: String): Null<Ty> {
-    return switch o {
-      case OLit(v): Ir.tyOf(v);
-      case OCell(c): {
+  // The type an expression yields, or none when only the repeater's item could
+  // say — gate 2 holds the cell table, never the row. An XField yields none
+  // because its type depends on the enclosing repeater's element record.
+  static function exprTy(x: Expr, cellTy: Map<String, Ty>, path: String): Null<Ty> {
+    return switch x {
+      case XLit(v): Ir.tyOf(v);
+      case XCell(c): {
         var cid: String = c;
         if (!cellTy.exists(cid)) g2('$path.cell', 'no cell named "$cid"');
         cellTy.get(cid);
       }
-      case OField(_): null;
+      case XField(_): null;
+      case XBin(op, l, r): {
+        var lt = exprTy(l, cellTy, '$path.l');
+        var rt = exprTy(r, cellTy, '$path.r');
+        if (lt == null || rt == null) return null;
+        switch op {
+          case BAdd:
+            if (Ir.eqTy(lt, TStr) && Ir.eqTy(rt, TStr)) return TStr;
+            if (Ir.eqTy(lt, TInt) && Ir.eqTy(rt, TInt)) return TInt;
+            g2(path, '${Ir.binName(op)} wants two ints or two strs, left holds ${Ir.tyName(lt)}, right holds ${Ir.tyName(rt)}');
+          case BSub | BMul | BDiv | BMod:
+            if (Ir.eqTy(lt, TInt) && Ir.eqTy(rt, TInt)) return TInt;
+            g2(path, '${Ir.binName(op)} wants two ints, left holds ${Ir.tyName(lt)}, right holds ${Ir.tyName(rt)}');
+        }
+      }
+      case XFn(f, of): {
+        var inn = exprTy(of, cellTy, '$path.of');
+        if (inn == null) return null;
+        switch Ir.check(f, inn) {
+          case COk(t): return t;
+          case CRefusal(m): g2(path, m);
+        }
+      }
     }
   }
 
-  static function actTypes(act: ActionData, path: String, cellTy: Map<String, Ty>): Void {
+  static function actTypes(act: ActionData, path: String, cellTy: Map<String, Ty>, derived: Map<String, Bool>): Void {
     var cell: String = actCell(act);
     if (!cellTy.exists(cell)) g2('$path.act.cell', 'no cell named "$cell"');
+    if (derived.exists(cell)) g2('$path.act.cell', 'cell "$cell" is derived, actions need an authored cell');
     var held = cellTy.get(cell);
     switch act {
       case ASet(_, to):
@@ -374,7 +439,7 @@ class Parse {
                 g2('$path.act.fields[$i].name',
                   'field "${f.name}" is absent, the record carries ${Ir.fieldNames(fs)}');
               }
-              var got = opTy(f.from, cellTy, '$path.act.fields[$i].from');
+              var got = exprTy(f.from, cellTy, '$path.act.fields[$i].from');
               if (got != null && !Ir.eqTy(got, want)) {
                 g2('$path.act.fields[$i].from',
                   'field "${f.name}" is ${Ir.tyName(want)}, the operand holds ${Ir.tyName(got)}');
@@ -391,7 +456,7 @@ class Parse {
           case TInt | TStr | TBool | TRec(_):
             g2('$path.act.list', 'drop needs a list cell, "$cell" is ${Ir.tyName(held)}');
         }
-        var got = opTy(k, cellTy, '$path.act.key');
+        var got = exprTy(k, cellTy, '$path.act.key');
         if (got != null && got != TStr) {
           g2('$path.act.key', 'drop names a row by key, the operand holds ${Ir.tyName(got)}');
         }
@@ -426,6 +491,60 @@ class Parse {
       case APatch(path, _): path.root;
       case AMove(from, _, _, _): from;
     }
+  }
+
+  // A cycle among derived cells means a cell depends on itself transitively:
+  // the expression would never settle because evaluating it needs its own
+  // value first. Detected once the cell table is complete and every derived
+  // cell's type has been validated, then reported at the cell's path.
+  static function checkCycle(derived: Map<String, Bool>, cells: Array<Cell>): Void {
+    var deps = new Map<String, Array<String>>();
+    for (c in cells) if (c.from != null) deps.set(c.id, exprCellIds(c.from));
+    for (c in cells) {
+      if (c.from == null) continue;
+      var gray = new Map<String, Bool>();
+      if (visitCycle(c.id, deps, gray)) {
+        g2('cells[${cellIndex(c.id, cells)}].from', 'cell "${c.id}" would form a cycle');
+      }
+    }
+  }
+
+  static function visitCycle(id: String, deps: Map<String, Array<String>>, gray: Map<String, Bool>): Bool {
+    gray.set(id, true);
+    var children = deps.get(id);
+    if (children != null) {
+      for (child in children) {
+        if (!deps.exists(child)) continue;
+        if (gray.exists(child)) return true;
+        if (visitCycle(child, deps, gray)) return true;
+      }
+    }
+    gray.remove(id);
+    return false;
+  }
+
+  // A cell has no enclosing repeater, so a field source has nothing to scope it.
+  static function checkNoField(x: Expr, path: String): Void {
+    switch x {
+      case XField(name): g2('$path.field', 'field source ".$name" has no enclosing NEach');
+      case XBin(_, l, r): checkNoField(l, '$path.l'); checkNoField(r, '$path.r');
+      case XFn(_, of): checkNoField(of, '$path.of');
+      case XLit(_) | XCell(_):
+    }
+  }
+
+  static function exprCellIds(x: Expr): Array<String> {
+    return switch x {
+      case XLit(_) | XField(_): [];
+      case XCell(c): [c];
+      case XBin(_, l, r): exprCellIds(l).concat(exprCellIds(r));
+      case XFn(_, of): exprCellIds(of);
+    }
+  }
+
+  static function cellIndex(id: String, cells: Array<Cell>): Int {
+    for (i in 0...cells.length) if (cells[i].id == id) return i;
+    return -1;
   }
 
   static function owner(s: Slot): String {
@@ -491,13 +610,21 @@ class Parse {
     }
   }
 
+  // A cell states exactly one origin. Both seats are optional keys and the pair
+  // is refused at the cell's own path, so neither the missing-key machinery nor
+  // a defaulted value can decide which one was meant.
   static function cell(v: JsonValue, path: String): Cell {
     var o = obj(v, path);
-    keys(o, path, ["id", "init", "ty"]);
+    keys(o, path, ["id", "ty"], ["from", "init"]);
+    var hasInit = o.get("init") != null;
+    var hasFrom = o.get("from") != null;
+    if (hasInit && hasFrom) g1(path, 'a cell states "init" or "from", never both');
+    if (!hasInit && !hasFrom) g1(path, 'a cell states "init" or "from", it states neither');
     var cid = id(str(o.get("id"), '$path.id'), '$path.id');
-    var init = val(o.get("init"), '$path.init');
+    var init = hasInit ? val(o.get("init"), '$path.init') : null;
+    var from = hasFrom ? readExpr(o.get("from"), '$path.from') : null;
     var ty = readTyJson(o.get("ty"), '$path.ty');
-    return {id: cid, ty: ty, init: init};
+    return {id: cid, ty: ty, init: init, from: from};
   }
 
   static function edge(v: JsonValue, path: String): EdgeData {
@@ -796,7 +923,7 @@ class Parse {
       case "drop":
         keys(o, path, ["a", "key", "list"]);
         ADrop(id(str(o.get("list"), '$path.list'), '$path.list'),
-          readOperand(o.get("key"), '$path.key'));
+          readExpr(o.get("key"), '$path.key'));
       case "patch":
         keys(o, path, ["a", "path", "to"]);
         APatch(readPath(o.get("path"), '$path.path'), val(o.get("to"), '$path.to'));
@@ -821,23 +948,52 @@ class Parse {
   static function readAField(v: JsonValue, path: String): AField {
     var o = obj(v, path);
     keys(o, path, ["from", "name"]);
-    return {name: str(o.get("name"), '$path.name'), from: readOperand(o.get("from"), '$path.from')};
+    return {name: str(o.get("name"), '$path.name'), from: readExpr(o.get("from"), '$path.from')};
   }
 
+  // The five tag keys, sorted: exactly one of them names the shape, and the
+  // shape names which companion keys it requires.
+  static final TAGS = ["cell", "field", "fn", "lit", "op"];
+
   // Exactly one tag names where the value comes from; two is as illegal as none.
-  static function readOperand(v: JsonValue, path: String): Operand {
+  // d counts the composite constructors already entered above this expression,
+  // so MAX_EXPR bounds a root-to-leaf path and is refused at the path of the
+  // expression that crosses it.
+  static function readExpr(v: JsonValue, path: String, d: Int = 0): Expr {
     var o = obj(v, path);
-    var tags = [for (k in o.keys()) k];
-    tags.sort(Canonical.compareUtf8);
-    if (tags.length != 1) {
-      g1(path, tags.length == 0
+    var all = [for (k in o.keys()) k];
+    all.sort(Canonical.compareUtf8);
+    var tags = all.filter(k -> TAGS.indexOf(k) >= 0);
+    if (tags.length == 0) {
+      g1(path, all.length == 0
         ? 'an operand names no source'
-        : 'an operand names ${tags.length} sources: ${tags.join(", ")}');
+        : 'unknown operand source "${all[0]}"');
     }
+    if (tags.length > 1) g1(path, 'an operand names ${tags.length} sources: ${tags.join(", ")}');
     return switch tags[0] {
-      case "lit": OLit(val(o.get("lit"), '$path.lit'));
-      case "cell": OCell(id(str(o.get("cell"), '$path.cell'), '$path.cell'));
-      case "field": OField(str(o.get("field"), '$path.field'));
+      case "lit":
+        keys(o, path, ["lit"]);
+        XLit(val(o.get("lit"), '$path.lit'));
+      case "cell":
+        keys(o, path, ["cell"]);
+        XCell(id(str(o.get("cell"), '$path.cell'), '$path.cell'));
+      case "field":
+        keys(o, path, ["field"]);
+        XField(str(o.get("field"), '$path.field'));
+      case "op":
+        if (d + 1 > Ir.MAX_EXPR) g1(path, 'an expression nests past MAX_EXPR=${Ir.MAX_EXPR}');
+        keys(o, path, ["l", "op", "r"]);
+        var name = str(o.get("op"), '$path.op');
+        var op = Ir.readBin(name);
+        if (op == null) g1('$path.op', 'unknown operator "$name"');
+        XBin(op, readExpr(o.get("l"), '$path.l', d + 1), readExpr(o.get("r"), '$path.r', d + 1));
+      case "fn":
+        if (d + 1 > Ir.MAX_EXPR) g1(path, 'an expression nests past MAX_EXPR=${Ir.MAX_EXPR}');
+        keys(o, path, ["fn", "of"]);
+        var name = str(o.get("fn"), '$path.fn');
+        var f = Ir.readFn(name);
+        if (f == null) g1('$path.fn', 'unknown fn "$name"');
+        XFn(f, readExpr(o.get("of"), '$path.of', d + 1));
       case t: g1(path, 'unknown operand source "$t"');
     }
   }
@@ -857,36 +1013,39 @@ class Parse {
 
   // Within one object: missing required keys first, then unknown keys — both
   // in canonical (sorted) order, so refusal choice is target-independent.
-  // "style" is the sole optional key and only node objects carry one; every
-  // node keys() call runs through here, so it is admitted centrally.
-  static function keys(o: JsonObject, path: String, required: Array<String>): Void {
+  // An optional key is admitted by `opt` and never required; "style" is
+  // admitted for every node object centrally, a node being the object whose
+  // required set names "k".
+  static function keys(o: JsonObject, path: String, required: Array<String>, ?opt: Array<String>): Void {
     var prefix = path == "" ? "" : '$path.';
     for (k in required) if (o.get(k) == null) g1(path, 'missing key "$k"');
+    var allow = opt == null ? required.copy() : required.concat(opt);
+    if (required.indexOf("k") >= 0) allow.push("style");
     var found = [for (k in o.keys()) k];
     found.sort(Canonical.compareUtf8);
-    var node = required.indexOf("k") >= 0;
-    for (k in found) {
-      if (required.indexOf(k) < 0 && !(node && k == "style")) g1('$prefix$k', 'unknown key "$k"');
-    }
+    for (k in found) if (allow.indexOf(k) < 0) g1('$prefix$k', 'unknown key "$k"');
   }
 
+  // Every seat guards null before kind. A missing key and a wrong type are the
+  // same refusal shape at the same path — the difference is only which word
+  // `found` supplies — so no caller has to null-check ahead of a seat.
   static function obj(v: JsonValue, path: String): JsonObject {
-    if (v.kind != JObject) g1(path, 'expected an object, found ${found(v)}');
+    if (v == null || v.kind != JObject) g1(path, 'expected an object, found ${found(v)}');
     return cast v;
   }
 
   static function arr(v: JsonValue, path: String): Array<JsonValue> {
-    if (v.kind != JArray) g1(path, 'expected an array, found ${found(v)}');
+    if (v == null || v.kind != JArray) g1(path, 'expected an array, found ${found(v)}');
     return v.aval;
   }
 
   static function str(v: JsonValue, path: String): String {
-    if (v.kind != JString) g1(path, 'expected a string, found ${found(v)}');
+    if (v == null || v.kind != JString) g1(path, 'expected a string, found ${found(v)}');
     return v.sval;
   }
 
   static function int(v: JsonValue, path: String): Int {
-    if (v.kind != JInt) g1(path, 'expected an integer, found ${found(v)}');
+    if (v == null || v.kind != JInt) g1(path, 'expected an integer, found ${found(v)}');
     return v.ival;
   }
 
@@ -954,7 +1113,12 @@ class Parse {
     }
   }
 
+  // An absent key reaches a seat as null, which is not a JSON value and so has
+  // no kind. It is named rather than dereferenced: the parser is total, and a
+  // document that omits a key must be refused at that key's path, never crash
+  // the seat reading it.
   static function found(v: JsonValue): String {
+    if (v == null) return "nothing";
     return switch v.kind {
       case JNull: "null";
       case JBool: "a bool";

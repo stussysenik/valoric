@@ -2,6 +2,8 @@ package tests;
 
 import haxe.ds.Option;
 import kernel.ir.Ir;
+import kernel.ir.Ser;
+import kernel.eval.Eval;
 import kernel.scale.Scale;
 
 // Shared fixtures. The counter app is the golden app of the spec.
@@ -16,6 +18,89 @@ class Fix {
         k: NStack(DV, Within, [
           {id: "cnt", pos: "a0", k: NText("0")},
           {id: "inc", pos: "aG", k: NButton("+1", AIncr("count"))}
+        ])
+      }
+    };
+  }
+
+  // The motion fixture. `t` is the clock and one text node reads it, so
+  // exactly one node is motion-carrying; `count` is an unrelated int with no
+  // edge from the clock, which is what the passage of time must never touch.
+  public static function clock(): App {
+    return {
+      v: 0,
+      cells: [
+        {id: "count", ty: TInt, init: VInt(0)},
+        {id: "t", ty: TInt, init: VInt(0)}
+      ],
+      edges: [{src: SCell("t"), fn: FShowInt, dst: "ms", slot: SText}],
+      root: {
+        id: "col",
+        k: NStack(DV, Within, [
+          {id: "ms", pos: "a0", k: NText("0")},
+          {id: "inc", pos: "aG", k: NButton("+1", AIncr("count"))}
+        ])
+      },
+      clock: "t"
+    };
+  }
+
+  // The recorded delta sequence in milliseconds. Time enters as data the
+  // caller hands over, so a replay is a re-read of this array and nothing
+  // under kernel/ ever asks the machine what time it is.
+  public static var deltas: Array<Int> = [16, 16, 17, 16, 33, 16];
+
+  // One advance: a single cell write through the pulse the kernel already
+  // performs, never a second entry point.
+  public static function tick(rt: Rt, dt: Int): Rt {
+    var id: CellId = rt.app.clock;
+    var now = switch Eval.cellVal(rt, id) { case VInt(n): n; case _: 0; };
+    return switch Eval.pulse(rt, [{cell: id, val: VInt(now + dt)}]) {
+      case SOk(next): next;
+      case SRefusal(r): throw 'clock refused: ${r.render()}';
+    }
+  }
+
+  // The document with its cells at their current values: canonical bytes to
+  // compare one run against another, since Rt holds values apart from the
+  // document it was built from.
+  public static function stateBytes(rt: Rt): String {
+    var a = Ir.copyApp(rt.app);
+    // A derived cell's value is not state: it is a function of the cells that
+    // are, so writing it back would state two origins and gate 1 would refuse
+    // the bytes this function exists to compare.
+    for (c in a.cells) if (c.from == null) c.init = Eval.cellVal(rt, c.id);
+    return Ser.serializeApp(a);
+  }
+
+  public static function replay(): String {
+    var rt = Eval.init(clock());
+    for (dt in deltas) rt = tick(rt, dt);
+    return stateBytes(rt);
+  }
+
+  // The tip calculator: a living document that computes. The input writes bill,
+  // and the derived cells follow: tip = read-int(bill) * rate / 100, composed
+  // into a label by concatenation.
+  public static function tip(): App {
+    return {
+      v: 0,
+      cells: [
+        {id: "bill", ty: TStr, init: VStr("0")},
+        {id: "rate", ty: TInt, init: VInt(15)},
+        {id: "tip", ty: TInt, from: XBin(BDiv, XBin(BMul, XFn(FReadInt, XCell("bill")), XCell("rate")), XLit(VInt(100)))},
+        {id: "label", ty: TStr, from: XBin(BAdd, XFn(FShowInt, XCell("tip")), XLit(VStr(" (15%)")))}
+      ],
+      edges: [
+        {src: SCell("tip"), fn: FShowInt, dst: "tip-val", slot: SText},
+        {src: SCell("label"), fn: FIdStr, dst: "tip-label", slot: SText}
+      ],
+      root: {
+        id: "col",
+        k: NStack(DV, Within, [
+          {id: "tip-label", pos: "a0", k: NText("0 (15%)")},
+          {id: "tip-val", pos: "aG", k: NText("0")},
+          {id: "inp", pos: "az", k: NInput("bill", "bill")}
         ])
       }
     };
@@ -50,7 +135,7 @@ class Fix {
           ]), style: {bg: Some(PBlue(Bl70)), pad: Some(GroupPad), radius: Some(RaM)}},
           {id: "new", pos: "aG", k: NInput("draft", "Habit"),
             style: {bg: Some(PPaper(Pa0)), fg: Some(PInk(Ik100)), pad: Some(Within), radius: Some(RaS)}},
-          {id: "add", pos: "aV", k: NButton("Add", AAppend("habits", "seq", [{name: "txt", from: OCell("draft")}])),
+          {id: "add", pos: "aV", k: NButton("Add", AAppend("habits", "seq", [{name: "txt", from: XCell("draft")}])),
             style: {bg: Some(PGreen(Gr60)), fg: Some(PPaper(Pa0)), pad: Some(Within),
                     radius: Some(RaS), motion: Some(MoFast), step: Some(Ts1)}},
           {id: "list", pos: "az", k: NEach("habits", [
@@ -59,7 +144,7 @@ class Fix {
                 style: {fg: Some(PInk(Ik100)), step: Some(Ts0)}},
               {id: "mark", pos: "aG", k: NButton("", AToggle({root: "habits", steps: [PRow, PField("done")]})),
                 style: {bg: Some(PAmber(Am20)), fg: Some(PAmber(Am70)), pad: Some(Inline), radius: Some(RaFull)}},
-              {id: "del", pos: "az", k: NButton("Drop", ADrop("habits", OField("key"))),
+              {id: "del", pos: "az", k: NButton("Drop", ADrop("habits", XField("key"))),
                 style: {fg: Some(PRed(Rd60)), pad: Some(Inline), step: Some(TsM1)}}
             ]), style: {bg: Some(PPaper(Pa0)), pad: Some(Within), radius: Some(RaS)}}
           ])}
@@ -108,8 +193,8 @@ class Fix {
       root: {
         id: "col",
         k: NStack(DV, Within, [
-          {id: "add", pos: "a0", k: NButton("+", AAppend("todos", "seq", [{name: "title", from: OLit(VStr("four"))}]))},
-          {id: "del", pos: "aG", k: NButton("-", ADrop("todos", OLit(VStr("a"))))},
+          {id: "add", pos: "a0", k: NButton("+", AAppend("todos", "seq", [{name: "title", from: XLit(VStr("four"))}]))},
+          {id: "del", pos: "aG", k: NButton("-", ADrop("todos", XLit(VStr("a"))))},
           {id: "mv", pos: "az", k: NButton("mv", AMove("todos", "todos", "c", "a"))}
         ])
       }

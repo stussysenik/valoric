@@ -160,7 +160,12 @@ class Project {
   // near column, the parts that touch them in the far one, one wire between
   // each pair. A document that carries nothing draws the lattice alone — the
   // region's structure with zero rows, which is the empty state.
-  public static function graph(rt: Rt, vw: Int, vh: Int, m: Measure): Frame {
+  // Returns the same pair the artboard returns: the drawn frame and the rects
+  // a pointer resolves against. Only the far column stands in the hit list —
+  // a part is a node and carries an id, a value is a cell and carries none, so
+  // there is nothing for a selection to become on the near column.
+  public static function graph(rt: Rt, sel: Null<NodeId>, vw: Int, vh: Int,
+      m: Measure): {frame: Frame, hits: Array<Hit>} {
     var cmds: Array<DrawCmd> = [];
     cmds.push(DRect(0, 0, vw, vh, CDesk, null, RNone));
     dots(cmds, vw, vh);
@@ -210,13 +215,26 @@ class Project {
       cmds.push(DText(vx + vwid - gap - m(t, TrMono),
         base(y + Tok.space(Within), TrMono), t, TrMono, CTextDim));
     }
+    var hits: Array<Hit> = [];
     for (j in 0...f.parts.length) {
       var y = pad + j * pitch;
       cmds.push(DRect(px, y, pwid, rh, CRaised, CHair, RS));
       cmds.push(DText(px + gap, base(y + Tok.space(Within), TrLabel),
         Say.kind(f.parts[j]), TrLabel, CText));
+      hits.push({id: f.parts[j].id, x: px, y: y, w: pwid, h: rh});
     }
-    return {w: vw, h: vh, cmds: cmds};
+
+    // The mark is the selection's third rendering, drawn the way the artboard
+    // draws it — one value, three surfaces, never three copies.
+    if (sel != null)
+      for (h in hits)
+        if ((h.id : String) == (sel : String)) {
+          var o = Tok.space(Micro);
+          cmds.push(DRect(h.x - o, h.y - o, h.w + o * 2, h.h + o * 2,
+            CGrammarSoft, CRing, RS));
+          break;
+        }
+    return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
   }
 
   // --- geometry -----------------------------------------------------------

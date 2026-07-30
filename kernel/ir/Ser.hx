@@ -17,14 +17,21 @@ class Ser {
     m.set("cells", new JsonArray([for (c in a.cells) cellJson(c)]));
     m.set("edges", new JsonArray([for (e in a.edges) edgeJson(e)]));
     m.set("root", nodeJson(a.root));
+    // Emitted iff the document names a clock: absence is the canonical form,
+    // so every clockless fixture keeps the bytes it had before the field.
+    if (a.clock != null) m.set("clock", new JsonString(a.clock));
     return new JsonObject(m);
   }
 
+  // Each origin is emitted iff it is present, so a cell stating init keeps the
+  // bytes it had before `from` existed. A cell holding both emits both and gate 1
+  // refuses it on the way back in: a lossy emission would hide the defect.
   public static function cellJson(c: Cell): JsonValue {
     var m = new Map<String, JsonValue>();
     m.set("id", new JsonString(c.id));
     m.set("ty", tyJson(c.ty));
-    m.set("init", valJson(c.init));
+    if (c.init != null) m.set("init", valJson(c.init));
+    if (c.from != null) m.set("from", exprJson(c.from));
     return new JsonObject(m);
   }
 
@@ -114,12 +121,12 @@ class Ser {
         m.set("fields", new JsonArray([for (f in fields) {
           var fm = new Map<String, JsonValue>();
           fm.set("name", new JsonString(f.name));
-          fm.set("from", opJson(f.from));
+          fm.set("from", exprJson(f.from));
           new JsonObject(fm);
         }]));
       case ADrop(list, key):
         m.set("list", new JsonString(list));
-        m.set("key", opJson(key));
+        m.set("key", exprJson(key));
       case APatch(path, to):
         m.set("path", pathJson(path));
         m.set("to", valJson(to));
@@ -139,14 +146,23 @@ class Ser {
     return new JsonObject(m);
   }
 
-  // One tag, one payload: an operand names where a value comes from at press
-  // time, never what it is.
-  static function opJson(o: Operand): JsonValue {
+  // One recognised tag per object, and the composite shapes carry their
+  // sub-expressions under the keys the path grammar names: l and r for an
+  // operator, of for a λ. Canonical.serialize sorts, so no key order is stated
+  // here.
+  public static function exprJson(x: Expr): JsonValue {
     var m = new Map<String, JsonValue>();
-    switch o {
-      case OLit(v): m.set("lit", valJson(v));
-      case OCell(c): m.set("cell", new JsonString(c));
-      case OField(name): m.set("field", new JsonString(name));
+    switch x {
+      case XLit(v): m.set("lit", valJson(v));
+      case XCell(c): m.set("cell", new JsonString(c));
+      case XField(name): m.set("field", new JsonString(name));
+      case XBin(op, l, r):
+        m.set("op", new JsonString(Ir.binName(op)));
+        m.set("l", exprJson(l));
+        m.set("r", exprJson(r));
+      case XFn(f, of):
+        m.set("fn", new JsonString(Ir.fnName(f)));
+        m.set("of", exprJson(of));
     }
     return new JsonObject(m);
   }

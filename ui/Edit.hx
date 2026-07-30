@@ -69,6 +69,90 @@ class Edit {
     return Math.abs(x - sx) >= u || Math.abs(y - sy) >= u;
   }
 
+  // --- placement -----------------------------------------------------------
+
+  // Where a placed part joins the tree, read off the selection: into it when it
+  // can hold children, beside it — the sibling following it — when it cannot,
+  // and at the root's end when nothing is selected. Null is a refusal: an id
+  // already in the tree, or a selection whose only attachment point does not
+  // exist (a leaf root has no parent to place beside).
+  //
+  // A holder is a stack and nothing else. NEach's children are generated from a
+  // cell, so a part placed there is overwritten by the next pulse; NGrid holds
+  // children the IR can express but not the tree walk below, so a selected grid
+  // takes the beside path. The drop target keeps the same rule, which is why a
+  // placed part and a dragged one land in the same set of places.
+  public static function place(app: App, sel: Null<NodeId>, id: NodeId,
+      k: NodeKind): Null<App> {
+    if (kindOf(app, id) != null) return null;
+    var work = Ir.copyApp(app);
+    var host: NodeId = work.root.id;
+    var beside: Null<NodeId> = null;
+    if (sel != null) {
+      if (holds(kindOf(work, sel))) host = sel;
+      else {
+        var p = parentOf(work, sel);
+        if (p == null) return null;
+        host = p;
+        beside = sel;
+      }
+    }
+    var sibs = kidsOf(work, host);
+    if (sibs == null) return null;
+    sibs.sort(function(a, b) return a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
+    var at = sibs.length;
+    if (beside != null)
+      for (i in 0...sibs.length)
+        if ((sibs[i].id : String) == (beside : String)) at = i + 1;
+    sibs.insert(at, ({id: id, pos: "", k: k} : ChildEntry));
+    rank(sibs, at);
+    return put(work, host, sibs);
+  }
+
+  // A new part's id: the kind's own short word, numbered only when the word is
+  // already taken. An id is a handle and the kind carries the type, so `btn`
+  // and then `btn2` — never a description of what the part is for.
+  public static function mint(app: App, k: NodeKind): NodeId {
+    var stem = switch k {
+      case NStack(dir, _, _): dir == DV ? "col" : "row";
+      case NText(_): "txt";
+      case NButton(_, _): "btn";
+      case NInput(_, _): "in";
+      case NEach(_, _): "list";
+      case NImg(_, _): "img";
+      case NGrid(_, _, _): "grid";
+    };
+    if (kindOf(app, stem) == null) return stem;
+    var i = 2;
+    while (kindOf(app, stem + i) != null) i++;
+    return stem + i;
+  }
+
+  static function holds(k: Null<NodeKind>): Bool {
+    return k == null ? false : switch k {
+      case NStack(_, _, _): true;
+      case _: false;
+    };
+  }
+
+  // The id of the node holding `id` as a child, or null when none does — the
+  // root, or a node that is not in the tree.
+  static function parentOf(app: App, id: NodeId): Null<NodeId> {
+    function walk(owner: NodeId, k: NodeKind): Null<NodeId> {
+      switch k {
+        case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+          for (e in kids) {
+            if ((e.id : String) == (id : String)) return owner;
+            var deeper = walk(e.id, e.k);
+            if (deeper != null) return deeper;
+          }
+        case _:
+      }
+      return null;
+    }
+    return walk(app.root.id, app.root.k);
+  }
+
   // --- properties ----------------------------------------------------------
 
   // One property of one node, set by the word the inspector names it with, as

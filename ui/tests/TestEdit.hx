@@ -35,6 +35,9 @@ class TestEdit {
     relabels();
     morphs();
     threshold();
+    places();
+    mints();
+    gated();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -409,5 +412,98 @@ class TestEdit {
           "the label changed again after redo");
       case SRefusal(r): assert(false, 'restore after redo refused: ${r.render()}');
     }
+  }
+
+  // Where a placed part joins the tree: into the selection when it can hold
+  // children, beside it when it cannot, at the root's end when nothing is
+  // selected. Every case is a document-to-document move, so a refusal leaves the
+  // document the caller held exactly as it was.
+  static function places() {
+    var a = doc();
+    var was = Project.order(a).length;
+    var root = a.root.id;
+
+    var host = Edit.place(a, root, "txt", NText(""));
+    assert(host != null, "a selected stack takes the placed part");
+    assert(Project.order(host).length == was + 1, "the part count rises by one");
+    var hk = kids(host);
+    assert(hk[hk.length - 1] == "txt", 'into a container it stands last, got ${hk.join(",")}');
+
+    // The placed document is a document the kernel admits: both gates run over
+    // its bytes, so a minted id or a fractional index the grammar refuses fails
+    // here rather than at the surface.
+    switch kernel.ir.Parse.parseApp(Ser.serializeApp(host)) {
+      case PApp(_): assert(true, "the placed document passes both gates");
+      case PRefusal(r): assert(false, 'the placed document was refused: ${r.render()}');
+    }
+
+    var leaf = "cnt";
+    assert(!stack(a, leaf), "the fixture's first child is a leaf");
+    var side = Edit.place(a, leaf, "txt", NText(""));
+    assert(side != null, "a selected leaf takes a sibling");
+    var sk = kids(side);
+    assert(sk.indexOf("txt") == sk.indexOf(leaf) + 1,
+      'beside a leaf it follows it, got ${sk.join(",")}');
+
+    var none = Edit.place(a, null, "txt", NText(""));
+    assert(none != null, "no selection places at the root");
+    var nk = kids(none);
+    assert(nk[nk.length - 1] == "txt", 'with no selection it lands last, got ${nk.join(",")}');
+
+    assert(Edit.place(a, null, root, NText("")) == null, "an id already in the tree is refused");
+    assert(Edit.place(a, leaf, leaf, NText("")) == null, "a taken id is refused at any seat");
+    assert(Project.order(a).length == was, "the given document is left as it was");
+
+    var bare: App = {v: 0, cells: [], edges: [], root: {id: "solo", k: NText("")}};
+    assert(Edit.place(bare, null, "txt", NText("")) == null,
+      "a root that holds nothing refuses the placement");
+    assert(Edit.place(bare, "solo", "txt", NText("")) == null,
+      "a leaf root has no parent to place beside");
+  }
+
+  // The write seam gates: a document the grammar refuses never becomes state,
+  // and the sentence that comes back is the kernel's own rather than one a
+  // surface invented. Two nodes cannot share an id in one tree, and a document
+  // built in memory has been through no parse — so the seam parses it.
+  static function gated() {
+    var dup: App = {v: 0, cells: [], edges: [], root: {id: "col", k: NStack(DV, Within, [
+      {id: "txt", pos: "a0", k: NText("")}, {id: "txt", pos: "aG", k: NText("")}
+    ])}};
+    switch Hist.Doc.morph(run(), dup) {
+      case SOk(_): assert(false, "a tree holding one id twice became state");
+      case SRefusal(r):
+        assert(r.render() != "", "the refusal carries a sentence");
+        assert(r.path != "", "the refusal names the path it pinched");
+    }
+  }
+
+  static function stack(a: App, id: String): Bool {
+    return switch Edit.kindOf(a, id) {
+      case NStack(_, _, _): true;
+      case _: false;
+    };
+  }
+
+  // An id is a handle, not a description: the kind's own short word, numbered
+  // only when that word is taken.
+  static function mints() {
+    var a = doc();
+    assert((Edit.mint(a, NText("")) : String) == "txt", "a free word is the id");
+    assert((Edit.mint(a, NStack(DV, Within, [])) : String) == "col2",
+      "the fixture's root holds `col`, so a column is numbered");
+
+    var one = Edit.place(a, null, Edit.mint(a, NText("")), NText(""));
+    assert((Edit.mint(one, NText("")) : String) == "txt2", "a taken word is numbered");
+    var two = Edit.place(one, null, Edit.mint(one, NText("")), NText(""));
+    assert((Edit.mint(two, NText("")) : String) == "txt3",
+      "numbering walks past every taken id");
+
+    // One word per kind: two kinds minting one id would make the second part
+    // placed unaddressable by name.
+    var bare: App = {v: 0, cells: [], edges: [], root: {id: "solo", k: NText("")}};
+    var seen = new Map<String, Bool>();
+    for (k in ui.Shell.samples) seen.set(Edit.mint(bare, k), true);
+    assert(Lambda.count(seen) == ui.Shell.samples.length,
+      "no two placeable kinds mint the same id");
   }
 }

@@ -81,7 +81,17 @@ class Doc {
   // still declares at the same type is written back at the value it held, so
   // a counter standing at three stays at three across a move; a cell the edit
   // removed goes with it, and one it added opens at its declared init.
+  //
+  // Both gates run first, and they run here because this is the one seam every
+  // structural edit passes through: a document built in memory has been through
+  // no parse, so shape and graph are checked by writing it and reading it back.
+  // The refusal that comes out is the kernel's own, path-qualified, so a surface
+  // never has to invent a sentence about a document the grammar rejected.
   public static function morph(rt: Rt, doc: App): Stepped {
+    switch Parse.parseApp(Ser.serializeApp(doc)) {
+      case PRefusal(r): return SRefusal(r);
+      case PApp(_):
+    }
     var next = Eval.init(doc);
     var writes: Array<{cell: CellId, val: Val}> = [];
     for (c in next.app.cells) {

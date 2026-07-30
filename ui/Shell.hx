@@ -5,12 +5,26 @@ import kernel.ir.Ser;
 import kernel.eval.Eval;
 import kernel.events.EventKind;
 import ui.Backend;
+import ui.Cam;
 import ui.Project;
 
 #if js
 import js.Browser;
 import js.html.Element;
 import js.html.CanvasElement;
+
+// A picking surface: a canvas whose scene the pointer resolves against. Three
+// values are all that differ between one and another — the coordinate space
+// its hits stand in, the list they stand in, and what a moved gesture settles
+// to on it — so one gesture implementation serves every canvas on the page.
+// `settle` null is a surface with no move: the press still takes a part and
+// the release is a press.
+typedef Pick = {
+  c: CanvasElement,
+  space: Void -> {w: Int, h: Int},
+  list: Void -> Array<Hit>,
+  settle: Null<(App, NodeId, Int, Int, Array<Hit>) -> Null<App>>
+};
 #end
 
 // One workspace, switched by the bottom rail.
@@ -29,7 +43,7 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var words: Bool;   // rail labels beside the icons, off = icons alone
   public var peek: Bool;    // the device preview stands on the Logic page
   public var playing: Bool; // playback state
-  public var zoom: Int;     // stage display scale, percent
+  public var cam: Array<Cam>; // one camera per page
 }
 
 class Shell {
@@ -48,7 +62,8 @@ class Shell {
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
-      frame: "desktop", words: true, peek: true, playing: false, zoom: 100
+      frame: "desktop", words: true, peek: true, playing: false,
+      cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}]
     };
   }
 
@@ -62,7 +77,7 @@ class Shell {
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
-      zoom: s.zoom
+      cam: s.cam.copy()
     };
   }
 
@@ -89,12 +104,6 @@ class Shell {
   public static function peek(s: St, on: Bool): St {
     var n = dup(s);
     n.peek = on;
-    return n;
-  }
-
-  public static function zoom(s: St, step: Int): St {
-    var n = dup(s);
-    n.zoom = Std.int(Math.min(200, Math.max(25, s.zoom + step)));
     return n;
   }
 
@@ -235,13 +244,23 @@ class Shell {
     NEach("", [])
   ];
 
-  public static function parts(): Array<String> {
-    var out: Array<String> = [];
+  // The placeable vocabulary: one entry per word the grammar can be spoken as,
+  // carrying the kind that word came from. This is the single derivation — the
+  // palette's rows, the Insert list and the registry entries are three readings
+  // of it, so no surface can offer a part another surface cannot place.
+  public static function kinds(): Array<{w: String, k: NodeKind}> {
+    var out: Array<{w: String, k: NodeKind}> = [];
     for (k in samples) {
       var w = Say.kind(({id: "", k: k} : Node));
-      if (out.indexOf(w) < 0) out.push(w);
+      var seen = false;
+      for (p in out) if (p.w == w) seen = true;
+      if (!seen) out.push({w: w, k: k});
     }
     return out;
+  }
+
+  public static function parts(): Array<String> {
+    return [for (p in kinds()) p.w];
   }
 
   public static function logic(rt: Rt): Array<Array<String>> {
@@ -278,6 +297,11 @@ class Shell {
   // shortcut and the native menu bar are three readings of one list.
   public static final menus: Array<String> = ["File", "Edit", "Page", "View"];
 
+  // Set by mount() when the document names a clock cell. Read by table() and
+  // the Play handler — a false default keeps Play absent from every fixture
+  // that never calls mount.
+  public static var hasClock = false;
+
   public static function table(): Array<{name: String, key: String, menu: String}> {
     var out = [
       for (p in pages)
@@ -289,6 +313,11 @@ class Shell {
     out.push({name: "Zoom In", key: "=", menu: "View"});
     out.push({name: "Zoom Out", key: "-", menu: "View"});
     out.push({name: "Insert", key: "", menu: "Edit"});
+    // One entry per placeable part, off the same derivation the palette reads,
+    // so a row, a menu item and a chord are three renderings of one command
+    // rather than three lists that can disagree.
+    for (p in kinds()) out.push({name: p.w, key: "", menu: "Edit"});
+    if (hasClock) out.push({name: "Play", key: "", menu: "Page"});
     out.push({name: "Publish", key: "", menu: "File"});
     return out;
   }
@@ -312,6 +341,7 @@ class Shell {
   static var name: String;
   static var back: Backend;
   static var hits: Array<Hit> = [];
+  static var ghits: Array<Hit> = [];
   static var contentDirty = true;
   static var overlayDirty = true;
   static var cachedFrame: Frame = null;
@@ -330,12 +360,14 @@ class Shell {
   static var props: Element;
   static var pop: Element;
   
+  static var pulse0 = 0.0;
   static var t0: Float = 0;
   static var first = true;
 
   public static function mount(d: App, appName: String, started: Float): Void {
     rt = Eval.init(d);
     hist = ui.Hist.Doc.start(rt);
+    hasClock = rt.app.clock != null;
     name = appName;
     t0 = started;
     st = start();
@@ -370,7 +402,12 @@ class Shell {
     Browser.window.addEventListener("keydown", key);
     Browser.window.addEventListener("pointerdown", away);
     loop();
-    if (Browser.window.location.search.indexOf("selftest") >= 0) selfTest();
+    // The self-test drives dozens of gestures through the surface, so it runs
+    // behind the first frame: `loop` registered its callback above and fires
+    // first, which is where the render is measured. Taken ahead of it, the
+    // number in the strip would be reporting the harness, not the render.
+    if (Browser.window.location.search.indexOf("selftest") >= 0)
+      Browser.window.requestAnimationFrame(function(_) selfTest());
   }
 
   // Handlers bind to the table by name — one row, one act. A row with no act
@@ -387,12 +424,40 @@ class Shell {
     // dropdown below is a rendering of it rather than a second implementation.
     for (d in devs())
       if (cap(d) == n) return function() { st = dev(st, d); buildPage(); };
+    for (p in kinds())
+      if (p.w == n) return function() place(p.k);
     return switch n {
       case "Reset": function() { into(Eval.init(rt.app), "reset"); fill(); };
       case "Preview": function() { st = peek(st, !st.peek); buildPage(); };
-      case "Zoom In": function() { st = zoom(st, 25); buildPage(); };
-      case "Zoom Out": function() { st = zoom(st, -25); buildPage(); };
+      case "Zoom In": function() {
+        var i = pages.indexOf(st.page);
+        var c = st.cam[i];
+        var cx = Std.int(Browser.window.innerWidth / 2);
+        var cy = Std.int(Browser.window.innerHeight / 2);
+        var n = dup(st);
+        n.cam = st.cam.copy();
+        n.cam[i] = Cam.zoomAt(c, cx, cy, Cam.step(c, true));
+        st = n;
+        buildPage();
+      };
+      case "Zoom Out": function() {
+        var i = pages.indexOf(st.page);
+        var c = st.cam[i];
+        var cx = Std.int(Browser.window.innerWidth / 2);
+        var cy = Std.int(Browser.window.innerHeight / 2);
+        var n = dup(st);
+        n.cam = st.cam.copy();
+        n.cam[i] = Cam.zoomAt(c, cx, cy, Cam.step(c, false));
+        st = n;
+        buildPage();
+      };
       case "Insert": insert;
+      case "Play": function() {
+        st.playing = !st.playing;
+        if (st.playing) pulse0 = Browser.window.performance.now();
+        contentDirty = true;
+        overlayDirty = true;
+      };
       case "Publish": toggle;
       case _: throw 'command "$n" is on the table with no act';
     };
@@ -515,10 +580,74 @@ class Shell {
 
   static function zoomVal(): Element {
     var z = el("span", "zv");
-    z.textContent = st.zoom + "%";
+    var c = st.cam[pages.indexOf(st.page)];
+    z.textContent = Math.round(c.z / 10) + "%";
     return z;
   }
 
+
+  // The one pointer contract. A press takes the part under it, the way every
+  // direct-manipulation tool takes one — selecting first would cost a second
+  // gesture. What the press MEANT is read on release: a pointer that never
+  // moved is a press, one that moved is a move. Both canvases are bound here,
+  // so the graph and the artboard cannot answer a pointer differently.
+  static function pick(p: Pick): Void {
+    // Client pixels to the coordinates the scene was laid out in: the box a
+    // canvas occupies is a display scale, never the space its hits stand in.
+    function to(e: js.html.PointerEvent): {x: Int, y: Int} {
+      var r = p.c.getBoundingClientRect();
+      var s = p.space();
+      return {x: Std.int((e.clientX - r.left) * s.w / r.width),
+              y: Std.int((e.clientY - r.top) * s.h / r.height)};
+    }
+    p.c.onpointerdown = function(e) {
+      var at = to(e);
+      var list = p.list();
+      var id = Project.at(list, at.x, at.y);
+      var h = null;
+      if (id != null)
+        for (hit in list) if ((hit.id : String) == (id : String)) { h = hit; break; }
+      if (h == null) { tap(null); return; }
+      // The press opens a gesture, and a mark is what closes the group
+      // before it: whatever was being typed is one op, and what this
+      // gesture becomes is another.
+      Log.emit(Mark, (id : String));
+      st = select(st, id);
+      if (p.settle != null) {
+        dragNode = {id: id, ox: at.x - h.x, oy: at.y - h.y, px: h.x, py: h.y,
+                    sx: at.x, sy: at.y, moved: false};
+        p.c.setPointerCapture(e.pointerId);
+      }
+      fill();
+    };
+    p.c.onpointermove = function(e) {
+      if (dragNode == null) return;
+      var at = to(e);
+      var u = Tok.unit();
+      if (Edit.moved(dragNode.sx, dragNode.sy, at.x, at.y, u)) dragNode.moved = true;
+      dragNode.px = Math.round((at.x - dragNode.ox) / u) * u;
+      dragNode.py = Math.round((at.y - dragNode.oy) / u) * u;
+      overlayDirty = true;
+      fill();
+    };
+    p.c.onpointerup = function(e) {
+      if (dragNode == null) return;
+      var d = dragNode;
+      dragNode = null;
+      p.c.releasePointerCapture(e.pointerId);
+      overlayDirty = true;
+      if (!d.moved) { tap(d.id); return; }
+      // The ghost's own corner is where the part was let go — the pointer
+      // may sit anywhere inside it.
+      var doc = p.settle(rt.app, d.id, d.px + d.ox, d.py + d.oy, p.list());
+      if (doc == null) { fill(); return; }
+      switch ui.Hist.Doc.morph(rt, doc) {
+        case SOk(next): into(next, "move");
+        case SRefusal(r): say(r);
+      }
+      fill();
+    };
+  }
 
   // One device frame, two sizes. The label is chrome and stands above the
   // frame; inside its boundary there is the running app and nothing else. The
@@ -545,77 +674,14 @@ class Shell {
       cv.setAttribute("role", "img");
       cv.setAttribute("aria-label", name);
       back = Backend.make(BkCanvas2d, cv);
-      cv.onpointerdown = function(e) {
-        var r = cv.getBoundingClientRect();
-        var fs = frameSize(st.frame);
-        var x = Std.int((e.clientX - r.left) * fs.w / r.width);
-        var y = Std.int((e.clientY - r.top) * fs.h / r.height);
-        var id = Project.at(hits, x, y);
-        var h = null;
-        if (id != null)
-          for (hit in hits) if ((hit.id : String) == (id : String)) { h = hit; break; }
-        // A part is taken on the first press, the way every direct-manipulation
-        // tool takes one — selecting first would cost a second gesture. What
-        // the press MEANT is read on release: a pointer that never moved is a
-        // press, one that moved is a move.
-        if (h != null) {
-          // The press opens a gesture, and a mark is what closes the group
-          // before it: whatever was being typed is one op, and what this
-          // gesture becomes is another.
-          Log.emit(Mark, (id : String));
-          st = select(st, id);
-          dragNode = {id: id, ox: x - h.x, oy: y - h.y, px: h.x, py: h.y,
-                      sx: x, sy: y, moved: false};
-          cv.setPointerCapture(e.pointerId);
-          fill();
-        } else {
-          tap(null);
-        }
-      };
-      cv.onpointermove = function(e) {
-        if (dragNode != null) {
-          var r = cv.getBoundingClientRect();
-          var fs = frameSize(st.frame);
-          var x = Std.int((e.clientX - r.left) * fs.w / r.width);
-          var y = Std.int((e.clientY - r.top) * fs.h / r.height);
-          var nx = x - dragNode.ox;
-          var ny = y - dragNode.oy;
-          var u = Tok.unit();
-          var px = Math.round(nx / u) * u;
-          var py = Math.round(ny / u) * u;
-          if (Edit.moved(dragNode.sx, dragNode.sy, x, y, u)) dragNode.moved = true;
-          dragNode.px = px;
-          dragNode.py = py;
-          overlayDirty = true;
-          fill();
-        }
-      };
-      cv.onpointerup = function(e) {
-        if (dragNode == null) return;
-        var d = dragNode;
-        dragNode = null;
-        cv.releasePointerCapture(e.pointerId);
-        overlayDirty = true;
-        if (!d.moved) { tap(d.id); return; }
-        // The ghost's own corner is where the part was let go — the pointer
-        // may sit anywhere inside it.
-        var doc = Edit.drop(rt.app, d.id, d.px + d.ox, d.py + d.oy, hits);
-        if (doc == null) { fill(); return; }
-        switch ui.Hist.Doc.morph(rt, doc) {
-          case SOk(next): into(next, "move");
-          case SRefusal(r): say(r);
-        }
-        fill();
-      };
+      // The artboard's hits stand in the device's coordinates, not the box the
+      // canvas happens to occupy, so the zoom scale is divided out here.
+      pick({c: cv, space: function() return frameSize(st.frame),
+            list: function() return hits, settle: Edit.drop});
     }
     cvwrap.appendChild(cv);
     df.appendChild(cvwrap);
     s.appendChild(df);
-    if (cls == "stage") {
-      var z = st.zoom / 100;
-      df.style.width = Math.round((w + bd * 2) * z) + "px";
-      df.style.height = Math.round((h + bd * 2) * z) + "px";
-    }
     return s;
   }
 
@@ -652,6 +718,12 @@ class Shell {
       var add = ctl("ctl cmd add", "Insert");
       add.onclick = function(e) { e.stopPropagation(); run("Insert"); };
       t.appendChild(add);
+    }
+    if (st.page == PMotion && hasClock) {
+      var play = ctl("ctl cmd play", "Play");
+      play.setAttribute("aria-pressed", st.playing ? "true" : "false");
+      play.onclick = function(e) { e.stopPropagation(); run("Play"); };
+      t.appendChild(play);
     }
 
     t.appendChild(pin(side[0], false));
@@ -693,9 +765,17 @@ class Shell {
         gwrap = el("div", "graph");
         if (gcv == null) {
             gcv = cast el("canvas", "gv");
-            gcv.setAttribute("role", "img");
             gcv.setAttribute("aria-label", pageName(PLogic));
             gback = Backend.make(BkCanvas2d, gcv);
+            // The graph's scene is laid out at the region's own box, so its
+            // coordinate space is that box. It settles nothing yet: a part in
+            // the graph stands where the flow puts it, and a drag between two
+            // of them is an edge, which is section 5's act.
+            pick({c: gcv, space: function() {
+                    var r = gwrap.getBoundingClientRect();
+                    return {w: Std.int(r.width), h: Std.int(r.height)};
+                  },
+                  list: function() return ghits, settle: null});
         }
         gwrap.appendChild(gcv);
         center.appendChild(gwrap);
@@ -813,15 +893,40 @@ class Shell {
     });
   }
 
+  // A part placed, through the one seam every structural move goes through: the
+  // pure rule names the attachment point and the new document, morph runs both
+  // gates and carries the running state over, and `into` records the step. The
+  // placed part becomes the selection, because the next thing a hand does is to
+  // the part it just made.
+  static function place(k: NodeKind): Void {
+    var id = Edit.mint(rt.app, k);
+    var doc = Edit.place(rt.app, st.sel, id, k);
+    if (doc == null) {
+      say(({gate: G1Shape, path: st.sel == null ? "root" : (st.sel : String),
+            msg: "nothing here can hold a part"} : Refusal));
+      return;
+    }
+    switch ui.Hist.Doc.morph(rt, doc) {
+      case SOk(next):
+        close();
+        into(next, "insert");
+        st = select(st, id);
+      case SRefusal(r): say(r);
+    }
+    fill();
+  }
+
   // The parts the grammar can hold, named the way the Layers rows name them.
-  // v0 reports the list; a row is a value, never a control that does nothing.
+  // Each row places the kind its word was derived from, through the registry —
+  // the same entry the palette row and the Edit menu item read.
   static function insert(): Void {
     popover("ins", "add", function() {
-      for (p in parts()) {
-        var row = el("div", "prow");
+      for (p in kinds()) {
+        var row = el("button", "prow cat");
         var k = el("span", "pk");
-        k.textContent = p;
+        k.textContent = p.w;
         row.appendChild(k);
+        row.onclick = function(e) { e.stopPropagation(); run(p.w); };
         pop.appendChild(row);
       }
     });
@@ -829,14 +934,16 @@ class Shell {
 
   // The palette names what the grammar can hold, off the same derivation the
   // Insert verb reads, so the two surfaces cannot name different vocabularies.
-  // v0 states the parts; placing one belongs to the editor change, and a row
-  // that acted here would be a second way to do it.
+  // A row places its own part: it dispatches the registry entry its word names,
+  // never a call of its own, so the palette is a rendering of the command table
+  // rather than a second way to place a part.
   static function cats(into: Element): Void {
-    for (p in parts()) {
-      var row = el("div", "cat");
+    for (p in kinds()) {
+      var row = el("button", "cat");
       var k = el("span", "pk");
-      k.textContent = p;
+      k.textContent = p.w;
       row.appendChild(k);
+      row.onclick = function(_) run(p.w);
       into.appendChild(row);
     }
   }
@@ -1188,6 +1295,14 @@ class Shell {
             var ghost = (dragNode != null && dragNode.moved) ? dragNode : null;
             var over = Project.overlay(rt, hits, st.sel, ghost, w, h, back.measure);
             back.submit(cachedFrame, over);
+            // The camera projects the scene onto the viewport: the offset is
+            // where the scene origin sits on the page, and the zoom is the
+            // per-mille scale. Applied as a CSS transform on the canvas so
+            // the backend draws at device resolution and the browser scales.
+            var cam = st.cam[pages.indexOf(st.page)];
+            var zf = cam.z / Cam.Z_ONE;
+            cv.style.transform = 'translate(${cam.x}px, ${cam.y}px) scale($zf)';
+            cv.style.transformOrigin = '0 0';
           }
           if (first) {
             first = false;
@@ -1196,18 +1311,41 @@ class Shell {
             if (fr != null) fr.textContent = Std.string(Math.round(ms * 10) / 10);
           }
         }
-        // The graph is submitted from the page that carries it: on any other
-        // page its wrapper is off the document and its box is nothing.
-        if (st.page == PLogic && gcv != null && gwrap != null) {
-          var r = gwrap.getBoundingClientRect();
-          var w = Std.int(r.width);
-          var h = Std.int(r.height);
-          gback.resize(w, h);
-          gback.submit(Project.graph(rt, w, h, gback.measure));
+        flow();
+      }
+      if (st.playing && st.page == PMotion && hasClock) {
+        var now = Browser.window.performance.now();
+        if (pulse0 == 0 || now - pulse0 > 100) pulse0 = now;
+        var dt = Std.int(now - pulse0);
+        if (dt >= 1) {
+          pulse0 = now;
+          var id = rt.app.clock;
+          if (id != null) {
+            var cur = switch Eval.cellVal(rt, id) { case VInt(n): n; case _: 0; };
+            switch Eval.pulse(rt, [{cell: id, val: VInt(cur + dt)}]) {
+              case SOk(next): into(next, "play");
+              case SRefusal(r): say(r);
+            }
+          }
         }
       }
       loop();
     });
+  }
+
+  // The graph is submitted from the page that carries it: on any other page
+  // its wrapper is off the document and its box is nothing. The hits leave
+  // here with the frame, so what the pointer resolves against is the scene
+  // that was drawn and never a second layout of it.
+  static function flow(): Void {
+    if (st.page != PLogic || gcv == null || gwrap == null) return;
+    var r = gwrap.getBoundingClientRect();
+    var w = Std.int(r.width);
+    var h = Std.int(r.height);
+    gback.resize(w, h);
+    var g = Project.graph(rt, st.sel, w, h, gback.measure);
+    ghits = g.hits;
+    gback.submit(g.frame);
   }
 
   static function selfTest(): Void {
@@ -1352,7 +1490,7 @@ class Shell {
     // through the two rebuilds that discard it — the panel closed and
     // reopened, and the page left and returned to.
     run(pageName(PLogic));
-    var cat = lists() && quiet("r") && pt("r") == panes(st.page)[1];
+    var cat = lists() && acts("r") && pt("r") == panes(st.page)[1];
     hit('.top .pin[aria-label="Palette"]');
     cat = cat && Browser.document.querySelector(".pane.r") == null;
     hit('.top .pin[aria-label="Palette"]');
@@ -1376,6 +1514,31 @@ class Shell {
     wire = wire && drawn();
     run(pageName(PDesign));
 
+    // The graph is picked, not pictured: a press inside a part's rect takes
+    // that part, and the inspector and the strip — the selection's other two
+    // renderings — name it in the same frame. A press on empty lattice gives
+    // the value back. The rects come from the scene that was drawn.
+    run(pageName(PLogic));
+    flow();
+    var held = st.sel;
+    var got = ghits.length > 0;
+    if (got) {
+      var h = ghits[0];
+      down(gcv, h.x + Std.int(h.w / 2), h.y + Std.int(h.h / 2));
+      var n = picked();
+      got = st.sel != null && (st.sel : String) == (h.id : String)
+        && n != null && shows(Say.rows(rt, n))
+        && Browser.document.getElementById("sel").textContent == Say.kind(n);
+      var box = gcv.getBoundingClientRect();
+      down(gcv, Std.int(box.width) - 1, Std.int(box.height) - 1);
+      got = got && st.sel == null && shows(Say.app(rt));
+    }
+    // A verdict leaves the surface as it found it: the selection is one
+    // session value, and the next verdict reads it.
+    st = select(st, held);
+    fill();
+    run(pageName(PDesign));
+
     // The preview is the running app beside the logic it runs on: the same
     // canvas the artboard draws, in a frame that keeps the device's proportion
     // at the preview height, under the device's own name — and small enough
@@ -1394,6 +1557,18 @@ class Shell {
     run(pageName(PDesign));
     peek = peek && Browser.document.querySelectorAll(".stage.peek").length == 0
       && framed();
+
+    // A palette row acts, and what it changed is the document — a bound handler
+    // is not the claim. It stands before the popover verdicts because it is the
+    // one verdict that leaves the document larger than it found it, and the page
+    // it leaves behind is the one the next verdict expects.
+    run(pageName(PLogic));
+    var was = Project.order(rt.app).length;
+    var head = hist.head;
+    hit(".pane.r .rows .cat");
+    var made = Project.order(rt.app).length == was + 1
+      && hist.head != head && st.sel != null;
+    run(pageName(PDesign));
 
     run("Publish");
     var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
@@ -1419,6 +1594,7 @@ class Shell {
     run("Insert");
     part = part && named();
 
+    put("place", made);
     put("swap", swap);
     put("press", press);
     put("pop", okPop);
@@ -1435,6 +1611,7 @@ class Shell {
     put("keys", keys);
     put("cat", cat);
     put("wire", wire);
+    put("pick", got);
     put("peek", peek);
     put("share", true);
     put("bound", true);
@@ -1664,12 +1841,21 @@ class Shell {
       && Browser.document.querySelectorAll(".pane.r .rows .cat").length == parts().length;
   }
 
-  // Read-only is measured, not asserted: a control standing among the values
-  // is what this refuses. Acting on a part goes through a named command.
-  static function quiet(side: String): Bool {
-    var p = Browser.document.querySelector('.pane.$side .rows');
-    return p != null
-      && p.querySelectorAll("button, input, select, a, [role=button]").length == 0;
+  // Every row in the panel is a control, and every one of them is a rendering of
+  // a command on the table: a button whose word names an entry. Measured rather
+  // than asserted, in both directions — a row that renders and cannot act is one
+  // defect (D44), a row that acts outside the registry is the other.
+  static function acts(side: String): Bool {
+    var rows = Browser.document.querySelectorAll('.pane.$side .rows .cat');
+    if (rows.length == 0) return false;
+    var names = [for (c in commands()) c.name];
+    for (i in 0...rows.length) {
+      var e: Element = cast rows.item(i);
+      if (e.nodeName.toLowerCase() != "button") return false;
+      var w = e.querySelector(".pk");
+      if (w == null || names.indexOf(w.textContent) < 0) return false;
+    }
+    return true;
   }
 
   // The word in a panel's title row.
@@ -1780,6 +1966,14 @@ class Shell {
   static function word(r: Element): Bool {
     var w = r.querySelector(".word");
     return w != null && Browser.window.getComputedStyle(w).display != "none";
+  }
+
+  // A press at a point in the canvas's own coordinates.
+  static function down(c: Element, x: Int, y: Int): Void {
+    var r = c.getBoundingClientRect();
+    c.dispatchEvent(new js.html.MouseEvent("pointerdown", cast {
+      clientX: r.left + x, clientY: r.top + y, bubbles: true
+    }));
   }
 
   static function poke(r: Element): Void {

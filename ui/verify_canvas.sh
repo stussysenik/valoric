@@ -79,6 +79,7 @@ run_test "workspace"    "ui.tests.TestShell"
 run_test "history"      "ui.tests.TestHist"
 run_test "edit"         "ui.tests.TestEdit"
 run_test "corpus"       "ui.tests.TestLog"
+run_test "camera"       "ui.tests.TestCam"
 
 # The no-stack law: history is the version DAG, so the workbench holds no
 # collection of undo entries and no second copy of the runtime to roll back to.
@@ -97,6 +98,22 @@ else
   [ -n "$OTHER" ] && echo "  op storage outside Hist.hx: $OTHER"
   PASS=0
 fi
+
+# One pointer contract: both canvases are picked by the same handler, so the
+# graph cannot answer a press differently from the artboard. A canvas that
+# binds its own handler is the D40 defect this refuses.
+echo "--- one handler, two canvases ---"
+OWN=$(grep -cE '^\s+(cv|gcv)\.onpointer' ui/Shell.hx || true)
+ONE=$(grep -cE '^\s+p\.c\.onpointerdown' ui/Shell.hx || true)
+BOUND=$(grep -cE '^\s+pick\(\{c: ' ui/Shell.hx || true)
+PIC=$(grep -cE 'gcv\.setAttribute\("role", "img"\)' ui/Shell.hx || true)
+if [ "$OWN" -eq 0 ] && [ "$ONE" -eq 1 ] && [ "$BOUND" -eq 2 ] && [ "$PIC" -eq 0 ]; then
+  echo "PASS: one press handler serves both canvases; the graph is no longer a picture"
+else
+  echo "FAIL: canvas handlers own=$OWN shared=$ONE bound=$BOUND role-img=$PIC"
+  PASS=0
+fi
+echo
 
 # Single write path: the runtime moves in exactly one place, so no surface can
 # change the document without leaving a version behind.

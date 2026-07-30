@@ -12,6 +12,9 @@ class TestIr {
 
   static function main() {
     totality();
+    expressions();
+    lambdas();
+    arithmetic();
     ownership();
     wireNames();
     rankLattice();
@@ -67,14 +70,162 @@ class TestIr {
     assert(Ir.tyOf(VBool(true)) == TBool, "tyOf bool");
   }
 
+  // Expr is one closed recursive algebra: five constructors, five operators, a
+  // bound of its own, and a second seat on Cell that copies as deeply as init.
+  static function expressions() {
+    assert(Type.getEnumConstructs(Expr).join(",") == "XLit,XCell,XField,XBin,XFn",
+      'Expr is literal, cell, field, operator and λ only, got ${Type.getEnumConstructs(Expr).join(",")}');
+    assert(Type.getEnumConstructs(Bin).length == Ir.bins.length, "Bin list complete");
+    var spellings = [for (b in Ir.bins) Ir.binName(b)].join("");
+    assert(spellings == "+-*/%", 'the five operator spellings, got $spellings');
+    for (b in Ir.bins) assert(Ir.readBin(Ir.binName(b)) == b, 'bin round-trip ${Ir.binName(b)}');
+    assert(Ir.readBin("^") == null, "unknown operator is null, never defaulted");
+    assert(Ir.readBin("") == null, "an empty spelling is not an operator");
+    assert(Ir.readBin("++") == null, "a doubled operator is not an operator");
+
+    // The str→int λ: the inverse of show-int, and the input boundary.
+    assert(Ir.readFn("read-int") == FReadInt, "read-int has a wire form");
+    assert(out(Ir.check(FReadInt, TStr)) == "int", "read-int: str->int");
+    assert(why(Ir.check(FReadInt, TInt)) == "read-int wants a str source",
+      'read-int on an int refuses, got ${why(Ir.check(FReadInt, TInt))}');
+
+    // Two bounds, two jobs: MAX_EXPR counts XBin/XFn along an expression,
+    // MAX_DEPTH counts composite constructors inside a Val.
+    assert(Ir.MAX_EXPR == 8, 'MAX_EXPR is 8, got ${Ir.MAX_EXPR}');
+
+    var plain: Cell = {id: "n", ty: TInt, init: VInt(0)};
+    assert(plain.from == null, "a cell states init and nothing else by default");
+
+    var src: Cell = {id: "tip", ty: TStr, init: VStr(""),
+      from: XBin(BAdd, XLit(VList(TStr, [VStr("a")])), XFn(FReadInt, XCell("bill")))};
+    switch Ir.copyCell(src).from {
+      case XBin(_, XLit(VList(_, items)), _): items.push(VStr("b"));
+      case _: assert(false, "the copy keeps the expression's shape");
+    }
+    switch src.from {
+      case XBin(op, XLit(VList(_, items)), XFn(f, XCell(c))):
+        var cid: String = c;
+        assert(op == BAdd, "the operator survives the copy");
+        assert(items.length == 1, 'the original list keeps 1 item, got ${items.length}');
+        assert(f == FReadInt && cid == "bill", "the λ and its source survive the copy");
+      case _: assert(false, "copyCell carries from");
+    }
+  }
+
+  static function sOf(v: Val): String {
+    return switch v { case VStr(s): s; case _: "<not a str>"; }
+  }
+
+  static function iOf(v: Val): Int {
+    return switch v { case VInt(i): i; case _: -1; }
+  }
+
+  static function threw(f: Void->Void): Bool {
+    try { f(); return false; } catch (e: Dynamic) { return true; }
+  }
+
+  // apply is the one definition of what a λ computes, and read-int is the
+  // boundary an input's str crosses to reach arithmetic.
+  static function lambdas() {
+    assert(sOf(Ir.apply(FIdStr, VStr("a"))) == "a", "id-str is itself");
+    assert(sOf(Ir.apply(FUpper, VStr("ab"))) == "AB", "upper raises the case");
+    assert(sOf(Ir.apply(FShowInt, VInt(-3))) == "-3", "show-int names the int");
+    assert(sOf(Ir.apply(FShowBool, VBool(false))) == "false", "show-bool names the bool");
+    assert(iOf(Ir.apply(FReadInt, VStr("007"))) == 7, "read-int reads the int");
+    assert(threw(() -> Ir.apply(FShowInt, VStr("x"))), "an ill-typed λ is unreachable, and says so");
+    assert(threw(() -> Ir.apply(FCount, VList(TStr, []))), "a collection λ has no wire form to reach");
+
+    // The nine strs the spec names, then the bounds on both sides.
+    var reads = ["", " 7", "+7", "0x10", "7a", "1.5", "-0", "007", "99999999999"];
+    var want = [0, 0, 0, 0, 0, 0, 0, 7, 2147483647];
+    for (i in 0...reads.length)
+      assert(Ir.readInt(reads[i]) == want[i],
+        'read-int "${reads[i]}" is ${want[i]}, got ${Ir.readInt(reads[i])}');
+    assert(Ir.readInt("-") == 0, "a lone sign names no number");
+    assert(Ir.readInt("--7") == 0, "a doubled sign names no number");
+    assert(Ir.readInt("7 ") == 0, "a trailing space names no number");
+    assert(Ir.readInt("2147483647") == Ir.INT_MAX, "the upper bound reads exactly");
+    assert(Ir.readInt("-2147483648") == Ir.INT_MIN, "the lower bound reads exactly");
+    assert(Ir.readInt("-99999999999") == Ir.INT_MIN, "a str past the lower bound saturates");
+
+    // One saturation point, computed in Float so cpp and js agree.
+    assert(Ir.INT_MAX == 2147483647 && Ir.INT_MIN == -2147483647 - 1, "the 32-bit bounds");
+    assert(Ir.clamp(4000000000.0) == Ir.INT_MAX, "clamp saturates high");
+    assert(Ir.clamp(-4000000000.0) == Ir.INT_MIN, "clamp saturates low");
+    assert(Ir.clamp(0.0) == 0 && Ir.clamp(-7.0) == -7, "clamp passes what fits");
+  }
+
+  // The world an expression is read against: eval takes both lookups from its
+  // caller, so a test states them as data.
+  static final CELLS: Map<String, Val> = ["bill" => VStr("200"), "rate" => VInt(15), "zero" => VInt(0)];
+  static final ROW: Map<String, Val> = ["title" => VStr("tea"), "qty" => VInt(3)];
+
+  static function ev(x: Expr): Val {
+    return Ir.eval(x, c -> CELLS.get(c), n -> ROW.get(n));
+  }
+
+  static function lit(n: Int): Expr return XLit(VInt(n));
+
+  static function str(s: String): Expr return XLit(VStr(s));
+
+  // Arithmetic is integer, total and identical on both targets: saturation is
+  // computed in Float and clamped at one point, division truncates toward zero,
+  // and a zero divisor is a value rather than an event.
+  static function arithmetic() {
+    assert(iOf(ev(XBin(BAdd, lit(2), lit(3)))) == 5, "+ adds");
+    assert(iOf(ev(XBin(BSub, lit(2), lit(3)))) == -1, "- subtracts");
+    assert(iOf(ev(XBin(BMul, lit(-4), lit(3)))) == -12, "* multiplies");
+
+    // The four cases a wrapping implementation gets wrong, and the js/cpp
+    // disagreement the parity gate would then catch.
+    assert(iOf(ev(XBin(BAdd, lit(2000000000), lit(2000000000)))) == Ir.INT_MAX, "+ saturates high");
+    assert(iOf(ev(XBin(BMul, lit(2000000000), lit(3)))) == Ir.INT_MAX, "* saturates high");
+    assert(iOf(ev(XBin(BSub, lit(-2000000000), lit(2000000000)))) == Ir.INT_MIN, "- saturates low");
+    assert(iOf(ev(XBin(BDiv, lit(Ir.INT_MIN), lit(-1)))) == Ir.INT_MAX, "/ saturates at its one overflowing quotient");
+
+    assert(iOf(ev(XBin(BDiv, lit(7), lit(2)))) == 3, "7 / 2 is 3");
+    assert(iOf(ev(XBin(BDiv, lit(-7), lit(2)))) == -3, "-7 / 2 truncates toward zero, not down");
+    assert(iOf(ev(XBin(BDiv, lit(7), lit(-2)))) == -3, "7 / -2 truncates toward zero");
+    assert(iOf(ev(XBin(BMod, lit(7), lit(3)))) == 1, "7 % 3 is 1");
+    assert(iOf(ev(XBin(BMod, lit(-7), lit(3)))) == -1, "% takes the sign of its left operand");
+    assert(iOf(ev(XBin(BMod, lit(7), lit(-3)))) == 1, "% ignores the sign of its right operand");
+    assert(iOf(ev(XBin(BMod, lit(-7), lit(-3)))) == -1, "% is left-signed with both sides negative");
+    assert(iOf(ev(XBin(BMod, lit(Ir.INT_MIN), lit(-1)))) == 0, "the overflowing quotient leaves no remainder");
+
+    assert(iOf(ev(XBin(BDiv, lit(9), lit(0)))) == 0, "x / 0 is 0");
+    assert(iOf(ev(XBin(BMod, lit(9), lit(0)))) == 0, "x % 0 is 0");
+    assert(iOf(ev(XBin(BDiv, XCell("rate"), XCell("zero")))) == 0, "a cell holding 0 divides to 0");
+
+    // + is the only operator a str reaches.
+    assert(sOf(ev(XBin(BAdd, str("a"), str("b")))) == "ab", "+ concatenates, left then right");
+    assert(threw(() -> ev(XBin(BSub, str("a"), str("b")))), "- on two strs is unreachable, and says so");
+    assert(threw(() -> ev(XBin(BAdd, str("a"), lit(1)))), "a mixed pair is unreachable");
+    assert(threw(() -> ev(XBin(BAdd, XLit(VBool(true)), XLit(VBool(false))))), "+ admits no bool");
+
+    // The lookups are the caller's, and a λ inside an expression is Ir.apply.
+    assert(iOf(ev(XCell("rate"))) == 15, "a cell reads its value");
+    assert(sOf(ev(XField("title"))) == "tea", "a field reads the row");
+    assert(iOf(ev(XFn(FReadInt, XCell("bill")))) == 200, "a λ applies to what it read");
+
+    // The line the tip fixture computes.
+    var tip: Expr = XBin(BDiv, XBin(BMul, XFn(FReadInt, XCell("bill")), XCell("rate")), lit(100));
+    assert(iOf(ev(tip)) == 30, 'read-int(bill) * rate / 100 is 30, got ${iOf(ev(tip))}');
+
+    // MAX_EXPR composite constructors on one path, evaluated in one pass.
+    var deep: Expr = lit(1);
+    for (_ in 0...Ir.MAX_EXPR) deep = XBin(BAdd, deep, lit(1));
+    assert(iOf(ev(deep)) == 1 + Ir.MAX_EXPR,
+      'a depth-${Ir.MAX_EXPR} expression evaluates, got ${iOf(ev(deep))}');
+  }
+
   static final ELEM: Ty = TRec([{name: "key", ty: TStr}, {name: "title", ty: TStr}]);
   static final TODO: Ty = TRec([{name: "done", ty: TBool}, {name: "key", ty: TStr}, {name: "title", ty: TStr}]);
 
   // One λ per constructor and one type per shape: their product is the
   // exhaustiveness surface check must answer over.
   static final EVERY_FN: Array<Fn> = [
-    FIdStr, FUpper, FShowInt, FShowBool, FCount,
-    FProject("title"), FSort("title", Up), FFilter({field: "done", to: OLit(VBool(true))})
+    FIdStr, FUpper, FShowInt, FShowBool, FReadInt, FCount,
+    FProject("title"), FSort("title", Up), FFilter({field: "done", to: XLit(VBool(true))})
   ];
   static final REPS: Array<Ty> = [TInt, TStr, TBool, TList(TStr), TList(TODO), TODO];
 
@@ -348,17 +499,17 @@ class TestIr {
     assert(why(Ir.check(FSort("colour", Up), TList(TODO)))
       == 'sort "colour" is absent, the record carries "done", "key", "title"', "sort of an absent field refuses");
 
-    var pred: Pred = {field: "done", to: OLit(VBool(true))};
+    var pred: Pred = {field: "done", to: XLit(VBool(true))};
     switch Ir.check(FFilter(pred), TList(TODO)) {
       case COk(t): assert(Ir.eqTy(t, TList(TODO)), "filter keeps the list type");
       case CRefusal(m): assert(false, 'filter refused: $m');
     }
-    assert(why(Ir.check(FFilter({field: "colour", to: OLit(VBool(true))}), TList(TODO)))
+    assert(why(Ir.check(FFilter({field: "colour", to: XLit(VBool(true))}), TList(TODO)))
       == 'filter "colour" is absent, the record carries "done", "key", "title"',
       "a predicate over an absent field refuses");
-    assert(why(Ir.check(FFilter({field: "done", to: OLit(VStr("yes"))}), TList(TODO)))
+    assert(why(Ir.check(FFilter({field: "done", to: XLit(VStr("yes"))}), TList(TODO)))
       == 'filter "done" is bool, the literal holds str', "a predicate literal of the wrong type refuses");
-    switch Ir.check(FFilter({field: "done", to: OCell("q")}), TList(TODO)) {
+    switch Ir.check(FFilter({field: "done", to: XCell("q")}), TList(TODO)) {
       case COk(_): assert(true, "a cell operand types at gate 2");
       case CRefusal(m): assert(false, 'cell operand refused: $m');
     }

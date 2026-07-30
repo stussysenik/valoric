@@ -60,6 +60,6 @@ class Golden {
     // the same document read as logic: one scene, three targets, one byte
     // sequence — a graph that drifts between targets cannot be replayed either
     say("--- graph: logic ---");
-    say(Frame.ser(Project.graph(rt, VW, VH, m)));
+    say(Frame.ser(Project.graph(rt, null, VW, VH, m).frame));
   }
 }

@@ -49,6 +49,7 @@ class TestParse {
 
   static function main() {
     valid();
+    clocks();
     unknownKeys();
     missingKeys();
     wrongTypes();
@@ -70,6 +71,11 @@ class TestParse {
     version();
     gateOrder();
     roundTrip();
+    expressions();
+    expressionTypes();
+    derivedWrites();
+    cycles();
+    totality();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -80,6 +86,24 @@ class TestParse {
     assert(Ser.serializeApp(a) == base, "counter re-serializes to the golden bytes");
     var k = Ser.serializeApp(Fix.kitchen());
     assert(Ser.serializeApp(accepts(k, "kitchen")) == k, "kitchen round-trips");
+  }
+
+  // The clock is one optional key holding one cell reference. Absence is the
+  // canonical form, so the golden bytes are the no-clock proof and only the
+  // two refusals and the accepted reference are asserted here.
+  static function clocks() {
+    var bytes = swap(',"edges":', ',"clock":"count","edges":');
+    var a = accepts(bytes, "a clock naming an int cell");
+    assert(a.clock == "count", 'clock names the cell it was given, found ${a.clock}');
+    assert(Ser.serializeApp(a) == bytes, "a clock-bearing document round-trips byte-identically");
+    assert(accepts(base, "the golden counter").clock == null, "a document without a clock carries none");
+    assert(Ser.serializeApp(Ir.copyApp(a)) == bytes, "the deep copy carries the clock");
+
+    refuses(swap(',"edges":', ',"clock":"tick","edges":'),
+      G2Graph, 'clock: no cell named "tick"', "a clock naming nothing");
+    refuses(swap('"cells":[{"id":"count","init":0,"ty":"int"}],"edges":',
+                 '"cells":[{"id":"count","init":0,"ty":"int"},{"id":"name","init":"x","ty":"str"}],"clock":"name","edges":'),
+      G2Graph, 'clock: cell "name" is str, the clock wants int', "a clock of the wrong type");
   }
 
   static function unknownKeys() {
@@ -353,6 +377,131 @@ class TestParse {
       "cells precede edges inside gate 2");
   }
 
+  // Deterministic, target-independent: a linear congruential step in the exact
+  // integer range, so the generated corpus is the same on interp, cpp and js.
+  static var bits = 20260730;
+
+  static function rnd(n: Int): Int {
+    bits = (bits * 1103515245 + 12345) & 0x3FFFFFFF;
+    return bits % n;
+  }
+
+  // b is the composite budget left on this path: XBin and XFn each spend one.
+  // The shapes generated are well-typed on purpose — int literals, the int cell
+  // the golden counter declares, the five operators, and read-int over a str
+  // expression — so gate 2's from-type check keeps this corpus green instead of
+  // retiring it.
+  static function genExpr(b: Int): Expr {
+    if (b <= 0 || rnd(3) == 0) {
+      return rnd(2) == 0 ? XLit(VInt(rnd(1000) - 500)) : XCell("count");
+    }
+    if (rnd(4) == 0) return XFn(FReadInt, genStr(b - 1));
+    return XBin(Ir.bins[rnd(5)], genExpr(b - 1), genExpr(b - 1));
+  }
+
+  // A str-yielding expression: read-int's input, and + is the only operator that
+  // admits one.
+  static function genStr(b: Int): Expr {
+    if (b <= 0 || rnd(2) == 0) return XLit(VStr(Std.string(rnd(1000))));
+    return XBin(BAdd, genStr(b - 1), genStr(b - 1));
+  }
+
+  // A derived cell carrying one generated expression, and nothing else changed.
+  static function derived(x: Expr): App {
+    var a = Fix.counter();
+    a.cells.push({id: "d", ty: TInt, from: x});
+    return a;
+  }
+
+  // Requirement: an expression is one closed recursive type, and its wire form
+  // round-trips byte-identically in both directions. Requirement: a cell states
+  // init or from, never both and never neither.
+  static function expressions() {
+    var bad = 0;
+    var composites = 0;
+    for (i in 0...400) {
+      var x = genExpr(Ir.MAX_EXPR);
+      composites += depth(x);
+      var bytes = Ser.serializeApp(derived(x));
+      switch Parse.parseApp(bytes) {
+        case PRefusal(r):
+          if (bad++ == 0) assert(false, 'generated expression $i refused: ${r.gate} ${r.render()}\n  $bytes');
+        case PApp(b):
+          var again = Ser.serializeApp(b);
+          if (again != bytes && bad++ == 0) {
+            assert(false, 'expression $i not byte-identical\n  in:  $bytes\n  out: $again');
+          }
+          // The copy law reaches the new seat: a deep copy emits the same bytes.
+          if (Ser.serializeApp(Ir.copyApp(b)) != bytes && bad++ == 0) {
+            assert(false, 'expression $i drifts through copyApp');
+          }
+      }
+    }
+    assert(bad == 0, '$bad of 400 generated expressions failed round-trip');
+    assert(composites > 400, 'the corpus nests: $composites composite constructors over 400 expressions');
+
+    // The three existing shapes keep their bytes, and both new tags parse.
+    var one = Ser.serializeApp(derived(XBin(BMul, XFn(FReadInt, XLit(VStr("7"))), XCell("count"))));
+    assert(one.indexOf('"from":{"l":{"fn":"read-int","of":{"lit":"7"}},"op":"*","r":{"cell":"count"}}') > 0,
+      'the wire form is one tagged object per shape, got $one');
+    accepts(one, "an operator over a λ and a cell");
+
+    // Exactly one origin, refused at the cell's own path.
+    refuses(swap('{"id":"count","init":0,"ty":"int"}', '{"from":{"lit":0},"id":"count","init":0,"ty":"int"}'),
+      G1Shape, 'cells[0]: a cell states "init" or "from", never both', "a cell stating both origins");
+    refuses(swap('{"id":"count","init":0,"ty":"int"}', '{"id":"count","ty":"int"}'),
+      G1Shape, 'cells[0]: a cell states "init" or "from", it states neither', "a cell stating no origin");
+
+    // Every gate-1 refusal the expression grammar adds.
+    refuses(from('{"l":{"lit":1},"op":"^","r":{"lit":2}}'),
+      G1Shape, 'cells[1].from.op: unknown operator "^"', "an unknown operator");
+    refuses(from('{"l":{"lit":1},"op":"+"}'),
+      G1Shape, 'cells[1].from: missing key "r"', "an operator missing a side");
+    refuses(from('{"fn":"read-int"}'),
+      G1Shape, 'cells[1].from: missing key "of"', "a λ missing its input");
+    refuses(from('{"fn":"nope","of":{"lit":0}}'),
+      G1Shape, 'cells[1].from.fn: unknown fn "nope"', "an unknown λ in an expression");
+    refuses(from('{"cell":"count","lit":0}'),
+      G1Shape, 'cells[1].from: an operand names 2 sources: cell, lit', "two tags in one expression");
+    refuses(from('{}'),
+      G1Shape, 'cells[1].from: an operand names no source', "an expression naming nothing");
+    refuses(from('{"nope":1}'),
+      G1Shape, 'cells[1].from: unknown operand source "nope"', "an unrecognised tag");
+    refuses(from('{"lit":1,"r":{"lit":2}}'),
+      G1Shape, 'cells[1].from.r: unknown key "r"', "a companion key without its shape");
+
+    // The bound is enforced, not documented: MAX_EXPR composites parse, one more
+    // is refused at the path of the constructor that crosses it.
+    accepts(from(nest(Ir.MAX_EXPR)), 'an expression of ${Ir.MAX_EXPR} nested operators');
+    var deep = "";
+    for (_ in 0...Ir.MAX_EXPR) deep += ".l";
+    refuses(from(nest(Ir.MAX_EXPR + 1)),
+      G1Shape, 'cells[1].from$deep: an expression nests past MAX_EXPR=${Ir.MAX_EXPR}',
+      'an expression of ${Ir.MAX_EXPR + 1} nested operators');
+  }
+
+  // n operators on one path, nesting through l, innermost holding a literal.
+  static function nest(n: Int): String {
+    var s = '{"lit":1}';
+    for (_ in 0...n) s = '{"l":$s,"op":"+","r":{"lit":1}}';
+    return s;
+  }
+
+  // The golden counter with a second, derived cell whose from is the given wire
+  // text. Cells sort after "count" by id, so the seat is always cells[1].
+  static function from(wire: String): String {
+    return swap('{"id":"count","init":0,"ty":"int"}],',
+                '{"id":"count","init":0,"ty":"int"},{"from":$wire,"id":"d","ty":"int"}],');
+  }
+
+  static function depth(x: Expr): Int {
+    return switch x {
+      case XLit(_) | XCell(_) | XField(_): 0;
+      case XBin(_, l, r): 1 + (depth(l) > depth(r) ? depth(l) : depth(r));
+      case XFn(_, of): 1 + depth(of);
+    }
+  }
+
   // Requirement: round-trip byte identity, both directions.
   static function roundTrip() {
     var g = new Gen(12345);
@@ -548,6 +697,179 @@ class TestParse {
       case TList(of): of;
       case TInt | TStr | TBool | TRec(_): throw "not a list";
     }
+  }
+
+  // The parser is total: every input yields an App or a Refusal, and no input
+  // throws. A child seat is where that failed — "k" was null-checked but "id"
+  // and "pos" were not, so a child omitting either reached a seat that
+  // dereferenced null. Found by a generated document, which is the cheapest
+  // fuzzer available: a proposer omits exactly the keys a person would not
+  // think to omit.
+  static function totality() {
+    var kid = function(fields: String) {
+      return '{"v":0,"cells":[],"edges":[],"root":{"cols":"2","gap":"micro","id":"g","k":"grid","kids":[$fields]}}';
+    };
+    refuses(kid('{"content":"x","id":"a","k":"text"}'), G1Shape,
+      'root.kids[0].pos: expected a string, found nothing', "a child without a pos");
+    refuses(kid('{"content":"x","k":"text","pos":"a0"}'), G1Shape,
+      'root.kids[0].id: expected a string, found nothing', "a child without an id");
+    refuses(kid('{"id":"a","k":"text","pos":"a0"}'), G1Shape,
+      'root.kids[0]: missing key "content"', "a text child without content");
+
+    // "id" and "pos" are read before the key check runs, which is why they were
+    // the seats that could see null; every other key is reached only after
+    // `keys` has already required it, and names the key rather than its type.
+    refuses('{"v":0,"cells":[],"edges":[],"root":{"dir":"v","gap":"micro","id":"c","k":"stack","kids":[{"id":"s","k":"stack","pos":"a0","gap":"micro","kids":[]}]}}',
+      G1Shape, 'root.kids[0]: missing key "dir"', "a nested stack without a dir");
+  }
+
+  // Gate 2 types every expression: XBin checks operand types, XFn checks λ
+  // input type, and the cell's declared type is checked against the expression.
+  static function expressionTypes() {
+    // BSub on two strs: - expects two ints
+    var a: App = {
+      v: 0, cells: [{id: "count", ty: TStr, init: VStr("x")},
+        {id: "d", ty: TInt, from: XBin(BSub, XLit(VStr("a")), XLit(VStr("b")))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(a), G2Graph,
+      'cells[1].from: - wants two ints, left holds str, right holds str',
+      "BSub on two strs");
+
+    // BAdd on int and str: + wants two ints or two strs
+    var b: App = {
+      v: 0, cells: [{id: "count", ty: TInt, init: VInt(0)},
+        {id: "d", ty: TInt, from: XBin(BAdd, XLit(VInt(1)), XLit(VStr("x")))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(b), G2Graph,
+      'cells[1].from: + wants two ints or two strs, left holds int, right holds str',
+      "BAdd on mixed types");
+
+    // XFn with wrong input type: show-int on a str
+    var c: App = {
+      v: 0, cells: [{id: "count", ty: TStr, init: VStr("x")},
+        {id: "d", ty: TInt, from: XFn(FShowInt, XLit(VStr("hello")))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(c), G2Graph,
+      'cells[1].from: show-int wants an int source',
+      "FShowInt on a str");
+
+    // XFn with wrong input type in the "of" expression: read-int on an int
+    var d: App = {
+      v: 0, cells: [{id: "count", ty: TInt, init: VInt(7)},
+        {id: "d", ty: TInt, from: XFn(FReadInt, XCell("count"))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    refuses(Ser.serializeApp(d), G2Graph,
+      'cells[1].from: read-int wants a str source',
+      "FReadInt on an int cell");
+
+    // cells[i].from type mismatch: expression yields str, cell declared int
+    // Use the wire insertion helper to build a cell with from:{lit:"x"} (str)
+    refuses(from('{"lit":"x"}'), G2Graph,
+      'cells[1].from: cell "d" is int, expression yields str',
+      "from type mismatch: str expression in int cell");
+
+    // A well-typed expression accepted
+    accepts(from('{"fn":"read-int","of":{"lit":"7"}}'),
+      "read-int on a str literal is well-typed");
+
+    // XField inside a from: a cell has no enclosing repeater
+    refuses(from('{"field":"rate"}'), G2Graph,
+      'cells[1].from.field: field source ".rate" has no enclosing NEach',
+      "bare XField inside a from expression");
+    refuses(from('{"l":{"field":"rate"},"op":"+","r":{"lit":0}}'), G2Graph,
+      'cells[1].from.l.field: field source ".rate" has no enclosing NEach',
+      "nested XField inside a from expression");
+  }
+
+  // A derived cell cannot be written to by any action or bound to an input.
+  static function derivedWrites() {
+    // Each of the seven action types on a derived cell, plus an input.
+    var a: App = {
+      v: 0,
+      cells: [{id: "d", ty: TInt, from: XLit(VInt(0))}],
+      edges: [],
+      root: {
+        id: "col", k: NStack(DV, Within, [
+          {id: "cnt", pos: "a0", k: NText("x")},
+          {id: "set", pos: "aG", k: NButton("set", ASet("d", VInt(1)))},
+          {id: "tog", pos: "aH", k: NButton("tog", AToggle({root: "d", steps: []}))},
+          {id: "inc", pos: "aI", k: NButton("inc", AIncr("d"))},
+          {id: "app", pos: "aJ", k: NButton("app", AAppend("d", "d", []))},
+          {id: "drp", pos: "aK", k: NButton("drp", ADrop("d", XLit(VStr("k"))))},
+          {id: "ptc", pos: "aL", k: NButton("ptc", APatch({root: "d", steps: []}, VInt(1)))},
+          {id: "mov", pos: "aM", k: NButton("mov", AMove("d", "d", "k", null))},
+          {id: "inp", pos: "aN", k: NInput("d", "type")}
+        ])
+      }
+    };
+    var bytes = Ser.serializeApp(a);
+
+    // Gate 2 stops at the first refusal in document order.
+    // The set action at root.kids[1] is the first writer in tree order.
+    refuses(bytes, G2Graph,
+      'root.kids[1].act.cell: cell "d" is derived, actions need an authored cell',
+      "first derived-write refusal is ASet");
+
+    // Test input refusal alone: remove all actions, keep the input
+    var b: App = {
+      v: 0,
+      cells: [{id: "d", ty: TInt, from: XLit(VInt(0))}],
+      edges: [],
+      root: {id: "col", k: NStack(DV, Within, [
+        {id: "t", pos: "a0", k: NText("x")},
+        {id: "inp", pos: "aG", k: NInput("d", "type")}
+      ])}
+    };
+    refuses(Ser.serializeApp(b), G2Graph,
+      'root.kids[1].cell: cell "d" is derived, inputs need an authored cell',
+      "input binding to a derived cell");
+  }
+
+  // Cycles among derived cells are detected deterministically.
+  static function cycles() {
+    // Self-cycle: a cell that references itself
+    var selfBytes = Ser.serializeApp({
+      v: 0,
+      cells: [{id: "d", ty: TInt, from: XCell("d")}],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    });
+    refuses(selfBytes, G2Graph,
+      'cells[0].from: cell "d" would form a cycle',
+      "self-cycle refused");
+
+    // Three-cell cycle: a -> b -> c -> a
+    var three: App = {
+      v: 0,
+      cells: [
+        {id: "a", ty: TInt, from: XCell("b")},
+        {id: "b", ty: TInt, from: XCell("c")},
+        {id: "c", ty: TInt, from: XCell("a")}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    };
+    refuses(Ser.serializeApp(three), G2Graph,
+      'cells[0].from: cell "a" would form a cycle',
+      "three-cell cycle refused");
+
+    // Diamond: a -> b, a -> c; b -> d, c -> d (admitted, no cycle)
+    var dia: App = {
+      v: 0,
+      cells: [
+        {id: "d", ty: TInt, init: VInt(0)},
+        {id: "b", ty: TInt, from: XCell("d")},
+        {id: "c", ty: TInt, from: XCell("d")},
+        {id: "a", ty: TInt, from: XBin(BAdd, XCell("b"), XCell("c"))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    };
+    accepts(Ser.serializeApp(dia), "diamond dependency accepted");
   }
 
   // Two faults in one document: the earlier one in canonical order wins.

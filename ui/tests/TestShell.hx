@@ -4,6 +4,7 @@ import kernel.ir.Ir;
 import kernel.ir.Parse;
 import kernel.ir.Ser;
 import ui.Backend;
+import ui.Cam;
 import ui.Shell;
 import ui.Project;
 import kernel.eval.Eval;
@@ -62,7 +63,7 @@ class TestShell {
     s.frame = "phone";
     s = Shell.label(s, false);
     s = Shell.peek(s, false);
-    s = Shell.zoom(s, 50);
+    for (i in 0...s.cam.length) s.cam[i] = {x: 0, y: 0, z: 500};
 
     for (p in [PLogic, PMotion, PDesign]) {
       var g = Shell.go(s, p);
@@ -74,7 +75,7 @@ class TestShell {
       assert(g.frame == "phone", '$w lost the device frame preset');
       assert(!g.words, '$w brought the rail labels back');
       assert(!g.peek, '$w brought the device preview back');
-      assert(g.zoom == 150, '$w lost the zoom value');
+      assert(g.cam[Shell.pages.indexOf(g.page)].z == 500, '$w lost the camera zoom');
       // Panel state is per page: Design was closed, the others were not
       // touched, and Design is still closed when the round trip returns.
       assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
@@ -208,11 +209,15 @@ class TestShell {
       "the preview's toggle is not named in the chrome the Face Law walks");
 
     var s = Shell.start();
-    assert(s.zoom == 100, "the stage opens at 100%");
-    assert(Shell.zoom(s, 25).zoom == 125, "zoom in does not raise the display scale");
-    assert(Shell.zoom(s, -25).zoom == 75, "zoom out does not lower the display scale");
-    assert(Shell.zoom(s, 1000).zoom == 200, "zoom does not clamp at the ceiling");
-    assert(Shell.zoom(s, -1000).zoom == 25, "zoom does not clamp at the floor");
+    assert(s.cam[Shell.pages.indexOf(s.page)].z == Cam.Z_ONE, "the stage opens at 100%");
+    assert(Cam.step(s.cam[Shell.pages.indexOf(s.page)], true) == 1500,
+      "zoom in raises the display scale to the next rung");
+    assert(Cam.step(s.cam[Shell.pages.indexOf(s.page)], false) == 667,
+      "zoom out lowers the display scale to the previous rung");
+    assert(Cam.step({x: 0, y: 0, z: 6401}, true) == Cam.Z_MAX,
+      "zoom does not step past the ceiling");
+    assert(Cam.step({x: 0, y: 0, z: 99}, false) == Cam.Z_MIN,
+      "zoom does not step past the floor");
     assert(Shell.chrome.indexOf("Zoom In") >= 0 && Shell.chrome.indexOf("Zoom Out") >= 0,
       "zoom commands are not named in the chrome set");
     assert(Shell.glyph("Zoom In").indexOf("<svg") == 0

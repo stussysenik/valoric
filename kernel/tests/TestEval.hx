@@ -44,9 +44,62 @@ class TestEval {
     badWrites();
     multiCell();
     repeater();
+    clocks();
+    oneMeaning();
+    derivedInit();
+    derivedUnchanged();
+    derivedWriteRefusal();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+
+  static function intOf(v: Null<Val>): Int {
+    return switch v { case VInt(n): n; case _: -1; }
+  }
+
+  // One λ, one meaning: the evaluator's lam is Ir.apply projected to str, over
+  // every wire λ and every value gate 2 would let reach it. A λ yielding
+  // anything but a str cannot land in a slot, and says so rather than defaulting.
+  static function oneMeaning() {
+    var vals: Array<Val> = [
+      VStr(""), VStr("a"), VStr("AB"), VStr("007"), VStr("-12"), VStr("x1"),
+      VInt(0), VInt(-3), VInt(2147483647), VBool(true), VBool(false)
+    ];
+    var pairs = 0;
+    for (f in Ir.fns) for (v in vals) {
+      switch Ir.check(f, Ir.tyOf(v)) {
+        case CRefusal(_): continue;
+        case COk(_):
+      }
+      pairs++;
+      switch Ir.apply(f, v) {
+        case VStr(s): assert(Eval.lam(f, v) == s, 'lam == apply: ${Ir.fnName(f)} on ${Ir.tyName(Ir.tyOf(v))}');
+        case _: {
+          var threw = try { Eval.lam(f, v); false; } catch (e: Dynamic) true;
+          assert(threw, 'a λ yielding no str cannot reach a slot: ${Ir.fnName(f)}');
+        }
+      }
+    }
+    // 6 strs x 3 str-taking λs (id-str, upper, read-int), 3 ints x show-int,
+    // 2 bools x show-bool. count takes a list, which no value here is.
+    assert(pairs == 23, 'every typed λ/value pair is projected, got $pairs');
+  }
+
+  // Time is the caller's delta and nothing else: the same recorded sequence
+  // replayed from a fresh runtime gives the same bytes, the clock holds the
+  // sum, the node reading it shows that sum, and the unrelated int is
+  // untouched by the passage of time.
+  static function clocks() {
+    assert(Fix.replay() == Fix.replay(), "a replayed delta sequence gives the same state");
+
+    var rt = Eval.init(Fix.clock());
+    var before = intOf(Eval.cellVal(rt, "count"));
+    var sum = 0;
+    for (dt in Fix.deltas) { rt = Fix.tick(rt, dt); sum += dt; }
+    assert(intOf(Eval.cellVal(rt, "t")) == sum, 'the clock holds $sum, found ${intOf(Eval.cellVal(rt, "t"))}');
+    assert(intOf(Eval.cellVal(rt, "count")) == before, "only the clock moves");
+    assert(Eval.slotVal(rt, "ms", SText) == '$sum', "the node sourced from the clock shows its value");
   }
 
   // init runs the genesis pulse: no slot is stale at t0.
@@ -197,5 +250,79 @@ class TestEval {
     var empty = Eval.renderView(Eval.init(repeated([])));
     assert(empty.indexOf('"kids":[]') > 0 && empty.indexOf("row__") < 0,
       "empty repeater renders zero children");
+  }
+
+  // A derived diamond: d = a + b, where a and b are authored int cells.
+  static function derivedDiamond(): App {
+    return {
+      v: 0,
+      cells: [
+        {id: "a", ty: TInt, init: VInt(2)},
+        {id: "b", ty: TInt, init: VInt(3)},
+        {id: "d", ty: TInt, from: XBin(BAdd, XCell("a"), XCell("b"))}
+      ],
+      edges: [{src: SCell("d"), fn: FShowInt, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+  }
+
+  // t0 consistency: derived cells are computed before the genesis pulse, so no
+  // slot ever reads a zero placeholder.
+  static function derivedInit() {
+    Eval.evals = 0;
+    var rt = Eval.init(derivedDiamond());
+    // The derived cell should be computed at init, before the edge fires.
+    assert(Ir.eqVal(Eval.cellVal(rt, "d"), VInt(5)),
+      'derived cell at t0: want 5, got ${Eval.cellVal(rt, "d")}');
+    assert(Eval.slotVal(rt, "t", SText) == "5",
+      'slot reads 5 at t0, got ${Eval.slotVal(rt, "t", SText)}');
+    assert(Eval.evals == 1, 'genesis evaluates one edge, got ${Eval.evals}');
+
+    // A write to a source re-evaluates the derived cell and fires dependent edges
+    Eval.evals = 0;
+    var rt2 = ok(Eval.pulse(rt, [{cell: "a", val: VInt(10)}]), "write to a");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "d"), VInt(13)),
+      'derived cell after write: want 13, got ${Eval.cellVal(rt2, "d")}');
+    assert(Eval.slotVal(rt2, "t", SText) == "13",
+      'slot reads 13, got ${Eval.slotVal(rt2, "t", SText)}');
+    assert(Eval.evals == 1, 'one edge fires through derived cell, got ${Eval.evals}');
+  }
+
+  // A write to a cell a derived cell depends on, where the derived value does
+  // not change, fires no edge.
+  static function derivedUnchanged() {
+    var a: App = {
+      v: 0,
+      cells: [
+        {id: "x", ty: TInt, init: VInt(5)},
+        {id: "d", ty: TInt, from: XBin(BMul, XCell("x"), XLit(VInt(0)))}
+      ],
+      edges: [{src: SCell("d"), fn: FShowInt, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+    Eval.evals = 0;
+    var rt = Eval.init(a);
+    assert(Eval.evals == 1, 'genesis fires one edge, got ${Eval.evals}');
+    Eval.evals = 0;
+    var rt2 = ok(Eval.pulse(rt, [{cell: "x", val: VInt(100)}]), "x*0 is still 0");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "d"), VInt(0)), 'derived cell unchanged: 0');
+    assert(Eval.evals == 0, 'unchanged derived value fires nothing, got ${Eval.evals}');
+  }
+
+  // A write to a derived cell is refused by pulse.
+  static function derivedWriteRefusal() {
+    var a: App = {
+      v: 0,
+      cells: [
+        {id: "x", ty: TInt, init: VInt(5)},
+        {id: "d", ty: TInt, from: XCell("x")}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    var rt = Eval.init(a);
+    refuses(Eval.pulse(rt, [{cell: "d", val: VInt(99)}]),
+      'writes[0].cell: cell "d" is derived, only its sources may be written',
+      "pulse refuses a write to a derived cell");
   }
 }

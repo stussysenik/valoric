@@ -4,6 +4,7 @@ import kernel.ir.Ir;
 import kernel.ir.Ser;
 import kernel.ir.Parse;
 import kernel.ir.Repair;
+import kernel.eval.Eval;
 
 // The dual-target payload: serialization, every refusal rendering, and the
 // scripted trace. Prints without Sys or file IO so the same class runs under
@@ -22,6 +23,8 @@ class Parity {
     say(Ser.serializeApp(Fix.counter()));
     say(Ser.serializeApp(Fix.kitchen()));
     say(Ser.serializeApp(Fix.styled()));
+    say(Ser.serializeApp(Fix.clock()));
+    say(Ser.serializeApp(Fix.tip()));
 
     say("--- generated corpus ---");
     var g = new Gen(12345);
@@ -38,6 +41,13 @@ class Parity {
 
     say("--- repair ---");
     for (line in repairs()) say(line);
+
+    say("--- clock ---");
+    say(Fix.replay());
+
+    say("--- expr ---");
+    for (line in exprRefusals()) say(line);
+    say(Fix.stateBytes(Eval.init(Fix.tip())));
 
     say("--- trace ---");
     for (line in Trace.run()) say(line);
@@ -97,6 +107,15 @@ class Parity {
     badSlot.edges[0].slot = SLabel;
     out.push(refuse(Ser.serializeApp(badSlot)));
 
+    var noClockCell = Fix.clock();
+    noClockCell.clock = "tick";
+    out.push(refuse(Ser.serializeApp(noClockCell)));
+
+    var strClock = Fix.clock();
+    strClock.cells.push({id: "name", ty: TStr, init: VStr("x")});
+    strClock.clock = "name";
+    out.push(refuse(Ser.serializeApp(strClock)));
+
     var badInput = Fix.kitchen();
     switch badInput.root.k {
       case NStack(d, g, kids):
@@ -130,6 +149,66 @@ class Parity {
         case RTrail(trail): '${pair.label} no ${[for (r in trail) r.render()].join(" | ")}';
       });
     }
+    return out;
+  }
+
+  static function exprRefusals(): Array<String> {
+    var out: Array<String> = [];
+    var base = Ser.serializeApp(Fix.counter());
+
+    // Mistyped operator: str - str
+    var badSub: App = {
+      v: 0, cells: [{id: "count", ty: TStr, init: VStr("x")},
+        {id: "d", ty: TInt, from: XBin(BSub, XLit(VStr("a")), XLit(VStr("b")))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    out.push(refuse(Ser.serializeApp(badSub)));
+
+    // XFn with wrong input type: show-int on str
+    var badFn: App = {
+      v: 0, cells: [{id: "count", ty: TStr, init: VStr("x")},
+        {id: "d", ty: TInt, from: XFn(FShowInt, XLit(VStr("hello")))}],
+      edges: [], root: {id: "t", k: NText("")}
+    };
+    out.push(refuse(Ser.serializeApp(badFn)));
+
+    // from type mismatch: str expression in int cell
+    var badFrom = StringTools.replace(base, '{"id":"count","init":0,"ty":"int"}],',
+      '{"id":"count","init":0,"ty":"int"},{"from":{"lit":"x"},"id":"d","ty":"int"}],');
+    out.push(refuse(badFrom));
+
+    // Derived-write refusal (first action on a derived cell)
+    var derivedWrite: App = {
+      v: 0,
+      cells: [{id: "d", ty: TInt, from: XLit(VInt(0))}],
+      edges: [],
+      root: {id: "col", k: NStack(DV, Within, [
+        {id: "cnt", pos: "a0", k: NText("x")},
+        {id: "set", pos: "aG", k: NButton("set", ASet("d", VInt(1)))}
+      ])}
+    };
+    out.push(refuse(Ser.serializeApp(derivedWrite)));
+
+    // Self-cycle
+    var selfCycle: App = {
+      v: 0,
+      cells: [{id: "d", ty: TInt, from: XCell("d")}],
+      edges: [], root: {id: "t", k: NText("x")}
+    };
+    out.push(refuse(Ser.serializeApp(selfCycle)));
+
+    // Three-cell cycle
+    var threeCycle: App = {
+      v: 0,
+      cells: [
+        {id: "a", ty: TInt, from: XCell("b")},
+        {id: "b", ty: TInt, from: XCell("c")},
+        {id: "c", ty: TInt, from: XCell("a")}
+      ],
+      edges: [], root: {id: "t", k: NText("x")}
+    };
+    out.push(refuse(Ser.serializeApp(threeCycle)));
+
     return out;
   }
 }

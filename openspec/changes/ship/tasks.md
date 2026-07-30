@@ -58,13 +58,44 @@ TLS, or billing; loopback is the complete deliverable.
 - [ ] 5b. Compile test proving `sync` builds against a kernel façade
       exposing only `Ledger` and `renderPage` — the seam exists and is
       gated, the *no-reaching-past-it* proof does not.
-- [ ] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
+      **BLOCKED on a spec correction, NOT on code — see NOTES N8.** The
+      façade as written cannot compile: `Pack` carries ledger version/op/event
+      records and every wire byte flows through `Canonical`, so `Wire.hx` and
+      `Store.hx` name four kernel packages by law. The law worth gating is the
+      other half of the same sentence — no `sync` module names `kernel.ir` or
+      builds an `Rt`. Claude's pick (0.85) is a compile-time check over the
+      typed module graph; user decides.
+- [x] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
       loopback refusal law, endpoints `POST /v0/offer`, `POST /v0/send`,
       `GET /v0/pull/<c>`, `GET /v0/boundary`, `GET /c/<c>`. Test:
       empty-offer frontier read, unknown-creation offer, public-bind refusal
       message, boundary byte-stability across two starts, golden creation
       200 with the marker, no-head creation exact 404 body.
-- [ ] 7. `sync/Client.hx` — `valoric push`: offer → need-set → ordered send
+      Landed 2026-07-30: `Valoricd.handle(store, tokens, method, path, query,
+      body)` is the whole server — routing, dispatch and every refusal — taking
+      the store root as an argument and touching no socket, so `main` is the
+      socket shell and `sync/tests/TestServe.hx` is the second caller. The
+      endpoints are exercised with no process, no port and no sleep (46/0).
+      Three of the five routes answered `501` and the catch-all `500`, neither
+      admitted by `Http.phrase`'s closed set, and the throw escaped past the
+      accept loop: **one `curl /v0/boundary` ended the process** (NOTES N6).
+      `handlePage` read a flat `<store>/<c>.json` that `Store.append` never
+      writes and no push could ever address, so the serving path was untested
+      while the gate reported green (NOTES N7). `page` now folds the stored
+      ledger through `Ledger.state` and the served bytes are asserted
+      **identical** to `Eval.renderPage` on the document — a marker check alone
+      cannot separate a served page from a refusal page. `Http.Req` gains
+      `query` (the pull endpoint's `?have=` had no representation). The bind law
+      is `Valoricd.bind(host)`, pure and unit-tested, and proven as a non-zero
+      exit printing exactly the user-gate text. Gate: `sync/verify_ship.sh`
+      exit 0, ALL GATES PASSED — wire 64/0, store 37/0, http 29/0, serve 46/0,
+      layering, four round-trip legs, the bind refusal. Five unit legs and two
+      shell legs falsified by name (NOTES N9).
+- [ ] 7. **Delete `sync/Push.hx`** — it POSTs to `/v0/upload`, a route that has
+      never existed, and on failure writes `store/<hash>.json` in the client's
+      own directory and prints `<server>/c/<hash>` as though it had pushed: an
+      unservable path (N7) and a URL naming a machine it never reached. Replace,
+      never extend. Then `sync/Client.hx` — `valoric push`: offer → need-set → ordered send
       → advisory head; prints the live URL. `valoric clone`: empty offer →
       empty-have pull → write `events.jsonl` (ascending `i`),
       `versions.jsonl` (received order), `HEAD`. Test: fresh-server push,

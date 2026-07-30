@@ -71,7 +71,7 @@ Ceiling is 200k per session. The mechanism is scope, not summarization.
 
 ## Git
 
-Branch `night/YYYY-MM-DD`, cut from `main` when the loop is armed. `main` is never written to by the loop.
+Branch `night/YYYY-MM-DD` where the date is `date +%F` at arm time, cut from `main`. `main` is never written to by the loop. Lifecycle — one branch per day, landed by the next session, fast-forward only — is `CLAUDE.md` Branch Lifecycle; arming on a stale branch is the defect that rule closes.
 
 - One commit per completed unit. One-line message, label only, conventional prefix per `CLAUDE.md` Versioning. No body, no trailer — match the existing log.
 - **Hard limit: the description after `type: ` must be ≤100 characters.** The
@@ -86,7 +86,7 @@ Branch `night/YYYY-MM-DD`, cut from `main` when the loop is armed. `main` is nev
 - Stage explicitly by path. `git add -A` only when the iteration's own edits are the entire diff.
 - Never: `push`, `merge`, `rebase`, `reset`, `commit --amend`, `checkout`/`restore` over uncommitted edits, force anything, or touch `reference/`.
 - Never commit a file the iteration did not write, except in the baseline commit made at arm time.
-- Merging to `main` is the user's act. The loop leaves a branch and stops.
+- The loop never lands its own branch: it commits, leaves the branch, and stops. Landing is the next session's first act (`CLAUDE.md` Branch Lifecycle), and pushing is always the user's.
 
 ## Standing bars
 

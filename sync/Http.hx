@@ -35,12 +35,15 @@ class Fail {
 class Req {
   public var method: String;
   public var path: String;
+  public var query: Map<String, String>;
   public var heads: Map<String, String>;
   public var body: Bytes;
 
-  public function new(method: String, path: String, heads: Map<String, String>, body: Bytes) {
+  public function new(method: String, path: String, query: Map<String, String>,
+                      heads: Map<String, String>, body: Bytes) {
     this.method = method;
     this.path = path;
+    this.query = query;
     this.heads = heads;
     this.body = body;
   }
@@ -85,12 +88,17 @@ class Http {
     "GET /c/<c>",
   ];
 
+  // The closed set carries every status a handler can emit. A status outside it
+  // throws while the response is being framed, which is past the point any
+  // caller can answer the peer — so the set is widened by adding the status a
+  // handler needs, never by a handler inventing one.
   public static function phrase(code: Int): String {
     return switch code {
       case 200: "OK";
       case 400: "Bad Request";
       case 404: "Not Found";
       case 413: "Payload Too Large";
+      case 500: "Internal Server Error";
       default: throw 'status $code: outside the closed set';
     };
   }
@@ -135,7 +143,23 @@ class Http {
       if (n < 0) throw new Fail(400, 'content-length: expected integer, got "$cl"');
       if (n > cap) throw new Fail(413, 'body: $n bytes exceeds the $cap-byte ceiling');
     }
-    return new Req(rq[0], rq[1], hs, body(inp, n));
+    var mark = rq[1].indexOf("?");
+    var path = mark < 0 ? rq[1] : rq[1].substr(0, mark);
+    var query = mark < 0 ? new Map<String, String>() : q(rq[1].substr(mark + 1));
+    return new Req(rq[0], path, query, hs, body(inp, n));
+  }
+
+  // `have=a,b&x=` — the only query the protocol reads. A repeated or valueless
+  // name is not refused: the routes take one optional list, so a shape the
+  // handler does not read cannot change what it answers.
+  public static function q(s: String): Map<String, String> {
+    var m = new Map<String, String>();
+    if (s == "") return m;
+    for (pair in s.split("&")) {
+      var k = pair.indexOf("=");
+      if (k > 0) m.set(pair.substr(0, k), pair.substr(k + 1));
+    }
+    return m;
   }
 
   // Head bytes to CRLFCRLF, ceiling-bounded. Eof before the terminator is a

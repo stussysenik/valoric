@@ -213,12 +213,12 @@ class TestProject {
   // region's structure with zero rows.
   static function logic() {
     var m = Project.stub();
-    var a = Frame.ser(Project.graph(run(), VW, VH, m));
-    assert(a == Frame.ser(Project.graph(run(), VW, VH, m)), "same document, same graph bytes");
+    var a = Frame.ser(Project.graph(run(), null, VW, VH, m).frame);
+    assert(a == Frame.ser(Project.graph(run(), null, VW, VH, m).frame), "same document, same graph bytes");
 
     var d = doc();
     var before = Ser.serializeApp(d);
-    Project.graph(Eval.init(d), VW, VH, m);
+    Project.graph(Eval.init(d), null, VW, VH, m);
     assert(Ser.serializeApp(d) == before, "drawing the logic is not an edit");
 
     var rt = run();
@@ -242,7 +242,7 @@ class TestProject {
     // the empty document: the lattice stands, and nothing states it in words
     var bare = Eval.init(({v: 0, cells: [], edges: [],
       root: ({id: "root", k: NStack(DV, Between, [])} : Node)} : App));
-    var g = Project.graph(bare, VW, VH, m);
+    var g = Project.graph(bare, null, VW, VH, m).frame;
     var words = 0, lattice = 0;
     for (c in g.cmds) switch c {
       case DText(_, _, _, _, _): words++;
@@ -253,6 +253,41 @@ class TestProject {
     assert(words == 0, "an empty document draws no word in the graph");
     assert(lattice > 0, "an empty document draws the lattice it is built on");
     assert(g.w == VW && g.h == VH, "the graph is the viewport it was given");
+
+    // The graph is picked, not pictured: every part it drew stands in the hit
+    // list at the rect it was drawn at, resolved by the same `at` the artboard
+    // uses, and the lattice between the boxes resolves to nothing.
+    var out = Project.graph(rt, null, VW, VH, m);
+    assert(out.hits.length == f.parts.length,
+      "one hit rect per part the graph drew");
+    for (h in out.hits) {
+      var mid = Project.at(out.hits, h.x + Std.int(h.w / 2), h.y + Std.int(h.h / 2));
+      assert(mid != null && (mid : String) == (h.id : String),
+        'a point inside ${(h.id : String)} resolves to it');
+    }
+    var named = [for (n in f.parts) (n.id : String)];
+    for (h in out.hits)
+      assert(named.indexOf((h.id : String)) >= 0,
+        "a hit rect names a part the graph drew");
+    var first = out.hits[0];
+    assert(Project.at(out.hits, first.x - 1, first.y + Std.int(first.h / 2)) == null,
+      "the span the wires cross resolves to nothing");
+    if (out.hits.length > 1)
+      assert(Project.at(out.hits, first.x + 1, first.y + first.h + 1) == null,
+        "the lattice between two parts resolves to nothing");
+    assert(Project.at(out.hits, VW - 1, VH - 1) == null,
+      "empty lattice hits nothing");
+    assert(Project.at(out.hits, 0, 0) == null,
+      "the region's own corner takes no selection");
+
+    // The selection's third rendering: the same scene, marked, in the grammar
+    // roles the artboard marks with and no others.
+    var marked = Project.graph(rt, out.hits[0].id, VW, VH, m).frame;
+    assert(Frame.ser(marked) != Frame.ser(out.frame), "the graph marks the selection");
+    for (c in added(out.frame.cmds, marked.cmds))
+      for (r in rolesOf(c))
+        assert(r == CGrammar || r == CGrammarSoft || r == CRing || r == CDesk,
+          'the graph marked in ${Tok.colorName(r)} — only grammar roles mark selection');
   }
 
   static function item(k: String, title: String): Val {

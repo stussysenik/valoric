@@ -162,7 +162,9 @@
     align-items: center;
     padding: 0 var(--space-within-group);
   }
-  .node {
+  /* A layers row and a palette row are one kind of thing — a full-width row
+     that names something and acts when pressed — so they are one rule. */
+  .node, .cat {
     width: 100%;
     gap: var(--space-within-group);
     border: 0;
@@ -172,9 +174,14 @@
     font: var(--type-_1);
     cursor: default;
   }
+  /* One rule per class and per state: the four-state audit reads a selector,
+     not a selector list, so grouping these would hide a missing state. */
   .node:hover { background: var(--semantic-surface-desk); }
   .node:active { background: var(--semantic-hairline); }
   .node:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .cat:hover { background: var(--semantic-surface-desk); }
+  .cat:active { background: var(--semantic-hairline); }
+  .cat:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
   .node[aria-current="true"] {
     background: var(--semantic-grammar-soft);
     color: var(--semantic-grammar);
@@ -186,9 +193,6 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  /* A palette row is a name and nothing else, so the name is the subject and
-     reads at the weight the layers rows give theirs. */
-  .cat { color: var(--semantic-text-primary); font: var(--type-_1); }
   .prop .pk { color: var(--semantic-text-secondary); }
   .prop .pv {
     margin-left: auto;
@@ -403,6 +407,7 @@
   <span><b id="errs">0</b> problems</span>
   <span id="url"></span>
   <span id="note"></span>
+  <span hidden id="place"></span>
   <span hidden id="swap"></span>
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
@@ -421,6 +426,7 @@
   <span hidden id="keys"></span>
   <span hidden id="cat"></span>
   <span hidden id="wire"></span>
+  <span hidden id="pick"></span>
   <span hidden id="peek"></span>
   <span hidden id="undo"></span>
   <span hidden id="run"></span>

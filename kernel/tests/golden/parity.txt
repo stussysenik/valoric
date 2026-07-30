@@ -2,6 +2,8 @@
 {"cells":[{"id":"count","init":0,"ty":"int"}],"edges":[{"dst":"cnt","fn":"show-int","slot":"text","src":"count"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"cnt","k":"text","pos":"a0"},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG"}]},"v":0}
 {"cells":[{"id":"s","init":"hi","ty":"str"},{"id":"n","init":7,"ty":"int"},{"id":"b","init":true,"ty":"bool"}],"edges":[{"dst":"t1","fn":"id-str","slot":"text","src":"s"},{"dst":"t2","fn":"show-int","slot":"text","src":"n"},{"dst":"t3","fn":"show-bool","slot":"text","src":"b"},{"dst":"put","fn":"upper","slot":"label","src":"s"}],"root":{"dir":"v","gap":"between-sections","id":"col","k":"stack","kids":[{"content":"","id":"t1","k":"text","pos":"a0"},{"content":"","id":"t2","k":"text","pos":"aG"},{"act":{"a":"set","cell":"s","to":"x"},"id":"put","k":"button","label":"","pos":"aG0"},{"act":{"a":"toggle","cell":"b"},"id":"tog","k":"button","label":"T","pos":"aGG"},{"act":{"a":"incr","cell":"n"},"id":"inc","k":"button","label":"+","pos":"aGz"},{"content":"","id":"t3","k":"text","pos":"az"},{"cell":"s","id":"in","k":"input","placeholder":"type","pos":"b0"},{"dir":"h","gap":"micro","id":"row","k":"stack","kids":[{"content":"deep","id":"t4","k":"text","pos":"a0"}],"pos":"bG"}]},"v":0}
 {"cells":[{"id":"count","init":0,"ty":"int"}],"edges":[{"dst":"cnt","fn":"show-int","slot":"text","src":"count"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"cnt","k":"text","pos":"a0","style":{"fg":"text-primary","step":"0"}},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG","style":{"bg":"grammar-soft","motion":"fast","step":"1"}}],"style":{"bg":"surface-desk","pad":"group-pad","radius":"s"}},"v":0}
+{"cells":[{"id":"count","init":0,"ty":"int"},{"id":"t","init":0,"ty":"int"}],"clock":"t","edges":[{"dst":"ms","fn":"show-int","slot":"text","src":"t"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"ms","k":"text","pos":"a0"},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG"}]},"v":0}
+{"cells":[{"id":"bill","init":"0","ty":"str"},{"id":"rate","init":15,"ty":"int"},{"from":{"l":{"l":{"fn":"read-int","of":{"cell":"bill"}},"op":"*","r":{"cell":"rate"}},"op":"/","r":{"lit":100}},"id":"tip","ty":"int"},{"from":{"l":{"fn":"show-int","of":{"cell":"tip"}},"op":"+","r":{"lit":" (15%)"}},"id":"label","ty":"str"}],"edges":[{"dst":"tip-val","fn":"show-int","slot":"text","src":"tip"},{"dst":"tip-label","fn":"id-str","slot":"text","src":"label"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0 (15%)","id":"tip-label","k":"text","pos":"a0"},{"content":"0","id":"tip-val","k":"text","pos":"aG"},{"cell":"bill","id":"inp","k":"input","placeholder":"bill","pos":"az"}]},"v":0}
 --- generated corpus ---
 corpus digest 1037297066
 --- refusals ---
@@ -23,12 +25,24 @@ g2 edges[0].src: no cell named "missing"
 g2 edges[0].fn: show-int wants an int source, cell "name" holds str
 g2 edges[1]: slot text of node "cnt" already has a writer
 g2 edges[0].slot: slot label belongs to a button node, node "cnt" has kind text
+g2 clock: no cell named "tick"
+g2 clock: cell "name" is str, the clock wants int
 g2 root.kids[6].cell: input binds cell "n" which is int, inputs need str
 g2 v: schema version must be 0, found 1
 --- repair ---
 valid ok 0
 one key ok 1
 idle proposer no colour: unknown key "colour"
+--- clock ---
+{"cells":[{"id":"count","init":0,"ty":"int"},{"id":"t","init":114,"ty":"int"}],"clock":"t","edges":[{"dst":"ms","fn":"show-int","slot":"text","src":"t"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0","id":"ms","k":"text","pos":"a0"},{"act":{"a":"incr","cell":"count"},"id":"inc","k":"button","label":"+1","pos":"aG"}]},"v":0}
+--- expr ---
+g2 cells[1].from: - wants two ints, left holds str, right holds str
+g2 cells[1].from: show-int wants an int source
+g2 cells[1].from: cell "d" is int, expression yields str
+g2 root.kids[1].act.cell: cell "d" is derived, actions need an authored cell
+g2 cells[0].from: cell "d" would form a cycle
+g2 cells[0].from: cell "a" would form a cycle
+{"cells":[{"id":"bill","init":"0","ty":"str"},{"id":"rate","init":15,"ty":"int"},{"from":{"l":{"l":{"fn":"read-int","of":{"cell":"bill"}},"op":"*","r":{"cell":"rate"}},"op":"/","r":{"lit":100}},"id":"tip","ty":"int"},{"from":{"l":{"fn":"show-int","of":{"cell":"tip"}},"op":"+","r":{"lit":" (15%)"}},"id":"label","ty":"str"}],"edges":[{"dst":"tip-val","fn":"show-int","slot":"text","src":"tip"},{"dst":"tip-label","fn":"id-str","slot":"text","src":"label"}],"root":{"dir":"v","gap":"within-group","id":"col","k":"stack","kids":[{"content":"0 (15%)","id":"tip-label","k":"text","pos":"a0"},{"content":"0","id":"tip-val","k":"text","pos":"aG"},{"cell":"bill","id":"inp","k":"input","placeholder":"bill","pos":"az"}]},"v":0}
 --- trace ---
 00 init ok {"dir":"v","gap":"between-sections","id":"col","k":"stack","kids":[{"content":"hi","id":"t1","k":"text","pos":"a0"},{"content":"7","id":"t2","k":"text","pos":"aG"},{"content":"true","id":"t3","k":"text","pos":"az"},{"act":{"a":"set","cell":"s","to":"x"},"id":"put","k":"button","label":"HI","pos":"aG0"},{"act":{"a":"toggle","cell":"b"},"id":"tog","k":"button","label":"T","pos":"aGG"},{"act":{"a":"incr","cell":"n"},"id":"inc","k":"button","label":"+","pos":"aGz"},{"cell":"s","id":"in","k":"input","placeholder":"type","pos":"b0","value":"hi"},{"dir":"h","gap":"micro","id":"row","k":"stack","kids":[{"content":"deep","id":"t4","k":"text","pos":"a0"}],"pos":"bG"}]}
 01 press inc ok {"dir":"v","gap":"between-sections","id":"col","k":"stack","kids":[{"content":"hi","id":"t1","k":"text","pos":"a0"},{"content":"8","id":"t2","k":"text","pos":"aG"},{"content":"true","id":"t3","k":"text","pos":"az"},{"act":{"a":"set","cell":"s","to":"x"},"id":"put","k":"button","label":"HI","pos":"aG0"},{"act":{"a":"toggle","cell":"b"},"id":"tog","k":"button","label":"T","pos":"aGG"},{"act":{"a":"incr","cell":"n"},"id":"inc","k":"button","label":"+","pos":"aGz"},{"cell":"s","id":"in","k":"input","placeholder":"type","pos":"b0","value":"hi"},{"dir":"h","gap":"micro","id":"row","k":"stack","kids":[{"content":"deep","id":"t4","k":"text","pos":"a0"}],"pos":"bG"}]}

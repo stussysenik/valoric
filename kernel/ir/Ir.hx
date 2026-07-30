@@ -36,24 +36,36 @@ enum Step { PKey(k: String); PField(name: String); PRow; }
 // word means one concept.
 enum Ord { Up; Down; }
 
-// An operand is closed: a literal written into the document, a cell read at
-// evaluation time, or a field of the enclosing repeater's item. Nothing else
-// can be compared against or built from. A field is legal only where such an
-// item exists — pressed outside a repeater, it refuses.
-enum Operand { OLit(v: Val); OCell(c: CellId); OField(name: String); }
+// An expression is closed and recursive: a literal written into the document, a
+// cell read at evaluation time, a field of the enclosing repeater's item, an
+// operator over two expressions, or a λ applied to one. Nothing else can be
+// compared against or built from. A field is legal only where such an item
+// exists — pressed outside a repeater, it refuses.
+enum Expr {
+  XLit(v: Val);
+  XCell(c: CellId);
+  XField(name: String);
+  XBin(op: Bin, l: Expr, r: Expr);
+  XFn(f: Fn, of: Expr);
+}
+
+// The closed operator set. Every operator is int,int→int; BAdd alone is also
+// str,str→str. The list order is Ir.bins, and the wire spellings round-trip
+// through binName/readBin.
+enum Bin { BAdd; BSub; BMul; BDiv; BMod; }
 
 // field == to. One comparator: a filter tests identity of a field against an
-// operand, and the field's type decides what equality means.
+// expression, and the field's type decides what equality means.
 @:structInit class Pred {
   public var field: String;
-  public var to: Operand;
+  public var to: Expr;
 }
 
 // The collection λs carry a payload, so they have no single-word wire form yet:
 // readFn refuses them and no parsed document can hold one. They are reachable
 // from a built App, which is what the typing rules are stated over.
 enum Fn {
-  FIdStr; FUpper; FShowInt; FShowBool;
+  FIdStr; FUpper; FShowInt; FShowBool; FReadInt;
   FCount;
   FProject(field: String);
   FSort(field: String, dir: Ord);
@@ -76,7 +88,7 @@ enum Source { SCell(id: CellId); SField(name: String); }
 // from at press time.
 @:structInit class AField {
   public var name: String;
-  public var from: Operand;
+  public var from: Expr;
 }
 
 // A payload is a literal only where nothing else could be meant. Append builds
@@ -87,7 +99,7 @@ enum ActionData {
   AToggle(path: Path);
   AIncr(cell: CellId);
   AAppend(list: CellId, seq: CellId, fields: Array<AField>);
-  ADrop(list: CellId, key: Operand);
+  ADrop(list: CellId, key: Expr);
   APatch(path: Path, to: Val);
   AMove(from: CellId, to: CellId, key: String, before: Null<String>);
 }
@@ -112,10 +124,18 @@ enum NodeKind {
   NGrid(cols: Cols, gap: SpaceRank, kids: Array<ChildEntry>);
 }
 
+// A cell states exactly one origin: an init value written into the document, or
+// an expression it is derived from. Both seats are nullable and gate 1 refuses
+// both together and neither at all, so a cell that states init carries the bytes
+// it carried before `from` existed. A derived cell holds no init: the zero its
+// type names is the runtime's to seed, not the document's to state, and a
+// placeholder here would be dropped by Ser without a word — the round trip
+// refuses a cell carrying two origins instead of quietly keeping one.
 @:structInit class Cell {
   public var id: CellId;
   public var ty: Ty;
-  public var init: Val;
+  public var init: Null<Val> = null;
+  public var from: Null<Expr> = null;
 }
 
 @:structInit class EdgeData {
@@ -136,6 +156,11 @@ enum NodeKind {
   public var cells: Array<Cell>;
   public var edges: Array<EdgeData>;
   public var root: Node;
+  // Time is a value the document names, never a service the runtime owns: one
+  // TInt cell holds elapsed milliseconds and the caller supplies every delta.
+  // Absent by default, so a document without motion carries the bytes it
+  // carried before the field existed.
+  public var clock: Null<CellId> = null;
 }
 
 enum Gate { G1Shape; G2Graph; }
@@ -166,6 +191,9 @@ class Ir {
       case FIdStr | FUpper: eqTy(inn, TStr) ? COk(TStr) : wants(f, TStr);
       case FShowInt: eqTy(inn, TInt) ? COk(TStr) : wants(f, TInt);
       case FShowBool: eqTy(inn, TBool) ? COk(TStr) : wants(f, TBool);
+      // The inverse of show-int, and the only way a str an input wrote enters
+      // arithmetic.
+      case FReadInt: eqTy(inn, TStr) ? COk(TInt) : wants(f, TStr);
       case FCount: switch inn {
         case TList(_): COk(TInt);
         case TInt | TStr | TBool | TRec(_): CRefusal("count wants a list source");
@@ -189,10 +217,11 @@ class Ir {
         case fs: switch fieldTy(fs, pred.field) {
           case null: CRefusal('filter "${pred.field}" is absent, the record carries ${fieldNames(fs)}');
           case t: switch pred.to {
-            // A cell operand is typed by gate 2, which alone holds the cell
-            // table; a field operand by gate 2, which alone knows the repeater.
-            case OCell(_) | OField(_): COk(inn);
-            case OLit(v): eqTy(tyOf(v), t)
+            // Every shape but a literal is typed by gate 2, which alone holds
+            // the cell table and knows the enclosing repeater — an operator or
+            // a λ can read either, so neither is typeable here.
+            case XCell(_) | XField(_) | XBin(_, _, _) | XFn(_, _): COk(inn);
+            case XLit(v): eqTy(tyOf(v), t)
               ? COk(inn)
               : CRefusal('filter "${pred.field}" is ${tyName(t)}, the literal holds ${tyName(tyOf(v))}');
           }
@@ -203,6 +232,105 @@ class Ir {
 
   static function wants(f: Fn, t: Ty): Checked {
     return CRefusal('${fnName(f)} wants ${aTy(t)} source');
+  }
+
+  // What a λ computes, stated once. Eval.lam is this projected to str, so a λ
+  // cannot mean one thing on an edge and another inside an expression. Total
+  // over every wire-form λ; the collection λs carry payloads, have no wire form,
+  // and gate 2 refuses every edge that could reach them.
+  public static function apply(f: Fn, v: Val): Val {
+    return switch [f, v] {
+      case [FIdStr, VStr(s)]: VStr(s);
+      case [FUpper, VStr(s)]: VStr(s.toUpperCase());
+      case [FShowInt, VInt(i)]: VStr(Std.string(i));
+      case [FShowBool, VBool(b)]: VStr(b ? "true" : "false");
+      case [FReadInt, VStr(s)]: VInt(readInt(s));
+      case [FIdStr | FUpper | FShowInt | FShowBool | FReadInt, _]:
+        throw 'gate 2 admitted an ill-typed edge: ${fnName(f)} on ${tyName(tyOf(v))}';
+      case [FCount | FProject(_) | FSort(_, _) | FFilter(_), _]:
+        throw 'gate 2 admitted ${fnName(f)} into a slot';
+    }
+  }
+
+  // Written by hand: Std.parseInt's accepted forms differ across targets (0x
+  // prefixes, leading whitespace), and a boundary that reads differently on cpp
+  // and js is a byte-parity defect. Accepted: one optional leading "-" then one
+  // or more ASCII digits and nothing else. Every other str is 0.
+  public static function readInt(s: String): Int {
+    var neg = s.charAt(0) == "-";
+    var i = neg ? 1 : 0;
+    if (i >= s.length) return 0;
+    var n = 0.0;
+    while (i < s.length) {
+      var c = s.charCodeAt(i);
+      if (c < 48 || c > 57) return 0;
+      // Capped past the int range so the mantissa stays exact on both targets;
+      // clamp saturates from here.
+      if (n < 4294967296.0) n = n * 10 + (c - 48);
+      i++;
+    }
+    return clamp(neg ? -n : n);
+  }
+
+  public static final INT_MAX = 2147483647;
+  public static final INT_MIN = -2147483647 - 1;
+
+  // Haxe Int wraps on cpp and promotes to a double on js, so every arithmetic
+  // result is computed in Float and clamped here: a 31x31-bit product is exact
+  // in a 53-bit mantissa on both targets, which makes the clamp the same
+  // arithmetic everywhere.
+  public static function clamp(n: Float): Int {
+    if (n >= INT_MAX) return INT_MAX;
+    if (n <= INT_MIN) return INT_MIN;
+    return Std.int(n);
+  }
+
+  // An expression is read against the caller's world: the two lookups belong to
+  // whoever holds the cell table and knows the enclosing row, so the derived
+  // pass and the press path share one evaluator and a cell cannot compute one
+  // value in a slot and another in an action.
+  public static function eval(x: Expr, cell: CellId -> Val, field: String -> Val): Val {
+    return switch x {
+      case XLit(v): v;
+      case XCell(c): cell(c);
+      case XField(name): field(name);
+      case XBin(op, l, r): bin(op, eval(l, cell, field), eval(r, cell, field));
+      case XFn(f, of): apply(f, eval(of, cell, field));
+    }
+  }
+
+  // Total over every int pair: / truncates toward zero (Std.int, inside clamp),
+  // % takes the sign of its left operand, and a zero right operand answers 0 in
+  // both rather than reaching a target's trap. + alone also concatenates, left
+  // then right. Every other pairing is refused by gate 2, so it is unreachable.
+  static function bin(op: Bin, l: Val, r: Val): Val {
+    return switch [op, l, r] {
+      case [BAdd, VStr(a), VStr(b)]: VStr(a + b);
+      case [BAdd, VInt(a), VInt(b)]: VInt(clamp(wide(a) + b));
+      case [BSub, VInt(a), VInt(b)]: VInt(clamp(wide(a) - b));
+      case [BMul, VInt(a), VInt(b)]: VInt(clamp(wide(a) * b));
+      case [BDiv, VInt(a), VInt(b)]: VInt(b == 0 ? 0 : clamp(wide(a) / b));
+      case [BMod, VInt(a), VInt(b)]: VInt(b == 0 ? 0 : clamp(rem(wide(a), wide(b))));
+      case [BAdd | BSub | BMul | BDiv | BMod, _, _]:
+        throw 'gate 2 admitted ${binName(op)} on ${tyName(tyOf(l))} and ${tyName(tyOf(r))}';
+    }
+  }
+
+  // The widening every arithmetic case goes through, and it must be an
+  // arithmetic one: neither a `(i : Float)` type check nor a declared Float
+  // return converts the value on the eval target, which keeps the Int
+  // representation and then wraps the very sum clamp was meant to saturate.
+  // Multiplying by 1.0 is the operation that promotes on every target.
+  static inline function wide(i: Int): Float {
+    return i * 1.0;
+  }
+
+  // The remainder of a division truncated toward zero, so the sign follows the
+  // left operand instead of the host language's % operator. Float end to end:
+  // INT_MIN / -1 overflows an Int quotient on the way to the remainder.
+  static function rem(a: Float, b: Float): Float {
+    var q = a / b;
+    return a - b * (q < 0 ? Math.fceil(q) : Math.ffloor(q));
   }
 
   public static function aTy(t: Ty): String {
@@ -554,6 +682,7 @@ class Ir {
       case FUpper: "upper";
       case FShowInt: "show-int";
       case FShowBool: "show-bool";
+      case FReadInt: "read-int";
       case FCount: "count";
       case FProject(_): "project";
       case FSort(_, _): "sort";
@@ -616,7 +745,29 @@ class Ir {
       case "upper": FUpper;
       case "show-int": FShowInt;
       case "show-bool": FShowBool;
+      case "read-int": FReadInt;
       case "count": FCount;
+      default: null;
+    }
+  }
+
+  public static function binName(b: Bin): String {
+    return switch b {
+      case BAdd: "+";
+      case BSub: "-";
+      case BMul: "*";
+      case BDiv: "/";
+      case BMod: "%";
+    }
+  }
+
+  public static function readBin(s: String): Null<Bin> {
+    return switch s {
+      case "+": BAdd;
+      case "-": BSub;
+      case "*": BMul;
+      case "/": BDiv;
+      case "%": BMod;
       default: null;
     }
   }
@@ -637,8 +788,12 @@ class Ir {
 
   // Depth bound: composite constructors on a root-to-leaf path.
   public static final MAX_DEPTH = 4;
+  // The same shape of bound for an expression, counted over XBin and XFn only,
+  // and independent of MAX_DEPTH — which bounds a Val inside an XLit.
+  public static final MAX_EXPR = 8;
   // The λs a document can name: one word each, so readFn round-trips them.
-  public static final fns: Array<Fn> = [FIdStr, FUpper, FShowInt, FShowBool, FCount];
+  public static final fns: Array<Fn> = [FIdStr, FUpper, FShowInt, FShowBool, FReadInt, FCount];
+  public static final bins: Array<Bin> = [BAdd, BSub, BMul, BDiv, BMod];
   public static final slots: Array<Slot> = [SText, SLabel];
 
   // Digits for child positions, index = digit value. The canonical kid sort is
@@ -705,12 +860,14 @@ class Ir {
       v: a.v,
       cells: [for (c in a.cells) copyCell(c)],
       edges: [for (e in a.edges) copyEdge(e)],
-      root: copyNode(a.root)
+      root: copyNode(a.root),
+      clock: a.clock
     };
   }
 
   public static function copyCell(c: Cell): Cell {
-    return {id: c.id, ty: c.ty, init: copyVal(c.init)};
+    return {id: c.id, ty: c.ty, init: c.init == null ? null : copyVal(c.init),
+      from: c.from == null ? null : copyExpr(c.from)};
   }
 
   public static function copyEdge(e: EdgeData): EdgeData {
@@ -750,10 +907,14 @@ class Ir {
     }
   }
 
-  static function copyOperand(o: Operand): Operand {
-    return switch o {
-      case OLit(v): OLit(copyVal(v));
-      case OCell(_) | OField(_): o;
+  // A λ's payload is treated as immutable, exactly as copyEdge treats EdgeData.fn:
+  // only the Val inside a literal and the sub-expressions can be reached.
+  public static function copyExpr(x: Expr): Expr {
+    return switch x {
+      case XLit(v): XLit(copyVal(v));
+      case XCell(_) | XField(_): x;
+      case XBin(op, l, r): XBin(op, copyExpr(l), copyExpr(r));
+      case XFn(f, of): XFn(f, copyExpr(of));
     }
   }
 
@@ -763,8 +924,8 @@ class Ir {
       case AIncr(_): a;
       case AToggle(path): AToggle({root: path.root, steps: path.steps.copy()});
       case AAppend(list, seq, fields):
-        AAppend(list, seq, [for (f in fields) ({name: f.name, from: copyOperand(f.from)} : AField)]);
-      case ADrop(list, key): ADrop(list, copyOperand(key));
+        AAppend(list, seq, [for (f in fields) ({name: f.name, from: copyExpr(f.from)} : AField)]);
+      case ADrop(list, key): ADrop(list, copyExpr(key));
       case APatch(path, to): APatch({root: path.root, steps: path.steps.copy()}, copyVal(to));
       case AMove(from, to, key, before): AMove(from, to, key, before);
     }

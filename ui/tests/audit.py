@@ -50,6 +50,7 @@ REGIONS = [
 
 # The in-page self-test's verdict fields: laws a static dump cannot witness.
 VERDICTS = [
+    ("place", "a palette row places the part it names, and the document grew"),
     ("swap", "a mode switch swaps only the slot"),
     ("press", "presses run the app, never the document"),
     ("pop", "the publish popover carries its three rows"),
@@ -75,6 +76,9 @@ VERDICTS = [
     ("cat", "the palette names the grammar's parts, on the logic page only"),
     ("wire", "the logic is one drawn region, the largest on its page, "
              "carrying no word of chrome"),
+    ("pick", "a press inside a part's rect on the logic graph takes that part, "
+             "the inspector and the strip name it, and a press on empty "
+             "lattice gives the selection back"),
     ("peek", "the logic page previews the running app in the device's own "
              "proportion, smaller than the graph, and its toggle takes it away"),
     ("undo", "undo walks the ledger to the state before the step, redo walks "
@@ -350,8 +354,11 @@ def main(path):
     if not ins:
         fail("the insert verb offers no parts")
     else:
-        offered = re.findall(r'<div class="prow"><span class="pk">([^<]*)</span></div>',
-                             ins.group(1))
+        # The row is a button, not a div: a listed part that cannot be placed is
+        # the D44 defect, so the shape that proves the act is what is matched.
+        offered = re.findall(
+            r'<button class="prow cat"[^>]*><span class="pk">([^<]*)</span></button>',
+            ins.group(1))
         print("      insert: %s" % (", ".join(offered) or "none"))
         bad = [p for p in offered
                if not p or len(p) > MAX_CHARS or len(p.split()) != 1

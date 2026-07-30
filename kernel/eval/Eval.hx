@@ -7,8 +7,9 @@ import kernel.ir.Ser;
 
 // Opaque immutable runtime snapshot. Every step returns a new Rt; the fields
 // are never mutated in place, so an old snapshot keeps answering with its own
-// values. Sources are cells, sinks are node slots and no edge targets a cell —
-// the dependency graph is bipartite, hence acyclic, so no cycle check exists.
+// values. Sources are cells and derived cells' from expressions; sinks are node
+// slots. Derived cells make the dependency graph potentially cyclic — gate 2
+// refuses cycles before a document reaches the evaluator.
 @:structInit class Rt {
   public var app: App;
   public var cellTy: Map<String, Ty>;
@@ -18,6 +19,13 @@ import kernel.ir.Ser;
   public var paths: Map<String, String>;
   public var byCell: Map<String, Array<Int>>;
   public var order: Array<Int>;
+  // Derived cells: from expression per cell, source cells each reads, and the
+  // reverse map for pulse. The evaluation order of derived cells is topological
+  // and computed once at init.
+  public var derivedFrom: Map<String, Expr>;
+  public var derivedSources: Map<String, Array<CellId>>;
+  public var derivedBySrc: Map<String, Array<CellId>>;
+  public var derivedOrder: Array<CellId>;
 }
 
 enum Stepped { SOk(rt: Rt); SRefusal(refusal: Refusal); }
@@ -35,17 +43,36 @@ class Eval {
     var own = Ir.copyApp(a);
     var cellTy = new Map<String, Ty>();
     var cells = new Map<String, Val>();
+    var derivedFrom = new Map<String, Expr>();
+    var derivedSources = new Map<String, Array<CellId>>();
+    var derivedBySrc = new Map<String, Array<CellId>>();
     for (c in own.cells) {
       cellTy.set(c.id, c.ty);
-      cells.set(c.id, c.init);
+      if (c.from != null) {
+        derivedFrom.set(c.id, c.from);
+        derivedSources.set(c.id, exprCellIds(c.from));
+        cells.set(c.id, Ir.zero(c.ty));
+        for (src in exprCellIds(c.from)) {
+          if (!derivedBySrc.exists(src)) derivedBySrc.set(src, []);
+          derivedBySrc.get(src).push(c.id);
+        }
+      } else {
+        cells.set(c.id, c.init);
+      }
     }
+    var derivedOrder = topoOrder(derivedFrom, derivedSources);
+
+    // Evaluate derived cells in topological order before any slot reads them
+    for (cid in derivedOrder) {
+      cells.set(cid, Ir.eval(derivedFrom.get(cid),
+        c -> cells.get(c), _ -> VStr("")));
+    }
+
     var kinds = new Map<String, NodeKind>();
     var paths = new Map<String, String>();
     var slots = new Map<String, String>();
     seed(own.root, "root", kinds, paths, slots);
 
-    // one fixed evaluation order, computed once: document order of edges,
-    // which is topological because every edge runs cell -> slot
     var order = [for (i in 0...own.edges.length) i];
     var byCell = new Map<String, Array<Int>>();
     for (i in order) {
@@ -59,9 +86,10 @@ class Eval {
 
     var rt: Rt = {
       app: own, cellTy: cellTy, cells: cells, slots: slots,
-      kinds: kinds, paths: paths, byCell: byCell, order: order
+      kinds: kinds, paths: paths, byCell: byCell, order: order,
+      derivedFrom: derivedFrom, derivedSources: derivedSources,
+      derivedBySrc: derivedBySrc, derivedOrder: derivedOrder
     };
-    // genesis pulse: every slot is consistent with the initial cells from t0
     run(rt, [for (i in order) i]);
     return rt;
   }
@@ -124,21 +152,94 @@ class Eval {
         return SRefusal({gate: G2Graph, path: 'writes[$i].val',
           msg: 'cell "$cid" is ${Ir.tyName(held)}, the write holds ${Ir.tyName(Ir.tyOf(w.val))}'});
       }
+      if (rt.derivedFrom.exists(cid)) {
+        return SRefusal({gate: G2Graph, path: 'writes[$i].cell',
+          msg: 'cell "$cid" is derived, only its sources may be written'});
+      }
     }
 
     var next: Rt = {
       app: rt.app, cellTy: rt.cellTy, kinds: rt.kinds, paths: rt.paths,
       byCell: rt.byCell, order: rt.order,
+      derivedFrom: rt.derivedFrom, derivedSources: rt.derivedSources,
+      derivedBySrc: rt.derivedBySrc, derivedOrder: rt.derivedOrder,
       cells: rt.cells.copy(), slots: rt.slots.copy()
     };
     var touched: Array<Int> = [];
+    var changed = new Map<String, Bool>();
     for (w in writes) {
       next.cells.set(w.cell, w.val);
+      changed.set(w.cell, true);
       var fed = next.byCell.get(w.cell);
       if (fed != null) for (i in fed) touched.push(i);
     }
+
+    // Re-evaluate derived cells whose sources changed, in topological order
+    for (cid in next.derivedOrder) {
+      var srcs = next.derivedSources.get(cid);
+      var dirty = false;
+      if (srcs != null) for (src in srcs) {
+        if (changed.exists(src)) { dirty = true; break; }
+      }
+      if (!dirty) continue;
+      var before = next.cells.get(cid);
+      var after = Ir.eval(next.derivedFrom.get(cid),
+        c -> next.cells.get(c), _ -> VStr(""));
+      if (!Ir.eqVal(before, after)) {
+        next.cells.set(cid, after);
+        changed.set(cid, true);
+        var fed = next.byCell.get(cid);
+        if (fed != null) for (i in fed) touched.push(i);
+      }
+    }
+
     run(next, touched);
     return SOk(next);
+  }
+
+  // Cell ids referenced by an expression, for tracking derived cell dependencies
+  static function exprCellIds(x: Expr): Array<CellId> {
+    return switch x {
+      case XLit(_) | XField(_): [];
+      case XCell(c): [c];
+      case XBin(_, l, r): exprCellIds(l).concat(exprCellIds(r));
+      case XFn(_, of): exprCellIds(of);
+    }
+  }
+
+  // Topological order of derived cells: Kahn's algorithm over the dependency
+  // graph. Gate 2 guarantees acyclicity, so the order is always total.
+  static function topoOrder(derivedFrom: Map<String, Expr>,
+      derivedSources: Map<String, Array<CellId>>): Array<CellId> {
+    var inDegree = new Map<String, Int>();
+    for (cid in derivedFrom.keys()) {
+      inDegree.set(cid, 0);
+      var srcs = derivedSources.get(cid);
+      if (srcs != null) for (src in srcs) {
+        if (derivedFrom.exists(src)) {
+          inDegree.set(cid, inDegree.get(cid) + 1);
+        }
+      }
+    }
+    var queue: Array<CellId> = [];
+    for (cid in inDegree.keys()) {
+      if (inDegree.get(cid) == 0) queue.push(cid);
+    }
+    var order: Array<CellId> = [];
+    var i = 0;
+    while (i < queue.length) {
+      var cid = queue[i++];
+      order.push(cid);
+      for (other in derivedFrom.keys()) {
+        var srcs = derivedSources.get(other);
+        if (srcs != null && srcs.indexOf(cid) >= 0) {
+          var deg = inDegree.get(other) - 1;
+          inDegree.set(other, deg);
+          if (deg == 0) queue.push(other);
+        }
+      }
+    }
+    return order;
   }
 
   // Interactions are data, not closures: the action is read off the node and
@@ -190,21 +291,22 @@ class Eval {
     throw ({gate: G2Graph, path: path, msg: msg} : Refusal);
   }
 
-  // An operand is read at press time: a literal is itself, a cell is its
-  // current value, a field belongs to the row the press came from.
-  static function opVal(rt: Rt, o: Operand, list: Null<CellId>, row: Null<String>): Val {
-    return switch o {
-      case OLit(v): v;
-      case OCell(c): rt.cells.get(c);
-      case OField(name): {
-        if (row == null || list == null) refuse("press.act", 'field "$name" has no row: this press came from no repeater');
-        var item = Ir.resolve(rt.cells.get(list), [PKey(row)]);
-        if (item == null) refuse("press.act", 'no row keyed "$row"');
-        var v = Ir.resolve(item, [PField(name)]);
-        if (v == null) refuse("press.act", 'row "$row" carries no field "$name"');
-        v;
-      }
-    }
+  // An expression is read at press time. The arithmetic is Ir.eval's; the two
+  // lookups are this module's, because only it holds the cell table and knows
+  // which row the press came from.
+  static function opVal(rt: Rt, x: Expr, list: Null<CellId>, row: Null<String>): Val {
+    return Ir.eval(x, c -> rt.cells.get(c), name -> rowField(rt, name, list, row));
+  }
+
+  // A field belongs to the row the press came from: pressed outside a repeater
+  // there is none, and a row that no longer carries the field is named.
+  static function rowField(rt: Rt, name: String, list: Null<CellId>, row: Null<String>): Val {
+    if (row == null || list == null) refuse("press.act", 'field "$name" has no row: this press came from no repeater');
+    var item = Ir.resolve(rt.cells.get(list), [PKey(row)]);
+    if (item == null) refuse("press.act", 'no row keyed "$row"');
+    var v = Ir.resolve(item, [PField(name)]);
+    if (v == null) refuse("press.act", 'row "$row" carries no field "$name"');
+    return v;
   }
 
   static function write(rt: Rt, act: ActionData, row: Null<String>): Array<{cell: CellId, val: Val}> {
@@ -246,8 +348,8 @@ class Eval {
         // Append consumes what it read: a cell source returns to its type's
         // zero, so the field it was typed into is emptied by the same press.
         for (f in fields) switch f.from {
-          case OCell(c): out.push({cell: c, val: Ir.zero(rt.cellTy.get(c))});
-          case OLit(_) | OField(_):
+          case XCell(c): out.push({cell: c, val: Ir.zero(rt.cellTy.get(c))});
+          case XLit(_) | XField(_) | XBin(_, _, _) | XFn(_, _):
         }
         out;
       }
@@ -496,23 +598,13 @@ class Eval {
     }
   }
 
-  // Gate 2 admits only edges whose source type matches the λ's input, so the
-  // remaining combinations are unreachable by construction.
-  static function lam(f: Fn, v: Val): String {
-    return switch [f, v] {
-      case [FIdStr, VStr(s)]: s;
-      case [FUpper, VStr(s)]: s.toUpperCase();
-      case [FShowInt, VInt(i)]: Std.string(i);
-      case [FShowBool, VBool(b)]: b ? "true" : "false";
-      case [FIdStr, VInt(_) | VBool(_) | VList(_, _) | VRec(_)]
-         | [FUpper, VInt(_) | VBool(_) | VList(_, _) | VRec(_)]
-         | [FShowInt, VStr(_) | VBool(_) | VList(_, _) | VRec(_)]
-         | [FShowBool, VStr(_) | VInt(_) | VList(_, _) | VRec(_)]:
-        throw 'gate 2 admitted an ill-typed edge: ${Ir.fnName(f)} on ${Ir.tyName(Ir.tyOf(v))}';
-      // A collection λ yields a list or an int; every slot holds a str, so
-      // gate 2 refuses such an edge before it can reach here.
-      case [FCount | FProject(_) | FSort(_, _) | FFilter(_), _]:
-        throw 'gate 2 admitted ${Ir.fnName(f)} into a slot';
+  // The str projection of Ir.apply, which is the one definition of what a λ
+  // computes. A slot holds a str, so a λ yielding anything else is refused by
+  // gate 2 before it can reach here.
+  public static function lam(f: Fn, v: Val): String {
+    return switch Ir.apply(f, v) {
+      case VStr(s): s;
+      case out: throw 'gate 2 admitted ${Ir.fnName(f)} yielding ${Ir.tyName(Ir.tyOf(out))} into a slot';
     }
   }
 }
