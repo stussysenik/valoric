@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter"
+RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock"
 PORT="${CANVAS_PORT:-8117}"
 REVIEW="${REVIEW_PORT:-8011}"
 GOLDEN="ui/tests/golden/frame.txt"
@@ -80,6 +80,8 @@ run_test "history"      "ui.tests.TestHist"
 run_test "edit"         "ui.tests.TestEdit"
 run_test "corpus"       "ui.tests.TestLog"
 run_test "camera"       "ui.tests.TestCam"
+run_test "clock"        "ui.tests.TestClock"
+run_test "stack"        "ui.tests.TestStack"
 
 # The no-stack law: history is the version DAG, so the workbench holds no
 # collection of undo entries and no second copy of the runtime to roll back to.

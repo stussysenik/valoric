@@ -11,6 +11,7 @@ cd "$(dirname "$0")"
 sub() {
   case "$1" in
     ir)    exec kernel/verify_ircore.sh ;;
+    emit)  exec kernel/verify_emit.sh ;;
     ui)    exec ui/verify_canvas.sh ;;
     ship)  exec sync/verify_ship.sh ;;
     ds)    exec ds/verify_ds.sh ;;
@@ -18,7 +19,7 @@ sub() {
     range) exec kernel/verify_range.sh ;;
     scale) exec kernel/verify_scale.sh ;;
     m10)   exec kernel/verify_m10.sh ;;
-    *)     echo "test: ir ui ship ds gol range scale m10"; exit 2 ;;
+    *)     echo "test: ir emit ui ship ds gol range scale m10"; exit 2 ;;
   esac
 }
 

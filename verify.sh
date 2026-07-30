@@ -44,6 +44,13 @@ if [ -f kernel/verify_ircore.sh ]; then
   echo
 fi
 
+# Emit subsystem gate (wave 4)
+if [ -f kernel/verify_emit.sh ]; then
+  echo "=== Emit Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_emit.sh) || PASS=0
+  echo
+fi
+
 # Scale subsystem gate (wave 4)
 if [ -f kernel/verify_scale.sh ]; then
   echo "=== Scale Gate ==="

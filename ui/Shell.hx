@@ -48,15 +48,20 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var playing: Bool; // playback state
   public var cam: Array<Cam>; // one camera per page
   public var tool: ToolState; // active drawing tool and its state
+  public var stack: String;   // the stack Publish emits into, a registry name
 }
 
 class Shell {
+  // The words this chrome may speak. The stack names are absent on purpose:
+  // they are the emitter's registry read at load, so a target added under
+  // kernel/emit/targets speaks its own name here with no line changing.
   public static final chrome: Array<String> = [
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
-    "View", "Remix", "App", "Copy link", "Generate", "Fit", "Trigger", "Effect", "Track",
+    "View", "Remix", "App", "Copy link", "Copy", "Stack", "Generate", "Fit",
+    "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
     "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
-  ];
+  ].concat([for (s in stacks()) cap(s)]);
 
   static final MAX = 32;
 
@@ -68,7 +73,8 @@ class Shell {
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
       frame: "desktop", words: true, peek: true, playing: false,
       cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}],
-      tool: Tools.init()
+      tool: Tools.init(),
+      stack: stacks()[0]
     };
   }
 
@@ -82,7 +88,7 @@ class Shell {
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
-      cam: s.cam.copy(), tool: s.tool
+      cam: s.cam.copy(), tool: s.tool, stack: s.stack
     };
   }
 
@@ -117,6 +123,14 @@ class Shell {
   public static function dev(s: St, key: String): St {
     var n = dup(s);
     n.frame = key;
+    return n;
+  }
+
+  // The stack is the same kind of value as the device: one held for the whole
+  // workspace, and the picker below is its rendering rather than its home.
+  public static function stk(s: St, key: String): St {
+    var n = dup(s);
+    n.stack = key;
     return n;
   }
 
@@ -246,6 +260,14 @@ class Shell {
     return ks;
   }
 
+  // The stacks a document can be emitted into, in the emitter's own order. The
+  // registry is the list; this surface holds none, so a target added under
+  // kernel/emit/targets is offered here with no line changing in this file —
+  // the same law the device preset stands on with a different source.
+  public static function stacks(): Array<String> {
+    return [for (t in kernel.emit.Target.registry()) t.name()];
+  }
+
   // One sample per NodeKind constructor, both stack directions. The Insert
   // list is these samples spoken by Say, so it carries the words the Layers
   // rows carry and nothing the grammar cannot hold. A constructor added to
@@ -254,7 +276,7 @@ class Shell {
   public static final samples: Array<NodeKind> = [
     NStack(DV, Within, []), NStack(DH, Within, []),
     NText(""), NButton("", AIncr("")), NInput("", ""),
-    NEach("", [])
+    NEach("", []), NImg("", "Image"), NGrid(C2, Within, [])
   ];
 
   // The placeable vocabulary: one entry per word the grammar can be spoken as,
@@ -334,6 +356,10 @@ class Shell {
     if (hasClock) out.push({name: "Play", key: "", menu: "Page"});
     out.push({name: "Generate", key: "g", menu: "Edit"});
     out.push({name: "Publish", key: "", menu: "File"});
+    // One entry per registered stack, off the same read the picker makes, so
+    // the menu item, the option and the command are three renderings of one
+    // list rather than three lists that can disagree.
+    for (s in stacks()) out.push({name: cap(s), key: "", menu: "File"});
     return out;
   }
 
@@ -345,6 +371,31 @@ class Shell {
       for (m in menus)
         {name: m, items: [for (c in t) if (c.menu == m) {name: c.name, key: c.key}]}
     ];
+  }
+
+  // A gap wider than this is a tab coming back, not time the document lived
+  // through: six frames at 60Hz.
+  static inline final RESUME = 100.0;
+
+  // The frame's elapsed whole milliseconds and the mark the next frame
+  // measures from. A resume advances nothing and re-marks; a sub-millisecond
+  // frame advances nothing and keeps its remainder in the mark, so a fast
+  // display loses no time to truncation.
+  public static function span(prev: Float, now: Float): {ms: Int, mark: Float} {
+    if (prev == 0 || now - prev > RESUME) return {ms: 0, mark: now};
+    var ms = Std.int(now - prev);
+    return {ms: ms, mark: prev + ms};
+  }
+
+  // One advance: the clock cell alone, written through the pulse the kernel
+  // already performs, so playback is an ordinary delta and every run leaves a
+  // version behind. A document naming no clock has nothing to advance, which
+  // is the only reason time reaches no other cell.
+  public static function advance(r: Rt, ms: Int): Null<Stepped> {
+    var id = r.app.clock;
+    if (id == null || ms < 1) return null;
+    var cur = switch Eval.cellVal(r, id) { case VInt(n): n; case _: 0; };
+    return Eval.pulse(r, [{cell: id, val: VInt(cur + ms)}]);
   }
 
   #if js
@@ -441,6 +492,11 @@ class Shell {
     // dropdown below is a rendering of it rather than a second implementation.
     for (d in devs())
       if (cap(d) == n) return function() { st = dev(st, d); buildPage(); };
+    // The stack changes one value and the sheet holding the picker stays open:
+    // a rebuild here would close the popover the choice was made in, and the
+    // only thing on screen that reads the stack is the row itself.
+    for (s in stacks())
+      if (cap(s) == n) return function() { st = stk(st, s); syncStack(); };
     for (p in kinds())
       if (p.w == n) return function() place(p.k);
     return switch n {
@@ -976,9 +1032,76 @@ class Shell {
   static function toggle(): Void {
     popover("share", "pub", function() {
       grade("View", clip(url()), true);
+      stackRow();
       grade("Remix", "—", false);
       grade("App", "—", false);
     });
+  }
+
+  // The stack picker. Its options are the emitter's registry in registry order
+  // and the count beside it is the project that registry entry produces from
+  // this document — a value that moves as the pick moves, which is how the row
+  // answers what the choice does before the choice is copied.
+  static function stackRow(): Void {
+    var row = el("div", "prow");
+    var k = el("span", "pk");
+    k.textContent = "Stack";
+    row.appendChild(k);
+
+    var s = el("select", "ctl cmd stk");
+    s.setAttribute("tabindex", "0");
+    s.setAttribute("aria-label", cap(st.stack));
+    for (o in stacks()) {
+      var op = Browser.document.createElement("option");
+      op.setAttribute("value", o);
+      op.textContent = cap(o);
+      if (st.stack == o) op.setAttribute("selected", "true");
+      s.appendChild(op);
+    }
+    s.onchange = function(e: Dynamic) run(cap(e.target.value));
+    row.appendChild(s);
+
+    var v = el("span", "pv");
+    v.id = "files";
+    v.textContent = files();
+    row.appendChild(v);
+
+    var b = el("button", "ctl cmd");
+    b.textContent = "Copy";
+    b.onclick = function(_) grab();
+    row.appendChild(b);
+    pop.appendChild(row);
+  }
+
+  // How many files the chosen stack writes for this document. A component
+  // target answers one, a project target answers its whole tree.
+  static function files(): String {
+    var n = project().length;
+    return n + (n == 1 ? " file" : " files");
+  }
+
+  // The document through the chosen target. `find` cannot miss: the stack is
+  // only ever set from the same registry read the picker offers.
+  static function project(): Array<kernel.emit.Target.Unit> {
+    var t = kernel.emit.Target.find(st.stack);
+    return t.tree(kernel.emit.Emit.app(rt.app, t));
+  }
+
+  // The project as one clipboard text. A project is a tree of files and a
+  // clipboard holds one string, so each body arrives under the path it belongs
+  // at — the tree survives the transfer as a comment the target's own language
+  // already accepts.
+  static function grab(): Void {
+    var txt = [for (u in project()) "// " + u.path + "\n" + u.body].join("\n");
+    try js.Syntax.code("navigator.clipboard.writeText({0})", txt) catch (_: Dynamic) {}
+  }
+
+  // The picker's value moved: the select carries its own, the count does not.
+  static function syncStack(): Void {
+    var s = Browser.document.querySelector(".pop .stk");
+    if (s != null) s.setAttribute("aria-label", cap(st.stack));
+    var v = Browser.document.getElementById("files");
+    if (v != null) v.textContent = files();
   }
 
   // A part placed, through the one seam every structural move goes through: the
@@ -1523,19 +1646,12 @@ class Shell {
         flow();
       }
       if (st.playing && st.page == PMotion && hasClock) {
-        var now = Browser.window.performance.now();
-        if (pulse0 == 0 || now - pulse0 > 100) pulse0 = now;
-        var dt = Std.int(now - pulse0);
-        if (dt >= 1) {
-          pulse0 = now;
-          var id = rt.app.clock;
-          if (id != null) {
-            var cur = switch Eval.cellVal(rt, id) { case VInt(n): n; case _: 0; };
-            switch Eval.pulse(rt, [{cell: id, val: VInt(cur + dt)}]) {
-              case SOk(next): into(next, "play");
-              case SRefusal(r): say(r);
-            }
-          }
+        var f = span(pulse0, Browser.window.performance.now());
+        pulse0 = f.mark;
+        switch advance(rt, f.ms) {
+          case null:
+          case SOk(next): into(next, "play");
+          case SRefusal(r): say(r);
         }
       }
       loop();
