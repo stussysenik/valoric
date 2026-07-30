@@ -20,7 +20,7 @@ it.
       recorded delta sequence twice and across the three targets; canonical
       states byte-identical. Add the grep asserting no `kernel/` module
       references a date, time, or timer API.
-- [ ] 4. `ui/Shell.hx` — `Play` writes the clock cell only, by the frame's
+- [x] 4. `ui/Shell.hx` — `Play` writes the clock cell only, by the frame's
       elapsed delta, through `Eval.pulse` and the existing `into()` seam so
       every run leaves a version behind. The registry entry is absent when the
       document names no clock, so toolbar, menu, palette and keymap lose it
