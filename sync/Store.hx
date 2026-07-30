@@ -61,6 +61,27 @@ class Store {
     return [for (v in versions) if (want.exists(v.v) && !got.exists(v.v)) v.v];
   }
 
+  // The packs for a want list, in that order: each version carrying the ops it
+  // names that are present here, and exactly the events those ops span. The
+  // server's pull and the client's push send the same bytes for the same want
+  // because this is the one construction — a second copy would let a pulled
+  // creation and a pushed one disagree while both gates stayed green.
+  public static function packs(want: Array<String>, versions: Array<Version>, evs: Array<Event>): Array<Pack> {
+    var map = byId(versions);
+    var ops = new Map<String, Op>();
+    for (o in Ops.coalesce(evs)) ops.set(o.id, o);
+    var out: Array<Pack> = [];
+    for (h in want) {
+      var v = map.get(h);
+      if (v == null) continue;
+      var mine = [for (id in v.ops) if (ops.exists(id)) ops.get(id)];
+      var keep = new Map<Int, Bool>();
+      for (o in mine) { var i = o.from; while (i <= o.to) { keep.set(i, true); i++; } }
+      out.push(new Pack(v, mine, [for (e in evs) if (keep.exists(e.i)) e]));
+    }
+    return out;
+  }
+
   #if !js
   public static function dir(root: String, c: String): String {
     return root + "/" + c + "/ledger";

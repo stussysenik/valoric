@@ -1,0 +1,60 @@
+{
+  "pins": [
+    {
+      "name": "react",
+      "repo": "https://github.com/facebook/react",
+      "ref": "main",
+      "sha": "6cb4322d65f4c68daa183df24b5f81668cedab14",
+      "paths": [
+        "packages/react/src",
+        "packages/react-dom/src/client"
+      ],
+      "why": "the component and hook surface an emitter must produce; react-dom/client names the mount contract"
+    },
+    {
+      "name": "next",
+      "repo": "https://github.com/vercel/next.js",
+      "ref": "canary",
+      "sha": "8c609c3ecb8c815792517fca3d74d95bfaf10690",
+      "paths": [
+        "packages/next/src/build/templates",
+        "packages/next/src/client/components",
+        "docs"
+      ],
+      "why": "App Router file conventions are the emitter's output shape; build/templates is what Next itself generates, so it is the target grammar verbatim"
+    },
+    {
+      "name": "vue",
+      "repo": "https://github.com/vuejs/core",
+      "ref": "main",
+      "sha": "b5f8518379b77c3b62a7a9d2b52f6c76cda09bd5",
+      "paths": [
+        "packages/compiler-sfc/src",
+        "packages/compiler-core/src"
+      ],
+      "why": "the SFC compiler is the authoritative parser for .vue bytes, so it states exactly what an emitter may write"
+    },
+    {
+      "name": "svelte",
+      "repo": "https://github.com/sveltejs/svelte",
+      "ref": "main",
+      "sha": "44a7813730579b94004e182e5a67aab27aa9d2a6",
+      "paths": [
+        "packages/svelte/src/compiler",
+        "packages/svelte/src/internal/client"
+      ],
+      "why": "same seam as vue — the compiler defines legal .svelte input; internal/client shows the reactivity primitives the IR's pulse maps onto"
+    },
+    {
+      "name": "flutter",
+      "repo": "https://github.com/flutter/flutter",
+      "ref": "master",
+      "sha": "7b5791253e609405e642ef1ce8dd1d2dff536ab9",
+      "paths": [
+        "packages/flutter/lib/src/widgets",
+        "packages/flutter/lib/src/painting"
+      ],
+      "why": "non-DOM target: widgets is a retained tree with explicit paint, the closest upstream analogue to canon 19's scene graph and the axis the three web emitters cannot test"
+    }
+  ]
+}

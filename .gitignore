@@ -10,6 +10,11 @@ bin/
 # nohup's duplicate of tasks/night.out; the runner's own log is tracked
 tasks/night.nohup.out
 
+# pinned upstream sources — cache, not content. reference/PINS.json is the pin;
+# refetch with `haxe -cp tasks --run Pin`. ir-experiment predates the manifest.
+reference/*/
+!reference/ir-experiment/
+
 # secrets — never tracked; copy .env.local between machines by hand
 .env
 .env.*

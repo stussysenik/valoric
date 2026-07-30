@@ -146,7 +146,7 @@ Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
 
 | Place | Holds |
 |---|---|
-| root | two entry points — `verify.sh`, `status.sh` — and the files that must sit beside them |
+| root | three entry points — `v` (routes every registry script), `verify.sh`, `status.sh` — and the files that must sit beside them |
 | `<subsystem>/` | product code; **one `verify_*.sh` per subsystem**, beside what it proves, plus its `tests/` |
 | `tasks/` | the factory: state, contract, runner, records, and its Haxe tools (PascalCase) |
 | `bin/` | build output only — generated, gitignored, never authored, never a source of truth |
@@ -272,6 +272,50 @@ The factory eats its own output: a session is judged by whether its artifacts
 survive it. Capturing is the rewarded behaviour — a session that ends with the
 work on disk and the questions filed has done its job even mid-plan; one that
 ends with the reasoning only in the transcript has not, however much it built.
+
+## Executor Contract (D93)
+
+Rigor is a property of the records and the gates, never of the model. Any
+executor — any tier, any provider — that honours this contract produces the
+same verified output, because nothing it asserts is trusted; only what its
+gates print counts. The model is a dial (`tasks/night.sh MODEL`), not a party
+to the agreement.
+
+- **Read order is fixed**: `tasks/state.json` → `tasks/loop.md` (unattended)
+  or this file (attended) → the one change directory in play. Nothing else
+  until the unit demands it.
+- **Budgets bind every session, not only the loop**: `tasks/loop.md` §Context
+  budget (200k ceiling, ~40 tool calls / ~15 files hard stop, gate output
+  through `tail -20`, one unit then end) applies verbatim to attended sessions
+  and to any downstream model.
+- **The loss function is the gate**: a unit's result is its gate's exit code
+  plus the records written. A pass not printed this session does not exist;
+  the executor's confidence is not a signal.
+- **No self-grading**: the executor never marks a visual gate passed, never
+  promotes a decision, never widens its unit. Anything it cannot close files
+  to `parked` by sitting (D69).
+
+## The Garden (D95) — the record is the legendarium
+
+The .md tree is an evergreen digital garden, and it is built under the
+product's own laws — the same architecture that makes creations valid makes
+the company legible. Tolkien wrote the world-record first; the tale was a
+projection of it. Here the garden is the world-record and every outward story
+(D94's blog post included) is a rendering of it, never a second source.
+
+- **Evergreen, not stratified**: a document states what is true now, updated
+  in place. History lives in git and `session.log`; dated prose strata left
+  inside a living doc are drift (extends **Update In Place**).
+- **A garden, not a pile**: every doc links the docs it depends on, by stable
+  name. A doc no other doc reaches is an orphan — link it or delete it. The
+  tree must open in Obsidian as a graph whose shape matches the build.
+- **1:1 with the product**: status derived at read time (`state = fold(ledger)`
+  applied to the factory); one derivation, many renderings; record names from
+  one closed lexicon (D53). A record structure the product's laws would refuse
+  is a defect in the record.
+- **The story is a projection**: DOCS reads end-to-end as the narrative —
+  thesis, evidence, decisions, journey. Publishing is choosing a rendering,
+  never rewriting the source.
 
 ## Continue Protocol
 

@@ -9,6 +9,11 @@ import haxe.io.Input;
 // response with Content-Length and Connection: close. No keep-alive, chunked
 // transfer, compression, HTTP/2 or TLS. A refusal is a thrown Fail carrying
 // the status and body the peer receives.
+//
+// Both directions live here: `read`/`Res.bytes` is the server's pair and
+// `ask`/`res` is the client's mirror of it, over the same head reader, the
+// same body reader and the same ceiling. A client that framed its own
+// requests would be a second HTTP that drifts from this one.
 
 enum Route {
   Offer;
@@ -128,6 +133,55 @@ class Http {
     var rq = lines[0].split(" ");
     if (rq.length != 3 || (rq[2] != "HTTP/1.1" && rq[2] != "HTTP/1.0"))
       throw new Fail(400, "request line: expected METHOD PATH HTTP/1.1");
+    var hs = fields(lines);
+    var t = split(rq[1]);
+    return new Req(rq[0], t.path, t.query, hs, body(inp, length(hs, cap, 0)));
+  }
+
+  // The request a client sends, framed in fixed header order so the bytes are
+  // a function of (method, target, host, body). Content-Length is written only
+  // with a body, which is what makes a GET's frame identical every time.
+  public static function ask(method: String, target: String, host: String, body: Null<Bytes>): Bytes {
+    var b = new StringBuf();
+    b.add('$method $target HTTP/1.1\r\n');
+    b.add('Host: $host\r\n');
+    b.add("Connection: close\r\n");
+    if (body != null) b.add('Content-Length: ${body.length}\r\n');
+    b.add("\r\n");
+    var headB = Bytes.ofString(b.toString());
+    if (body == null) return headB;
+    var out = Bytes.alloc(headB.length + body.length);
+    out.blit(0, headB, 0, headB.length);
+    out.blit(headB.length, body, 0, body.length);
+    return out;
+  }
+
+  // The response a client reads. Content-Length is required, not optional as
+  // in a request: this peer is valoricd, which always writes one, so a missing
+  // length is a peer that is not the protocol rather than a body to guess at.
+  public static function res(inp: Input, cap: Int = CAP): Res {
+    var lines = head(inp).split("\r\n");
+    var st = lines[0].split(" ");
+    if (st.length < 2 || (st[0] != "HTTP/1.1" && st[0] != "HTTP/1.0"))
+      throw new Fail(400, "status line: expected HTTP/1.1 CODE PHRASE");
+    var code = digits(st[1]);
+    if (code < 0) throw new Fail(400, 'status line: expected integer code, got "${st[1]}"');
+    var hs = fields(lines);
+    if (!hs.exists("content-length")) throw new Fail(400, "content-length: missing");
+    return new Res(code, body(inp, length(hs, cap, -1)), hs.get("content-type"));
+  }
+
+  // A request target split once: `/v0/pull/<c>?have=a,b` becomes the path the
+  // router matches and the query the handler reads. One split, so a caller
+  // framing a target and a server parsing one cannot disagree about it.
+  public static function split(target: String): {path: String, query: Map<String, String>} {
+    var mark = target.indexOf("?");
+    return mark < 0
+      ? {path: target, query: new Map<String, String>()}
+      : {path: target.substr(0, mark), query: q(target.substr(mark + 1))};
+  }
+
+  static function fields(lines: Array<String>): Map<String, String> {
     var hs = new Map<String, String>();
     for (i in 1...lines.length) {
       var k = lines[i].indexOf(":");
@@ -136,17 +190,18 @@ class Http {
       if (hs.exists(name)) throw new Fail(400, 'headers[${i - 1}]: duplicate "$name"');
       hs.set(name, StringTools.trim(lines[i].substr(k + 1)));
     }
-    var n = 0;
+    return hs;
+  }
+
+  // `miss` is the length of an absent Content-Length: 0 for a request, and -1
+  // for a response, where the caller has already refused the absence.
+  static function length(hs: Map<String, String>, cap: Int, miss: Int): Int {
     var cl = hs.get("content-length");
-    if (cl != null) {
-      n = digits(cl);
-      if (n < 0) throw new Fail(400, 'content-length: expected integer, got "$cl"');
-      if (n > cap) throw new Fail(413, 'body: $n bytes exceeds the $cap-byte ceiling');
-    }
-    var mark = rq[1].indexOf("?");
-    var path = mark < 0 ? rq[1] : rq[1].substr(0, mark);
-    var query = mark < 0 ? new Map<String, String>() : q(rq[1].substr(mark + 1));
-    return new Req(rq[0], path, query, hs, body(inp, n));
+    if (cl == null) return miss;
+    var n = digits(cl);
+    if (n < 0) throw new Fail(400, 'content-length: expected integer, got "$cl"');
+    if (n > cap) throw new Fail(413, 'body: $n bytes exceeds the $cap-byte ceiling');
+    return n;
   }
 
   // `have=a,b&x=` — the only query the protocol reads. A repeated or valueless

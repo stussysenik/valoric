@@ -32,7 +32,8 @@ run_test() {
 run_test "wire"  "sync.tests.TestWire"
 run_test "store" "sync.tests.TestStore"
 run_test "http"  "sync.tests.TestHttp"
-run_test "serve" "sync.tests.TestServe"
+run_test "serve"  "sync.tests.TestServe"
+run_test "client" "sync.tests.TestClient"
 
 # The kernel is the store's only dependency, never the reverse: a sync module
 # on the kernel's classpath would let the server dictate the ledger's shape.
@@ -45,15 +46,19 @@ else
 fi
 echo
 
-# The round trip: build valoricd, seed a creation as an ordinary three-file
-# ledger, start the server, fetch it, and assert the response carries the
-# creation marker. The store is the ledger the push protocol writes — a flat
-# document file is not servable, so this leg exercises the same path a push does.
+# The round trip over the socket: seed a creation in a *local* store, push it to
+# an empty server, fetch the URL the push printed, and clone it back into a third
+# store. The server store is never written except by the protocol, so this leg
+# proves what the unit tests cannot — the framing, the connect, and two processes.
 echo "--- round trip ---"
 if haxe --cpp bin/valoricd --main sync.Valoricd --class-path kernel \
-  --class-path . --resource ds/tokens.json@tokens > /dev/null 2>&1; then
+     --class-path . --resource ds/tokens.json@tokens > /dev/null 2>&1 && \
+   haxe --cpp bin/valoric --main sync.Client --class-path kernel \
+     --class-path . > /dev/null 2>&1; then
   STORE=$(mktemp -d)
-  C=$(haxe $CP --run sync.tests.Seed "$STORE" kernel/corpus/field.json 2>&1 | tail -1)
+  LOCAL=$(mktemp -d)
+  BACK=$(mktemp -d)
+  C=$(haxe $CP --run sync.tests.Seed "$LOCAL" kernel/corpus/field.json 2>&1 | tail -1)
   if [ ${#C} -ne 64 ]; then
     echo "FAIL: the seed printed no creation id"
     echo "$C" | head -3
@@ -65,18 +70,42 @@ if haxe --cpp bin/valoricd --main sync.Valoricd --class-path kernel \
   PID=$!
   sleep 2
 
-  BODY=$(curl -s "http://127.0.0.1:$PORT/c/$C" 2>&1 || true)
+  set +e
+  URL=$(bin/valoric/Client push --store "$LOCAL" --c "$C" --to 127.0.0.1:$PORT 2>&1)
+  PUSHED=$?
+  bin/valoric/Client clone --store "$BACK" --c "$C" --from 127.0.0.1:$PORT > /dev/null 2>&1
+  CLONED=$?
+  set -e
+
+  BODY=$(curl -s "$URL" 2>&1 || true)
   BOUND=$(curl -s "http://127.0.0.1:$PORT/v0/boundary" 2>&1 || true)
   MISS=$(curl -s "http://127.0.0.1:$PORT/admin" 2>&1 || true)
   # The status that used to end the process: a route that answered outside the
   # closed set threw while framing, past any handler that could reply.
   ALIVE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$PORT/c/$C" 2>&1 || true)
   kill $PID 2>/dev/null || true
-  rm -rf "$STORE"
+
+  if [ "$PUSHED" -eq 0 ] && [ "$URL" = "http://127.0.0.1:$PORT/c/$C" ]; then
+    echo "PASS: push over the socket prints the URL it just made live"
+  else
+    echo "FAIL: push did not print its live URL (exit $PUSHED)"
+    echo "$URL" | head -3
+    PASS=0
+  fi
+
+  if [ "$CLONED" -eq 0 ] && diff -r "$LOCAL/$C/ledger" "$BACK/$C/ledger" > /dev/null 2>&1; then
+    echo "PASS: clone over the socket is byte-identical to the source ledger"
+  else
+    echo "FAIL: clone did not reproduce the source ledger (exit $CLONED)"
+    diff -r "$LOCAL/$C/ledger" "$BACK/$C/ledger" 2>&1 | head -5
+    PASS=0
+  fi
+
+  rm -rf "$STORE" "$LOCAL" "$BACK"
 
   if echo "$BODY" | grep -q "data-valoric-creation=\"$C\"" && \
      echo "$BODY" | grep -q "<!doctype html>"; then
-    echo "PASS: round trip — seed / serve / fetch"
+    echo "PASS: round trip — push / serve / fetch"
   else
     echo "FAIL: round trip — expected a served creation"
     echo "$BODY" | head -5
@@ -136,9 +165,6 @@ fi
 echo
 
 echo "=== NOT PROVEN gates ==="
-echo "NOT PROVEN: valoric push / valoric clone — all five endpoints answer and"
-echo "            are gated, over a socket and through Valoricd.handle, but no"
-echo "            client drives them end to end (ship task 7)."
 echo "NOT PROVEN: concurrent connections — the server answers one at a time."
 echo "NOT PROVEN: public hosting, auth/accounts, encryption at rest,"
 echo "            multi-device concurrent push, payments."

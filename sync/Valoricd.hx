@@ -160,22 +160,10 @@ class Valoricd {
     var versions = Ledger.loadVersions(led + "/versions.jsonl");
     if (versions.length == 0)
       return new Res(404, Bytes.ofString('creation $c: not stored'));
-    var map = Store.byId(versions);
     var evs = Events.load(led + "/events.jsonl").events;
-    var ops = new Map<String, kernel.ops.Op>();
-    for (o in Ops.coalesce(evs)) ops.set(o.id, o);
-
     var want = Store.need(Store.leaves(versions), have == "" ? [] : have.split(","), versions);
     var out = new StringBuf();
-    for (h in want) {
-      var v = map.get(h);
-      if (v == null) continue;
-      var mine = [for (id in v.ops) if (ops.exists(id)) ops.get(id)];
-      var keep = new Map<Int, Bool>();
-      for (o in mine) { var i = o.from; while (i <= o.to) { keep.set(i, true); i++; } }
-      out.add(Wire.ser(new Pack(v, mine, [for (e in evs) if (keep.exists(e.i)) e])));
-      out.add("\n");
-    }
+    for (p in Store.packs(want, versions, evs)) { out.add(Wire.ser(p)); out.add("\n"); }
     return new Res(200, Bytes.ofString(out.toString()), "application/x-ndjson");
   }
 

@@ -79,6 +79,35 @@ class TestHttp {
            == "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 3\r\n\r\nwhy",
            "a refusal serializes as its status and body");
 
+    // The client's half framed and read back by the server's half, and the
+    // server's half read back by the client's. A drift between the two pairs
+    // is invisible over a loopback socket that happens to tolerate it.
+    trace("=== the client frame and the server frame are one grammar ===");
+    var post = Http.ask("POST", "/v0/send", "127.0.0.1:4640", Bytes.ofString("{\"c\":\"x\"}"));
+    assert(post.toString()
+           == "POST /v0/send HTTP/1.1\r\nHost: 127.0.0.1:4640\r\nConnection: close\r\nContent-Length: 9\r\n\r\n{\"c\":\"x\"}",
+           "a request with a body is framed in fixed header order");
+    assert(Http.ask("GET", "/v0/boundary", "h:1", null).toString()
+           == "GET /v0/boundary HTTP/1.1\r\nHost: h:1\r\nConnection: close\r\n\r\n",
+           "a request without a body writes no Content-Length");
+
+    var back = Http.read(new BytesInput(post));
+    assert(back.method == "POST" && back.path == "/v0/send" && back.body.toString() == "{\"c\":\"x\"}",
+           "the server reads back what the client framed");
+    var pull = Http.read(new BytesInput(Http.ask("GET", "/v0/pull/abc?have=p,q", "h:1", null)));
+    assert(pull.path == "/v0/pull/abc" && pull.query.get("have") == "p,q",
+           "the query survives the frame the client wrote");
+
+    var res = Http.res(new BytesInput(new Res(200, Bytes.ofString("body"), "application/json").bytes()));
+    assert(res.code == 200 && res.body.toString() == "body" && res.type == "application/json",
+           "the client reads back the status, body and type the server framed");
+    assert(Http.res(new BytesInput(new Res(404, Bytes.ofString("gone")).bytes())).code == 404,
+           "a refusal reaches the client as its status, not as an exception");
+    refuses(() -> Http.res(new BytesInput(Bytes.ofString("HTTP/1.1 200 OK\r\n\r\n"))), 400,
+            "content-length", "a response without a length is refused, never guessed at");
+    refuses(() -> Http.res(new BytesInput(Bytes.ofString("200 OK\r\nContent-Length: 0\r\n\r\n"))), 400,
+            "status line", "a response that is not HTTP/1.1 is refused");
+
     trace('');
     trace('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';

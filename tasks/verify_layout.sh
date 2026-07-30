@@ -57,7 +57,7 @@ done
 
 # 3 — Root is two entry points and the files that must sit beside them.
 # GEMINI.md and CLAUDE.md are agent-instruction files that must sit at root.
-ROOT_OK='.gitignore .gitmodules CLAUDE.md GEMINI.md README.md build.hxml status.sh verify.sh'
+ROOT_OK='.gitignore .gitmodules CLAUDE.md GEMINI.md README.md build.hxml status.sh v verify.sh'
 stray=''
 for f in $(git ls-files | grep -v '/'); do
   case " $ROOT_OK " in

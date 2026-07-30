@@ -91,7 +91,7 @@ TLS, or billing; loopback is the complete deliverable.
       exit 0, ALL GATES PASSED — wire 64/0, store 37/0, http 29/0, serve 46/0,
       layering, four round-trip legs, the bind refusal. Five unit legs and two
       shell legs falsified by name (NOTES N9).
-- [ ] 7. **Delete `sync/Push.hx`** — it POSTs to `/v0/upload`, a route that has
+- [x] 7. **Delete `sync/Push.hx`** — it POSTs to `/v0/upload`, a route that has
       never existed, and on failure writes `store/<hash>.json` in the client's
       own directory and prints `<server>/c/<hash>` as though it had pushed: an
       unservable path (N7) and a URL naming a machine it never reached. Replace,
@@ -102,6 +102,33 @@ TLS, or billing; loopback is the complete deliverable.
       re-push changes zero server bytes, unstored-head refusal surfaced,
       clone byte-identical to source file by file, sibling-push scenario
       (device 2 head-move, both branches foldable).
+      Landed 2026-07-30: `Push.hx` deleted, not extended. The transport is an
+      argument — `Client.push(store, c, call)` / `Client.clone(store, c, call)`
+      over `typedef Call = (method, target, body) -> String` — so the protocol
+      is provable with no port, the same handle/main split the server uses;
+      `Client.net(host, port)` is the module's only socket and
+      `sync/tests/TestClient.hx` passes a call that reaches `Valoricd.handle`
+      with identical bytes. **The need-set is computed by the client, never read
+      from the ack**: the server's `need` names the offered *leaves* it lacks,
+      while what must travel is every version between the two frontiers, so
+      `ack.need` on a two-commit push sends the tip whose parent the server has
+      never seen. The falsifier is a gate leg (`the span between the frontiers`),
+      not a comment. **`Store.packs` is the one pack construction**, called by
+      the server's pull and the client's push — it was duplicated inside
+      `Valoricd.pull`, and two copies would let a pulled creation and a pushed
+      one disagree while both gates stayed green. `Http` gains the mirror of the
+      pair it already had — `ask` frames a request, `res` reads a response, over
+      the same head reader, body reader and ceiling — so the client adds no
+      second HTTP; a response with no `Content-Length` is refused rather than
+      guessed at, because this peer is valoricd and always writes one. **A
+      printed URL is a claim about a machine**: `push` refuses an empty local
+      HEAD and raises the server's head refusal instead of printing, which is
+      N7's defect made unrepresentable. Gate: `sync/verify_ship.sh` exit 0,
+      ALL GATES PASSED — wire 64/0, store 37/0, http 37/0, serve 46/0,
+      client 24/0, layering, and a socket round trip that seeds a *local* store,
+      pushes to an empty server, fetches the URL the push printed, and clones
+      back into a third store byte-identically (`diff -r`). Eight mutations
+      falsified by name, all red, all restored (NOTES N10).
 - [ ] 8. **Round-trip gate.** Write `sync/verify_ship.sh` and wire it into
       root `verify.sh`: wire properties → need-set properties → idempotence
       byte-compare → sibling scenario → start `valoricd` on loopback → push
