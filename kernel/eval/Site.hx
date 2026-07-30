@@ -2,6 +2,7 @@ package kernel.eval;
 
 import kernel.eval.Eval.Rt;
 import kernel.ir.Ir;
+import kernel.ir.Ser;
 import kernel.scale.Scale;
 import kernel.scale.Scale.Style;
 
@@ -44,9 +45,11 @@ class Site {
 
   // The one node kind check the web target adds. Null when the document is
   // servable, the refusal naming the first control otherwise. Walk order is
-  // the document's own, so the refusal is stable.
-  public static function check(a: App): Null<Refusal> {
-    return walkCheck(a.root.k, a.root.id, "root");
+  // the document's own, so the refusal is stable. A runtime page carries the
+  // evaluator, so a control has something to press against and passes; a
+  // static page has none, and drawing one would be a dead control (D44).
+  public static function check(a: App, runtime: Bool = false): Null<Refusal> {
+    return runtime && live() ? null : walkCheck(a.root.k, a.root.id, "root");
   }
 
   static function walkCheck(k: NodeKind, id: NodeId, path: String): Null<Refusal> {
@@ -72,7 +75,13 @@ class Site {
 
   // The document. `creation` is the content address the page is served under;
   // it is written onto the root so a fetched page names what it came from.
-  public static function html(rt: Rt, look: Dynamic, lang: Lang, creation: String): String {
+  // When `runtime` is true, controls are accepted and the kernel.js script
+  // is embedded, making the page interactive.
+  public static function html(rt: Rt, look: Dynamic, lang: Lang, creation: String, runtime: Bool = false): String {
+    // A build that embedded no evaluator has no runtime to serve. The flag
+    // asks; the resource decides — so `runtime` never draws a control the
+    // page cannot animate.
+    var run = runtime && live();
     var b = new StringBuf();
     b.add('<!doctype html>\n<html lang="');
     b.add(esc(lang.code));
@@ -87,8 +96,18 @@ class Site {
     b.add('</title>\n<style>\n');
     b.add(css(look));
     b.add(frame());
+    if (run) b.add(runtimeCss());
     b.add('</style>\n<body>\n');
-    b.add(node(rt, rt.app.root.k, rt.app.root.id, rt.app.root.style, lang, null, 0));
+    b.add(node(rt, rt.app.root.k, rt.app.root.id, rt.app.root.style, lang, null, 0, run));
+    if (run) {
+      b.add(STATUS);
+      b.add('<script>\n');
+      b.add(kernelJs());
+      b.add('</script>\n');
+      b.add('<script>\n');
+      b.add(bootstrapJs(rt));
+      b.add('</script>\n');
+    }
     b.add('</body>\n</html>\n');
     return b.toString();
   }
@@ -139,9 +158,11 @@ class Site {
   }
 
   // One element per node. Indentation is the tree's depth so a served page
-  // reads as the document it came from.
+  // reads as the document it came from. When `runtime` is true the controls
+  // are drawn too; the element id is the node id the evaluator addresses, so
+  // identity has one home on the page rather than an attribute beside it.
   static function node(rt: Rt, k: NodeKind, id: NodeId, st: Style, lang: Lang,
-                       item: Null<Val>, d: Int): String {
+                       item: Null<Val>, d: Int, runtime: Bool = false): String {
     var pad = ind(d);
     // An id is unique in the document, so a repeated row scopes every node it
     // renders — not only the one the repeater names. The authored id still
@@ -156,7 +177,7 @@ class Site {
       case NStack(dir, gap, kids): {
         var b = new StringBuf();
         b.add('$pad<div id="$eid"${style(st, flex(dir, gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1));
+        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, runtime));
         b.add('$pad</div>\n');
         b.toString();
       }
@@ -165,7 +186,7 @@ class Site {
         b.add('$pad<div id="$eid"${style(st, flex(DV, Within))}>\n');
         for (row in items(rt, src)) {
           for (kid in ordered(kids))
-            b.add(node(rt, kid.k, kid.id, kid.style, lang, row, d + 1));
+            b.add(node(rt, kid.k, kid.id, kid.style, lang, row, d + 1, runtime));
         }
         b.add('$pad</div>\n');
         b.toString();
@@ -173,7 +194,7 @@ class Site {
       case NGrid(cols, gap, kids): {
         var b = new StringBuf();
         b.add('$pad<div id="$eid" class="g${Ir.colsName(cols)}"${style(st, grid(gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1));
+        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, runtime));
         b.add('$pad</div>\n');
         b.toString();
       }
@@ -181,9 +202,27 @@ class Site {
         var a = lang.txt.exists(id) ? lang.txt.get(id) : alt;
         '$pad<img id="$eid" src="${esc(src)}" alt="${esc(a)}"${style(st)}>\n';
       }
-      // check() refuses these before html() is reached.
-      case NButton(_, _) | NInput(_, _): "";
+      case NButton(_, _): {
+        if (!runtime) return "";
+        var label = esc(buttonLabel(rt, id, lang, item));
+        '$pad<button id="$eid"${style(st)}>$label</button>\n';
+      }
+      case NInput(cell, placeholder): {
+        if (!runtime) return "";
+        var v = Eval.cellVal(rt, cell);
+        var val = v != null ? switch v { case VStr(s): esc(s); case _: ""; } : "";
+        '$pad<input id="$eid" placeholder="${esc(placeholder)}" value="$val"${style(st)}>\n';
+      }
     }
+  }
+
+  // The label a button shows: edge-fed first, then the authored label.
+  static function buttonLabel(rt: Rt, id: NodeId, lang: Lang, item: Null<Val>): String {
+    var live = Eval.fieldSlot(rt, id, SLabel, item);
+    if (live != null) return live;
+    if (lang.txt.exists(id)) return lang.txt.get(id);
+    var held = rt.slots.get(Eval.seat(id, SLabel));
+    return held == null ? "" : held;
   }
 
   static function scoped(id: NodeId, item: Val): NodeId {
@@ -278,6 +317,67 @@ class Site {
   // number; they sit on the measure ramp (narrow 34rem, text 44rem).
   static final NARROW = "34rem";
   static final MID = "52rem";
+
+  // The evaluator, compiled for the browser and carried as resource bytes:
+  // `--resource bin/kernel.js@kernelrt` on whichever build serves pages. The
+  // runtime a creation runs on is the kernel it was made with (D86) — one
+  // evaluator, two hosts, never a second semantics written in JS.
+  static final RT_RES = "kernelrt";
+
+  // The refusal strip. Hidden until a gate writes into it, so a page that
+  // never refuses never shows a bar.
+  static final STATUS = '<div id="valoric-status" style="position:fixed;bottom:var(--space-unit);'
+    + 'left:var(--space-unit);right:var(--space-unit);padding:var(--space-micro) var(--space-inline);'
+    + 'background:var(--semantic-surface-raised);color:var(--semantic-refusal);'
+    + 'font:var(--type-mono_1);border-radius:var(--radius-s);display:none"></div>\n';
+
+  public static function live(): Bool {
+    return haxe.Resource.getString(RT_RES) != null;
+  }
+
+  static function kernelJs(): String {
+    var js = haxe.Resource.getString(RT_RES);
+    return js == null ? "" : noClose(js);
+  }
+
+  // `</script` can only stand inside a string or a regex in JS source, and the
+  // escape is legal in both — so splitting it is safe everywhere and keeps a
+  // script that talks about pages from closing the page it rides in. The
+  // evaluator emits HTML, so it carries the sequence itself.
+  static function noClose(js: String): String {
+    return StringTools.replace(js, "</script", "<\\/script");
+  }
+
+  // The document the page was folded from, handed back to the evaluator so
+  // the served DOM and the runtime start from one state rather than two. The
+  // bytes are the canonical serialization — the same thing the ledger stores
+  // and the workbench parses, so a page cannot boot a document that would
+  // refuse.
+  static function bootstrapJs(rt: Rt): String {
+    return 'window.addEventListener("load",function(){V.init(${jsStr(Ser.serializeApp(rt.app))})});\n';
+  }
+
+  // A JS string literal safe inside a <script>: JSON quoting handles the
+  // escapes, and `</` is split so the document text can never close the tag
+  // that carries it.
+  static function jsStr(s: String): String {
+    return noClose(haxe.Json.stringify(s));
+  }
+
+  // The controls a static page has no rules for. Chrome-free: a served
+  // creation wears the document's own tokens, so a button is surface, text
+  // and radius from the same pack the page already inlined.
+  static function runtimeCss(): String {
+    var b = new StringBuf();
+    b.add("button,input{font:var(--type-0);color:var(--semantic-text-primary);"
+      + "background:var(--semantic-surface-raised);border:var(--hairline-w) solid var(--semantic-hairline);"
+      + "border-radius:var(--radius-s);padding:var(--space-micro) var(--space-inline)}\n");
+    b.add("button{cursor:pointer}\n");
+    b.add("button:active{background:var(--semantic-grammar-soft)}\n");
+    b.add("input{width:100%}\n");
+    b.add("button:focus-visible,input:focus-visible{outline:var(--focus-ring);outline-offset:2px}\n");
+    return b.toString();
+  }
 
   // The served page's own frame: a reset, the text defaults, and the column
   // rules the grid classes resolve against. The page gutter is the

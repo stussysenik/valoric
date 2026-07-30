@@ -48,6 +48,24 @@ class TestSite {
     assert(no.indexOf("<button") < 0, "a refused page still drew a control");
     assert(no.indexOf('data-valoric-creation="todos"') > 0, "a refusal does not name its creation");
 
+    // The runtime page (D86): asking for one is not enough — the build must
+    // carry the evaluator as resource bytes. Both branches are proven, because
+    // which one runs is a property of the build, not of the document.
+    var run = Eval.renderPage(doc("todos"), tk, null, null, "todos", true);
+    if (kernel.eval.Site.live()) {
+      assert(run.indexOf("<button") > 0, "a runtime page drew no control");
+      assert(run.indexOf("<input") > 0, "a runtime page drew no input");
+      assert(run.indexOf("V.init(") > 0, "a runtime page carried no bootstrap");
+      assert(run.indexOf("window.V") > 0, "a runtime page carried no evaluator");
+      assert(run.indexOf("cannot be a input") < 0, "a runtime page refused its own control");
+      assert(run.indexOf('id="valoric-status"') > 0, "a runtime page carried no refusal strip");
+      // The bootstrap holds the document as one JS string literal, so nothing
+      // in the text it carries can close the tag around it.
+      assert(count(run, "</script>") == 2, "the bootstrapped document broke out of its script tag");
+    } else {
+      assert(run == no, "a build with no evaluator served a control anyway");
+    }
+
     // Refused before drawn: a document that fails the kernel's own gates is
     // served as that refusal too, through the same seam.
     assert(Eval.renderPage("{", tk, null, null, "x").indexOf("<p style=\"color:var(--semantic-refusal)\"") > 0,

@@ -453,14 +453,15 @@ class Eval {
   // comes back as its refusal rendered — never as a page with a dead control
   // standing in it.
   public static function renderPage(stateBytes: String, ?tokens: String, ?theme: String,
-                                    ?langJson: String, ?creation: String): String {
+                                    ?langJson: String, ?creation: String,
+                                    runtime: Bool = false): String {
     var look = Site.themed(tokens != null ? tokens : haxe.Resource.getString("tokens"), theme);
     var lang = Site.readLang(langJson);
     var c = creation == null ? "" : creation;
     return switch Parse.parseApp(stateBytes) {
       case PRefusal(r): Site.refused(r, look, lang, c);
-      case PApp(app): switch Site.check(app) {
-        case null: Site.html(init(app), look, lang, c);
+      case PApp(app): switch Site.check(app, runtime) {
+        case null: Site.html(init(app), look, lang, c, runtime);
         case r: Site.refused(r, look, lang, c);
       }
     };

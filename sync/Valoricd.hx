@@ -180,7 +180,10 @@ class Valoricd {
       return new Res(404, Bytes.ofString('creation $c: no serving head — push with a head to deploy'));
     var evs = Events.load(led + "/events.jsonl").events;
     var snap = Ledger.state(JsonValue.objectV(new Map()), versions, Ops.coalesce(evs), head);
-    var html = kernel.eval.Eval.renderPage(Canonical.serialize(snap.state), tokens, null, null, c);
+    // Runtime is asked for here and answered by the build: a daemon compiled
+    // with the evaluator embedded serves a creation that runs, one without it
+    // serves the same document static (D86).
+    var html = kernel.eval.Eval.renderPage(Canonical.serialize(snap.state), tokens, null, null, c, true);
     return new Res(200, Bytes.ofString(html), "text/html; charset=utf-8");
   }
 

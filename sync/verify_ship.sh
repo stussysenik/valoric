@@ -51,8 +51,10 @@ echo
 # store. The server store is never written except by the protocol, so this leg
 # proves what the unit tests cannot — the framing, the connect, and two processes.
 echo "--- round trip ---"
-if haxe --cpp bin/valoricd --main sync.Valoricd --class-path kernel \
-     --class-path . --resource ds/tokens.json@tokens > /dev/null 2>&1 && \
+if haxe --class-path kernel --main kernel.eval.Web --js bin/kernel.js > /dev/null 2>&1 && \
+   haxe --cpp bin/valoricd --main sync.Valoricd --class-path kernel \
+     --class-path . --resource ds/tokens.json@tokens \
+     --resource bin/kernel.js@kernelrt > /dev/null 2>&1 && \
    haxe --cpp bin/valoric --main sync.Client --class-path kernel \
      --class-path . > /dev/null 2>&1; then
   STORE=$(mktemp -d)

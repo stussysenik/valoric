@@ -48,6 +48,19 @@ run_test "interactions"  "tests.TestAct"
 run_test "todos"         "tests.TestTodos"
 run_test "site"          "tests.TestSite"
 
+# The runtime page (D86) is a property of the build, not of the document: the
+# same test runs again with the evaluator embedded, so both the static refusal
+# and the live control are proven by one suite.
+echo "--- runtime page ---"
+if haxe $CLASSPATH --main kernel.eval.Web --js bin/kernel.js >/dev/null 2>&1 && \
+   haxe $CLASSPATH --main tests.TestSite --interp --resource bin/kernel.js@kernelrt 2>&1; then
+  echo "PASS: runtime page"
+else
+  echo "FAIL: runtime page"
+  PASS=0
+fi
+echo
+
 # The web seam is pure, so the page it renders is the same bytes under every
 # compiler. The test prints its own length and checksum; the gate compares one
 # target's line against the other's.
