@@ -109,6 +109,23 @@ class Edit {
     return put(work, host, sibs);
   }
 
+  // A node lifted out of the tree, as a new document. Null is a refusal: the
+  // root holds the document, so removing it would leave nothing to render, and
+  // an id no stack carries is not in the tree to lift. The siblings keep the
+  // ranks they had — a gap in a fractional index is the order still, so a
+  // removal never re-writes rows it did not touch.
+  public static function remove(app: App, id: NodeId): Null<App> {
+    var work = Ir.copyApp(app);
+    if ((work.root.id : String) == (id : String)) return null;
+    var host = parentOf(work, id);
+    if (host == null) return null;
+    var sibs = kidsOf(work, host);
+    if (sibs == null) return null;
+    var kept = [for (e in sibs) if ((e.id : String) != (id : String)) e];
+    if (kept.length == sibs.length) return null;
+    return put(work, host, kept);
+  }
+
   // A new part's id: the kind's own short word, numbered only when the word is
   // already taken. An id is a handle and the kind carries the type, so `btn`
   // and then `btn2` — never a description of what the part is for.
@@ -173,7 +190,7 @@ class Edit {
     var root: Node = (app.root.id : String) == (id : String)
       ? {id: app.root.id, k: next, style: app.root.style}
       : {id: app.root.id, k: deep(app.root.k, id, next), style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
   }
 
   // The kind it becomes. A scale word is read back through the kernel's own
@@ -219,7 +236,7 @@ class Edit {
       var s = p.set(app.root.style, val);
       if (s == null) return null;
       var root: Node = {id: app.root.id, k: app.root.k, style: s};
-      return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+      return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
     }
     var hit = false;
     function walk(cur: NodeKind): NodeKind {
@@ -242,7 +259,7 @@ class Edit {
     var k = walk(app.root.k);
     if (!hit) return null;
     var root: Node = {id: app.root.id, k: k, style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
   }
 
   static function deep(cur: NodeKind, id: NodeId, k: NodeKind): NodeKind {
@@ -306,7 +323,7 @@ class Edit {
     var root: Node = {id: app.root.id, k: strip(app.root.k, id, found),
                       style: app.root.style};
     if (found.length == 0) return null;
-    return {app: {v: app.v, cells: app.cells, edges: app.edges, root: root},
+    return {app: {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock},
             entry: found[0]};
   }
 
@@ -342,7 +359,7 @@ class Edit {
     }
     var root: Node = {id: app.root.id, k: set(app.root.id, app.root.k),
                       style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root};
+    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
   }
 
   static function kidsOf(app: App, id: NodeId): Null<Array<ChildEntry>> {

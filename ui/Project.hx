@@ -431,10 +431,16 @@ class Project {
 
   // --- painting -----------------------------------------------------------
 
-  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>): Void {
+  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>, depth: Int = 0): Void {
     switch l.n.k {
       case NStack(_, _, _):
-        for (k in l.kids) paint(rt, cmds, k, sel);
+        // Container: visible rectangle showing parent boundary
+        var pad = Tok.space(Micro);
+        var alpha = 0.08 + depth * 0.04;
+        if (alpha > 0.2) alpha = 0.2;
+        cmds.push(DRect(l.x - pad, l.y - pad, l.w + pad * 2, l.h + pad * 2,
+          CRaised, CHair, RM));
+        for (k in l.kids) paint(rt, cmds, k, sel, depth + 1);
 
       case NText(_):
         cmds.push(DText(l.x, base(l.y, TrBody), textOf(rt, l.n), TrBody, CText));
@@ -450,7 +456,11 @@ class Project {
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
 
       case NEach(_, _) | NGrid(_, _, _):
-        for (k in l.kids) paint(rt, cmds, k, sel);
+        // Container: visible rectangle showing parent boundary
+        var pad = Tok.space(Micro);
+        cmds.push(DRect(l.x - pad, l.y - pad, l.w + pad * 2, l.h + pad * 2,
+          CRaised, CHair, RM));
+        for (k in l.kids) paint(rt, cmds, k, sel, depth + 1);
 
       case NImg(_, _):
         cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RM));

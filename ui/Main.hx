@@ -19,7 +19,13 @@ class Main {
       Browser.document.getElementById("errs").textContent = Std.string(errs);
     });
 
-    var src = "counter";
+    var params = new Map<String, String>();
+    var q = Browser.window.location.search;
+    if (q.length > 1) for (p in q.substr(1).split("&")) {
+      var kv = p.split("=");
+      if (kv.length == 2) params.set(kv[0], kv[1]);
+    }
+    var src = params.exists("doc") && params.get("doc") == "clock" ? "clock" : "counter";
     switch Parse.parseApp(haxe.Resource.getString(src)) {
       case PApp(app):
         #if slowrender

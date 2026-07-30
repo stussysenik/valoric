@@ -6,6 +6,9 @@ import kernel.eval.Eval;
 import kernel.events.EventKind;
 import ui.Backend;
 import ui.Cam;
+import ui.Tools;
+import ui.Tools.Tool;
+import ui.Tools.ToolState;
 import ui.Project;
 
 #if js
@@ -44,12 +47,13 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var peek: Bool;    // the device preview stands on the Logic page
   public var playing: Bool; // playback state
   public var cam: Array<Cam>; // one camera per page
+  public var tool: ToolState; // active drawing tool and its state
 }
 
 class Shell {
   public static final chrome: Array<String> = [
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
-    "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
+    "View", "Remix", "App", "Copy link", "Generate", "Fit", "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
     "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
   ];
@@ -63,7 +67,8 @@ class Shell {
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
       frame: "desktop", words: true, peek: true, playing: false,
-      cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}]
+      cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}],
+      tool: Tools.init()
     };
   }
 
@@ -77,7 +82,7 @@ class Shell {
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
-      cam: s.cam.copy()
+      cam: s.cam.copy(), tool: s.tool
     };
   }
 
@@ -157,6 +162,12 @@ class Shell {
     return n;
   }
 
+  public static function tool(s: St, t: Tool): St {
+    var n = dup(s);
+    n.tool = {tool: t, drawing: false, startX: 0, startY: 0, curX: 0, curY: 0};
+    return n;
+  }
+
   public static function pageName(p: PageKind): String {
     return switch p {
       case PDesign: "Design";
@@ -196,6 +207,8 @@ class Shell {
       case "Insert": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M8 5.5v5"/><path d="M5.5 8h5"/>';
       case "Preview": '<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M6.5 6.5l4 1.5-4 1.5z"/>';
       case "Zoom In": '<circle cx="7" cy="7" r="4.5"/><path d="M7 4.5v5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
+      case "Fit": '<rect x="3" y="3" width="10" height="10" rx="1"/><path d="M3 3l3 3"/><path d="M13 3l-3 3"/><path d="M3 13l3-3"/><path d="M13 13l-3-3"/>';
+      case "Generate": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6"/><path d="M5 8h6"/>';
       case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case _: "";
     }
@@ -312,12 +325,14 @@ class Shell {
     out.push({name: "Preview", key: "", menu: "View"});
     out.push({name: "Zoom In", key: "=", menu: "View"});
     out.push({name: "Zoom Out", key: "-", menu: "View"});
+    out.push({name: "Fit", key: "0", menu: "View"});
     out.push({name: "Insert", key: "", menu: "Edit"});
     // One entry per placeable part, off the same derivation the palette reads,
     // so a row, a menu item and a chord are three renderings of one command
     // rather than three lists that can disagree.
     for (p in kinds()) out.push({name: p.w, key: "", menu: "Edit"});
     if (hasClock) out.push({name: "Play", key: "", menu: "Page"});
+    out.push({name: "Generate", key: "g", menu: "Edit"});
     out.push({name: "Publish", key: "", menu: "File"});
     return out;
   }
@@ -363,6 +378,8 @@ class Shell {
   static var pulse0 = 0.0;
   static var t0: Float = 0;
   static var first = true;
+  static var flashCount = 0;
+  static var flashId: Null<NodeId> = null;
 
   public static function mount(d: App, appName: String, started: Float): Void {
     rt = Eval.init(d);
@@ -451,6 +468,46 @@ class Shell {
         st = n;
         buildPage();
       };
+      case "Fit": function() {
+        // Zoom to fit: center camera on selection, or fit all if none
+        if (st.sel != null) {
+          for (h in hits) {
+            if ((h.id : String) == (st.sel : String)) {
+              var i = pages.indexOf(st.page);
+              var c = st.cam[i];
+              var vw = Browser.window.innerWidth;
+              var vh = Browser.window.innerHeight;
+              // Center the selected element in the viewport
+              var cx = h.x + Std.int(h.w / 2);
+              var cy = h.y + Std.int(h.h / 2);
+              var n = dup(st);
+              n.cam = st.cam.copy();
+              // Zoom to a level that shows the element with padding
+              var zw = Std.int(h.w + Tok.space(Sections) * 4);
+              var zh = Std.int(h.h + Tok.space(Sections) * 4);
+              var zx = Std.int(vw * Cam.Z_ONE / zw);
+              var zy = Std.int(vh * Cam.Z_ONE / zh);
+              var z = Std.int(Math.min(zx, zy));
+              if (z < Cam.Z_MIN) z = Cam.Z_MIN;
+              if (z > Cam.Z_MAX) z = Cam.Z_MAX;
+              n.cam[i] = {x: Std.int(vw / 2) - Std.int(cx * z / Cam.Z_ONE),
+                          y: Std.int(vh / 2) - Std.int(cy * z / Cam.Z_ONE),
+                          z: z};
+              st = n;
+              buildPage();
+              break;
+            }
+          }
+        } else {
+          // Fit all: zoom to 100% centered
+          var i = pages.indexOf(st.page);
+          var n = dup(st);
+          n.cam = st.cam.copy();
+          n.cam[i] = {x: 0, y: 0, z: Cam.Z_ONE};
+          st = n;
+          buildPage();
+        }
+      };
       case "Insert": insert;
       case "Play": function() {
         st.playing = !st.playing;
@@ -458,6 +515,7 @@ class Shell {
         contentDirty = true;
         overlayDirty = true;
       };
+      case "Generate": generate;
       case "Publish": toggle;
       case _: throw 'command "$n" is on the table with no act';
     };
@@ -465,6 +523,32 @@ class Shell {
 
   static function key(e: js.html.KeyboardEvent): Void {
     if (e.key == "Escape" && pop != null) { close(); return; }
+    // Tool shortcuts: single key, no modifier
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+      var t = Tools.fromKey(e.key);
+      if (t != null) {
+        e.preventDefault();
+        st = tool(st, t);
+        buildPage();
+        return;
+      }
+      if (e.key == "Delete" || e.key == "Backspace") {
+        if (st.sel != null) {
+          e.preventDefault();
+          // Delete selected node
+          var doc = Edit.remove(rt.app, st.sel);
+          if (doc != null) {
+            switch ui.Hist.Doc.morph(rt, doc) {
+              case SOk(next): into(next, "delete");
+              case SRefusal(r): say(r);
+            }
+            st = select(st, null);
+            fill();
+          }
+        }
+        return;
+      }
+    }
     if (!e.metaKey) return;
     for (c in commands())
       if (c.key != "" && c.key == e.key) {
@@ -708,6 +792,7 @@ class Shell {
       t.appendChild(zoomCtl("Zoom Out"));
       t.appendChild(zoomVal());
       t.appendChild(zoomCtl("Zoom In"));
+      t.appendChild(zoomCtl("Fit"));
     }
 
     if (st.page == PLogic) t.appendChild(eye());
@@ -718,6 +803,9 @@ class Shell {
       var add = ctl("ctl cmd add", "Insert");
       add.onclick = function(e) { e.stopPropagation(); run("Insert"); };
       t.appendChild(add);
+      var gen = ctl("ctl cmd gen", "Generate");
+      gen.onclick = function(e) { e.stopPropagation(); run("Generate"); };
+      t.appendChild(gen);
     }
     if (st.page == PMotion && hasClock) {
       var play = ctl("ctl cmd play", "Play");
@@ -911,6 +999,9 @@ class Shell {
         close();
         into(next, "insert");
         st = select(st, id);
+        // Visual feedback: flash the newly placed element
+        flashCount = 12;
+        flashId = id;
       case SRefusal(r): say(r);
     }
     fill();
@@ -919,6 +1010,72 @@ class Shell {
   // The parts the grammar can hold, named the way the Layers rows name them.
   // Each row places the kind its word was derived from, through the registry —
   // the same entry the palette row and the Edit menu item read.
+  static function generate(): Void {
+    popover("gen", "gen", function() {
+      var inp: js.html.InputElement = cast Browser.document.createElement("input");
+      inp.className = "ctl cmd";
+      inp.setAttribute("type", "text");
+      inp.setAttribute("placeholder", "describe what to build…");
+      inp.style.width = "100%";
+      inp.style.marginBottom = Tok.unit() + "px";
+      pop.appendChild(inp);
+
+      var btn: js.html.ButtonElement = cast el("button", "ctl cmd");
+      btn.textContent = "Generate";
+      btn.onclick = function(_) {
+        var prompt = inp.value;
+        if (prompt == "") return;
+        btn.textContent = "Generating…";
+        btn.disabled = true;
+
+        var req = new js.html.XMLHttpRequest();
+        req.open("POST", "/api/generate", true);
+        req.setRequestHeader("Content-Type", "application/json");
+        req.onload = function() {
+          btn.textContent = "Generate";
+          btn.disabled = false;
+          if (req.status != 200) {
+            say(({gate: G1Shape, path: "", msg: "generation failed: " + req.status} : Refusal));
+            return;
+          }
+          var resp = haxe.Json.parse(req.responseText);
+          if (!resp.success) {
+            say(({gate: G1Shape, path: "", msg: "generation failed"} : Refusal));
+            return;
+          }
+          close();
+          var bytes: String = resp.document;
+          switch kernel.ir.Parse.parseApp(bytes) {
+            case PApp(doc):
+              into(Eval.init(doc), "generate");
+              rt.app = doc;
+              contentDirty = true;
+              overlayDirty = true;
+              hasClock = rt.app.clock != null;
+              name = prompt.length > 20 ? prompt.substr(0, 20) + "…" : prompt;
+              buildPage();
+            case PRefusal(r):
+              say(r);
+          }
+        };
+        req.onerror = function(_) {
+          btn.textContent = "Generate";
+          btn.disabled = false;
+          say(({gate: G1Shape, path: "", msg: "generation request failed"} : Refusal));
+        };
+        req.send(haxe.Json.stringify({prompt: prompt}));
+      };
+      pop.appendChild(btn);
+
+      var note = el("div", "gen-note");
+      note.style.marginTop = Tok.space(Inline) + "px";
+      note.style.font = "var(--type-mono_1)";
+      note.style.color = "var(--semantic-text-muted)";
+      note.textContent = "describe what you want and the generator builds it";
+      pop.appendChild(note);
+    });
+  }
+
   static function insert(): Void {
     popover("ins", "add", function() {
       for (p in kinds()) {
@@ -976,7 +1133,7 @@ class Shell {
     var t: Element = cast e.target;
     // The verb's own icon and word are inside the button, so the test is the
     // control the click landed in, never the element it landed on.
-    if (!pop.contains(t) && t.closest(".pub, .add") == null) close();
+    if (!pop.contains(t) && t.closest(".pub, .add, .gen") == null) close();
   }
 
   static function copy(): Void {
@@ -1115,6 +1272,41 @@ class Shell {
     tree();
     inspect();
     mark();
+    // Tutorial HUD: show contextual tips based on current state
+    tutorial();
+  }
+
+  static function tutorial(): Void {
+    var hud = Browser.document.getElementById("hud");
+    if (hud == null) return;
+    var tip = "";
+    if (rt.app.root.k == null) {
+      tip = "Press Generate (⌘G) to create an app from a description";
+    } else if (st.sel == null) {
+      tip = "Click an element to select it, or Insert (⌘I) to add a new part";
+    } else {
+      var n = null;
+      for (x in Project.order(rt.app)) if ((x.id : String) == (st.sel : String)) { n = x; break; }
+      if (n != null) {
+        switch n.k {
+          case NStack(_, _, kids):
+            tip = kids.length == 0 ? "Insert a part inside this container" : "Drag to reorder, or Insert to add";
+          case NText(_):
+            tip = "Edit text in the Inspector panel on the right";
+          case NButton(_, _):
+            tip = "Press to trigger its action, or edit in Inspector";
+          case NInput(_, _):
+            tip = "Type to write to its cell, or edit placeholder in Inspector";
+          case NEach(_, _):
+            tip = "Repeats its children for each item in the list";
+          case NGrid(_, _, _):
+            tip = "Arranges children in a grid layout";
+          case NImg(_, _):
+            tip = "Shows an image with its description";
+        }
+      }
+    }
+    hud.textContent = tip;
   }
 
   static function tree(): Void {
@@ -1294,6 +1486,23 @@ class Shell {
             // crossed the threshold shows the selection, not a dragged copy.
             var ghost = (dragNode != null && dragNode.moved) ? dragNode : null;
             var over = Project.overlay(rt, hits, st.sel, ghost, w, h, back.measure);
+            // Flash effect for newly placed elements
+            if (flashCount > 0 && flashId != null) {
+              for (h in hits) {
+                if ((h.id : String) == (flashId : String)) {
+                  var alpha = flashCount / 12.0;
+                  if (alpha > 1.0) alpha = 1.0;
+                  // Add a bright flash overlay
+                  over.cmds.push(DAlpha(alpha > 0.5));
+                  over.cmds.push(DRect(h.x, h.y, h.w, h.h, CAlive, null, RM));
+                  over.cmds.push(DAlpha(false));
+                  break;
+                }
+              }
+              flashCount--;
+              if (flashCount == 0) flashId = null;
+              overlayDirty = true;
+            }
             back.submit(cachedFrame, over);
             // The camera projects the scene onto the viewport: the offset is
             // where the scene origin sits on the page, and the zoom is the
