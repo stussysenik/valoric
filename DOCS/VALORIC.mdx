@@ -195,6 +195,54 @@ Closed 2026-07-26: **D1** promoted (Haxe everywhere) · **reference pin** done (
 8. **The super-app cluster (D37–D43, 2026-07-27)** — extensibility (Rhino/Grasshopper clusters: user nodes = named IR subgraphs, D37) · keyboard-first rebindable commands (palette, ⌘1–9, which-key; D38, specced into `workspace` tasks 10.1–10.5) · kanban agentic board (D39) · everything-is-a-block + editorial margins (D40, **agreed**, in CLAUDE.md §Face Law) · adoption positioning + instrument-class demo corpus (D41) · payment/store/CMS/wiki profile seams (D42) · deep observability + cost-per-km law (D43). Scholar pass done — three READINGS sections landed (extensibility & composition, keyboard-first, blocks & instruments). Open: user promotes/vetoes D37–D39/D41–D43; the D37 cluster spec waits on the Logic-page teacher session; D42 builds stay sequenced behind `studio`/`ship` per the do-not-overbuild consequence.
 9. **Factory throughput (D29)** — the 2026-07-27 unattended run committed 12 units (`db0cf9f`→`e1ac2bc`, `workspace` 2.1–4.3) then lost 8h07m inside one `claude -p` parked on API backoff while `night.sh` reported healthy. The loop was sound; the runner had no clock of its own. `tasks/night.sh` now runs each unit under a `MAX_MIN` wall clock and kills at the wall — context is on disk, so a killed unit costs one turn. Watch window is zellij by default (`tasks/night.kdl`). Machine migration runbook in `DOCS/HANDOFF.md`.
 
+## 14 · The Compiler Thesis (2026-07-30)
+
+Valoric is not a code generator. It is a **compiler** — a system that transforms intent (natural language, design decisions, user requirements) into running applications through a typed intermediate representation. The grammar chooses widgets, elements, renders, layout trees, and compositions. The IR is the meta-programming layer.
+
+**Immediate revenue: generative web builder for small businesses.** Compete with v0, Lovable, Claude Code, MagicPatterns — but cheaper, BYOK (bring your own key), and the output is not throwaway code. It is a running app on the substrate. Restaurants, comic shops, bookstores, portfolios — the long tail of "I need a website" becomes the wedge.
+
+**The DaVinci Resolve ambition: centralize the paradigm.** Figma + Framer + Rive + Origami in one tool. WebGPU/OpenGL/Metal. Everything we know about graphics, composition, animation, and interaction — put together. Not because we invented it, but because the IR makes assembly additive where competitors need rewrites.
+
+**Performance is non-negotiable.** The tool must feel instant. No lag, no waiting. The kernel's ≤5ms pulse bound is the law. Every action — drawing a rectangle, dragging a node, generating a page — must complete in under 100ms. The substrate is the product, and the product is the substrate.
+
+**Meta-programming through the IR.** Scriptability is not a feature; it is the architecture. The IR is the scripting language. Users compose new capability from typed nodes (D37's clusters). The golem proposes; the grammar disposes. Every proposal faces the same two gates.
+
+## 15 · Act Zero: The Generative Web Builder (2026-07-30)
+
+Before the steel thread ships, before the studio, before the hypertime — **act zero is revenue**. The generative web builder is the fastest path to dollars.
+
+**What it is:** a hosted service where a user describes what they want (a restaurant site, a portfolio, a shop), the golem emits IR, the kernel compiles it to a running page, and the user pays $40/mo to keep it live. BYOK — users bring their own LLM keys (Cerebras, OpenAI, Anthropic), we charge for the substrate.
+
+**Why it works:**
+1. The IR already exists (gate-green, 62/0 types, 117/0 parse, 77/0 eval).
+2. The web seam exists (Site.hx serves self-contained HTML, cpp==js byte parity).
+3. The golem exists (10/10 valid generation, 0 copied, avg 21973ms).
+4. The ledger exists (append-only, infinite history, undo/redo/replay).
+5. The sync server exists (push/clone, round-trip green).
+
+**What's missing:**
+1. **The runtime in the served page** (D86 — dynamism). Controls must act. Buttons must press. Inputs must edit. The kernel's JS evaluator must be embedded in the served HTML.
+2. **A richer corpus** — restaurant, portfolio, shop, blog templates as IR documents.
+3. **The interview front door** (D81) — a conversational UI that guides the user from "I need a website" to a running app in one session.
+
+**Sequencing:**
+- Week 1: Build the runtime (kernel.js embedded in served pages, DOM event delegation, patch-and-redraw).
+- Week 2: Build the corpus (5 templates: restaurant, portfolio, shop, blog, landing page).
+- Week 3: Build the interview (conversational UI, golem integration, live preview).
+- Week 4: Launch. $40/mo, BYOK, no credits.
+
+**The promise:** "You cannot be billed for a failure — failures are unrepresentable." The golem proposes; the grammar disposes. Every proposal faces the same two gates. A failed generation cannot exist and cannot be billed.
+
+## 16 · The Factory is Autonomous (2026-07-30)
+
+The factory operates on its own. CLAUDE.md is the contract. The executor is fungible. The model is a dial. The records are the legendarium.
+
+**The 150k budget is the constraint.** Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
+
+**Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts.
+
+**The loop is the product.** Generation → Gate → Refusal → Repair → Accept. The user sees every step. The ledger records every attempt. The kintsugi (golden seam) of each repair is visible in the version DAG.
+
 ## 13 · Dogfood — the learning app (`~/Desktop/haxe-freecodecamp-exercism`, 2026-07-28)
 
 A sibling project, built **by hand in Haxe outside Valoric**, whose job is to be the app Valoric should one day emit: type any topic → LLM-generated interactive course (flashcards/cloze/MCQ, freeCodeCamp × Exercism × Execute Program × NotebookLM) → spaced repetition and stats. Two-way bet: building it the hard way reveals what the substrate must absorb; Valoric's laws discipline how it gets built. Specs live in that repo's `openspec/changes/add-v1-generate-study-loop/`.

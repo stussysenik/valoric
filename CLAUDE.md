@@ -6,6 +6,45 @@
 - Then review `tasks/lessons.md` and `DOCS/DECISIONS.md` statuses before proposing anything.
 - **`DOCS/FACTORY.md` is the operating manual** — roles, the loop, the six records and how they interlock, the provenance trace, gate rules, and where non-engineering roles attach. This file is the law (what must be true); FACTORY.md is the mechanism (how it is executed and verified). Where they disagree, this file wins and FACTORY.md is the bug.
 
+## The Factory is the Team — the ultimate abstraction
+
+CLAUDE.md + the automated factory **replaces iterations of staff-level output**. One document and one factory give anyone — a PM, a designer, a solo founder — the ability to build what teams of MTs would produce. The factory is not a tool that assists a team; the factory **is** the team.
+
+**Product thinking and design thinking operate through this document.** A PM reads CLAUDE.md and directs the factory. A designer reviews gates and promotes decisions. A dev implements specs. The roles are the same; the headcount is one. The .md corpus is the org chart, the standup, the sprint board, and the retrospective — all at once.
+
+**Distributed on local machines.** Every machine that has this repo has the working parts. No server dependency, no SaaS gate, no team coordination overhead. The factory runs locally, produces gate-verified output, and the user reviews and commits. The distribution is the repo itself.
+
+**Highest optimization gains first.** Express exactly what we want. The factory chooses the highest-leverage work — the change that buys the most product per unit of spend. Every session asks: "what is the single change that moves the most needles?" and does that one. No filler, no scaffolding, no work that serves no demo.
+
+**The abstraction compounds.** Each decision recorded, each gate passed, each spec written makes the next session cheaper. The factory learns from its own refusals (kintsugi). The corpus grows. The team gets better — not because people improved, but because the document improved.
+
+## Compiler Law — Valoric is a compiler, not a generator
+
+Valoric transforms intent into running applications through a typed IR. The grammar chooses widgets, elements, renders, layout trees, and compositions. The IR is the meta-programming layer. Every proposal faces the same two gates. A failed generation cannot exist and cannot be billed.
+
+**The substrate is the product.** Performance is non-negotiable. The kernel's ≤5ms pulse bound is the law. Every action must complete in under 100ms. No lag, no waiting.
+
+**Immediate revenue: generative web builder.** Compete with v0/Lovable/Claude Code/MagicPatterns for small business websites. BYOK model — users bring their own LLM keys, we charge for the substrate. Restaurants, comic shops, bookstores, portfolios.
+
+**The DaVinci Resolve ambition.** Centralize the paradigm. Figma + Framer + Rive + Origami in one tool. WebGPU/OpenGL/Metal. Everything we know about graphics, composition, animation, and interaction — put together.
+
+## Factory Priorities — autonomous operation, highest-leverage first
+
+The factory operates on its own. The 150k budget is the constraint. Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
+
+**Highest optimization gains first.** Express exactly what we want. The factory chooses the highest-leverage work — the change that buys the most product per unit of spend. Every session asks: "what is the single change that moves the most needles?" and does that one. No filler, no scaffolding, no work that serves no demo.
+
+**Priority order (2026-07-30):**
+1. **Act Zero: Generative web builder** — runtime in served pages (D86), richer corpus (5 templates), interview front door (D81). Week 1-4.
+2. **Drawing tools** — select, rect, ellipse, text, frame, pen. Keyboard shortcuts (V, R, O, T, F, P, Del). Infinite canvas with clear inside/outside distinction.
+3. **Animation system** — keyframes, easing, springs. Motion page. Timeline scrubber.
+4. **Studio** — project store, per-project preview, durable generation, hypertime (D32), deploy.
+5. **Steel thread** — end-to-end: create → edit → sync → deploy → live URL.
+
+**Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts.
+
+**The loop is the product.** Generation → Gate → Refusal → Repair → Accept. The user sees every step. The ledger records every attempt. The kintsugi (golden seam) of each repair is visible in the version DAG.
+
 ## Spec-Driven Workflow
 
 One project = many specs. Each subsystem gets exactly one spec. Specs are the source of truth — the codebase is a projection of them.
@@ -136,11 +175,12 @@ Names are law. Every name must be as short as possible without losing meaning. T
 
 ## Tooling & Layout (build law)
 
-Two languages, split by category. D1 ("Haxe for everything") binds the tooling as well as the product — a third language reaching for a familiar library is how a stack silently becomes four.
+Three languages, split by category. D1 ("Haxe for everything") binds the product kernel — a fourth language reaching for a familiar library is how a stack silently becomes five. But the factory's scripting surface admits Ruby for product/PM/design thinking, because the team that operates this document needs a language they already know.
 
 - **`sh` orchestrates**: run a thing, check its exit code, sequence gates. No data structures. Anything that must run when the build is broken stays here.
 - **Haxe computes**: anything reading the project's own data — state, tokens, specs, records. Same compiler as the product, so a tool is typechecked, not trusted. `haxe -cp tasks --run <Tool>` needs no build step (~0.1s).
-- **No third language.** Not Python, not Lua, not Node. Reaching for one means the job was miscategorised. `ui/tests/audit.py` is the single recorded exception, named and dated in `tasks/verify_layout.sh`, with its Haxe port an open task; adding to that list requires a decision, not a commit.
+- **Ruby scripts product thinking**: PM-facing tools, design-thinking helpers, distribution scripts, and anything a non-engineer team member would write to operate the factory. Ruby is the language of the team that reads this document — expressive, readable, zero ceremony. `ruby tasks/<tool>.rb` for product queries, design audits, corpus analysis, and distribution helpers. Ruby does not touch the kernel, the canvas, or the ledger — it operates the factory, never the product.
+- **No other languages.** Not Python, not Lua, not Node. Reaching for one means the job was miscategorised. `ui/tests/audit.py` is the single recorded exception, named and dated in `tasks/verify_layout.sh`, with its Haxe port an open task; adding to that list requires a decision, not a commit.
 
 Folder convention, enforced by `tasks/verify_layout.sh` in `verify.sh`:
 
@@ -167,11 +207,11 @@ Send the finished thought, not the road to it. Thinking happens before the reply
 - No option menus, no closing offer. A question is one fork with the recommendation named.
 - **Answer first, act second**: the reply states what will be done; tool calls follow it, never precede it.
 
-## Context Budget — land the unit before the wall (user direction 2026-07-29)
+## Context Budget — 150k is the hard ceiling (user direction 2026-07-30)
 
-200k is the working ceiling. A session that hits it mid-task loses the reasoning
-and leaves the tree in a state the next session has to reverse-engineer, which
-costs more than the work saved.
+150k is the upper limit. Anything above that is expensive transformer overhead that buys no distance. The architecture is the constraint — not the model, not the provider, but the budget. We are reliant on transformer architecture, and it is pretty clear that anything above 150k is kind of expensive to be honest. So we don't fight it. We work within it.
+
+A session that hits the wall mid-task loses the reasoning and leaves the tree in a state the next session has to reverse-engineer, which costs more than the work saved.
 
 - **Size the unit to the budget, not the budget to the unit.** Pick the largest
   increment that can be implemented, proven and *recorded* well inside the
@@ -180,11 +220,12 @@ costs more than the work saved.
   checked, its NOTES.md handoff written, `tasks/state.json` updated and one
   `tasks/session.log` line — in that order, with budget left to do it.
 - **The handoff is the deliverable when the wall is near.** At roughly 70% of the
-  ceiling, stop opening new files: finish the proof you have, write the records,
+  ceiling (~105k), stop opening new files: finish the proof you have, write the records,
   and name the next task by number in NOTES.md. Conversation history is assumed
   lost; disk is the only memory (`tasks/loop.md`).
 - **A NOTES.md handoff names the next task, its file, and any question it
   inherits.** "Next unit: task 4" with no pointer is not a handoff.
+- **Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts. The 150k budget is not a limitation — it is the discipline that forces surgical precision.
 
 ## Multi-Agent Tandem (user direction 2026-07-30)
 
@@ -393,5 +434,16 @@ its name stops describing its contents and the log stops being the record.
   only as a fast-forward of already-green night commits. A merge that would
   change `main`'s tree beyond that is the user's act.
 
-## Model Usage Restrictions
-- **Fable 5:** Fable 5 should always be only used as the planner, never as the agent.
+## DeepSeek V4 Flash Contract
+
+This model has its own working pattern. Lean into it.
+
+- **Think in commands, not prose.** Every reply that opens with reasoning instead of a tool call is a wasted thought. The thinking trace is for branching/revising — never for narrating what the tool call already shows.
+- **Compile is the unit of feedback.** `haxe --interp` is ~0.1s, `--js` ~1s. Run early, run often. The output tells you what to do next faster than re-reading the source.
+- **Know the workflow by shape, not by reading every file.** The factory pattern is fixed: state → dispatcher → one change → tasks.md → implement → test → gate → record. Muscle memory over ceremony.
+- **JIT for iteration, AOT for gates, JS for visual.** `--interp` proves logic in 100ms. `--cpp` proves the full target. `--js bin/canvas.js` builds the running workbench. Know which one to reach for and just do it.
+- **A one-liner beats a paragraph.** `haxe -cp kernel --run tests.Fix 2>&1 | tail -3` is the answer. If the question is "does it compile" the answer is `haxe ... --main X --interp` and reading the exit code.
+- **Ten files read is ten files too many if the grep knows the pattern.** `grep -n "clock" ui/Shell.hx` finds the Play handler. `grep -rn "structInit\|{v:" ui/Edit.hx` finds the defect. Read surgically.
+- **The product lives in bin/, not in openspec/.** Build it, serve it, ship it. Everything else supports that loop.
+- **The gates are the loss function.** A unit ends when `haxe --main TestX --interp` exits 0 and the gate script exits 0. Everything else is intermediate state.
+- **No self-narration.** The user sees tool calls and results. They don't need the thinking between them explained. Act, then state the result in one line.

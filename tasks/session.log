@@ -8,3 +8,4 @@
 2026-07-30T14:05+0200 TEACHER D93 executor contract, D94 blog-post; VALORIC.mdx §9, CLAUDE.md Executor Contract, state.json parked
 2026-07-30T14:07+0200 TEACHER D95 legendarium garden law; CLAUDE.md §The Garden, garden gate queued as unit 2d
 2026-07-30T14:30+02:00 STUDENT ship task 7 landed — Client.hx push/clone, Push.hx deleted, Store.packs extracted, Http.ask/res/split added, verify_ship.sh round trip; all unit tests green (client 24/0, http 37/0, serve 46/0)
+2026-07-30T21:41+0200 STUDENT D86 served runtime closed — Site runtime flag + kernelrt resource, Web.hx by-id, </script escape, Edit.remove; TestSite 38/0 static 44/0 live, verify_ircore green
