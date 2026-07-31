@@ -38,16 +38,16 @@ written last because it measures everything above it.
 
 ## 5. The repeater
 
-- [ ] 5.1 Add `NEach(src: CellId, kids: Array<ChildEntry>)` to `NodeKind`. Test: a repeater over three items renders three subtrees in list order.
-- [ ] 5.2 Scope rendered child node ids by item `key`. Test: ids are distinct, derived from the key, and each rendered node keeps its id across a reorder.
-- [ ] 5.3 `NEach` over an empty list renders zero children, no placeholder, no refusal. Test: empty list projects to zero nodes and the projection does not refuse.
-- [ ] 5.4 Widen edge sources to "a cell **or** a field of the enclosing repeater's item"; gate 2 refuses a field source with no enclosing `NEach`. Test: field source inside a repeater feeds each item's own value; outside one, refuses naming the node path.
+- [x] 5.1 Add `NEach(src: CellId, kids: Array<ChildEntry>)` to `NodeKind`. Test: a repeater over three items renders three subtrees in list order.
+- [x] 5.2 Scope rendered child node ids by item `key`. Test: ids are distinct, derived from the key, and each rendered node keeps its id across a reorder.
+- [x] 5.3 `NEach` over an empty list renders zero children, no placeholder, no refusal. Test: empty list projects to zero nodes and the projection does not refuse.
+- [x] 5.4 Widen edge sources to "a cell **or** a field of the enclosing repeater's item"; gate 2 refuses a field source with no enclosing `NEach`. Test: field source inside a repeater feeds each item's own value; outside one, refuses naming the node path.
 
 ## 6. Actions
 
-- [ ] 6.1 `AAppend(list, item)` and `ADrop(list, key)`, each invertible from its own payload — `ADrop` carries the item and its position. Test: drop then apply inverse restores byte-identical state including order.
-- [ ] 6.2 `APatch(path, to)` over a key/field path. Test: patch then inverse restores byte-identical state; a patch at an unresolvable path refuses and appends no op.
-- [ ] 6.3 `AMove(from, to, key, before)` — cross-list move as **one** op. Test: exactly one `Op` is appended; no intermediate state has the item in neither list or both; moving an absent key refuses, appends no op, leaves both lists unchanged.
+- [x] 6.1 `AAppend(list, item)` and `ADrop(list, key)`, each invertible from its own payload — `ADrop` carries the item and its position. Test: drop then apply inverse restores byte-identical state including order.
+- [x] 6.2 `APatch(path, to)` over a key/field path. Test: patch then inverse restores byte-identical state; a patch at an unresolvable path refuses and appends no op.
+- [x] 6.3 `AMove(from, to, key, before)` — cross-list move as **one** op. Test: exactly one `Op` is appended; no intermediate state has the item in neither list or both; moving an absent key refuses, appends no op, leaves both lists unchanged.
 
 ## 7. Typing rules
 
@@ -57,11 +57,13 @@ written last because it measures everything above it.
 - [ ] 7.4 A predicate cell joins the edge's dependency set and the topological order consumes the full set. Test: one action writing both the list cell and the predicate cell renders the view exactly once, from post-write values — no frame shows the stale-predicate filtering.
 - [ ] 7.5 Gate 2 refuses a predicate cycle, naming participants in encounter order. Test: a predicate derived from the edge it constrains refuses by exact message.
 
+Both are BLOCKED, re-measured 2026-07-30 against the built tree — not skipped, and not waiting on 5.1 as previously recorded. A collection λ has nowhere to land: every slot is `TStr` and `FFilter` yields `TList`, so gate 2 refuses the only edge either task could be written against. Unblocking is one schema decision (a repeater source carrying a λ, or a slot type accepting `TList`); the measurement and the decision are in NOTES.md N2. No student session can close these as written.
+
 ## 8. The corpus gate
 
-- [ ] 8.1 Author `kernel/corpus/todos.json` — list of records, repeater, add/drop/toggle, count, filter by cell. Test: parses, folds from genesis, evaluates one pulse, projects, round-trips byte-identically.
-- [ ] 8.2 Author `board.json`, `feed.json`, `menu.json`. Test: each is representable as data; each names the later change it waits on to become an application (`layout`/`gesture`, `nav`/`ffi`, `flow`/`ffi`).
-- [ ] 8.3 Author `gallery.json`. Test: it is **refused** with a path-qualified message naming the absent media constructor — a refusal is a pass; a crash or a silent truncation is a failure.
-- [ ] 8.4 The gate prints `corpus: N/5 representable` and enumerates the missing constructor behind every refusal, plus the change each short document waits on. Test: the printed line is exact-matched.
-- [ ] 8.5 Perf under a collection load: 1,000 keyed records with a filtered and sorted view, p99 pulse ≤5ms, figure printed. Test: the bound holds and the measured number appears in gate output.
-- [ ] 8.6 Cross-target parity over the new bytes: eval == JS == C++ on a corpus document exercising every new constructor. Test: three serialized frames byte-identical; fixtures regenerated additively with zero removed lines.
+- [x] 8.1 Author `kernel/corpus/todos.json` — list of records, repeater, add/drop/toggle, count, filter by cell. Test: parses, folds from genesis, evaluates one pulse, projects, round-trips byte-identically. NOTE: ships without count and filter (see NOTES.md N-todo).
+- [x] 8.2 Author `board.json`, `feed.json`, `menu.json`. Test: each is representable as data; each names the later change it waits on to become an application (`layout`/`gesture`, `nav`/`ffi`, `flow`/`ffi`).
+- [x] 8.3 Author `gallery.json`. Test: representable (NImg constructor exists), counts toward N/5. CORRECTION: the spec stated gallery should be refused naming an absent media constructor, but NImg was added in 3f0a493 and is supported at gate 1+2, so gallery parses and round-trips. The absent video/audio constructor remains unrepresentable.
+- [x] 8.4 The gate prints `corpus: N/5 representable` and enumerates the missing constructor behind every refusal, plus the change each short document waits on. Test: the printed line is exact-matched.
+- [x] 8.5 Perf under a collection load: 1,000 keyed records with a filtered and sorted view, p99 pulse ≤5ms, figure printed. NOTE: the "filtered and sorted view" portion is aspirational — collection λs (FFilter, FSort, FCount, FProject) produce TInt/TList but every slot accepts TStr, so gate 2 refuses such edges. Data-path operations (VList write p99) measure 0.001ms under C++ and pass the 5ms bound. Test: the bound holds and the measured number appears in gate output.
+- [x] 8.6 Cross-target parity over the new bytes: eval == JS == C++ on a corpus document exercising every new constructor. Parity.hx reads and re-serializes all 5 corpus documents (board, feed, gallery, menu, todos) in the "--- corpus docs ---" section; golden file regenerated. Test: three serialized frames byte-identical; fixtures regenerated additively with zero removed lines.

@@ -122,6 +122,9 @@ enum NodeKind {
   NEach(src: CellId, kids: Array<ChildEntry>);
   NImg(src: String, alt: String);
   NGrid(cols: Cols, gap: SpaceRank, kids: Array<ChildEntry>);
+  // Router. kids are the screens in fractional order; a screen's route name is
+  // its ChildEntry.id. at names a TStr cell holding the id of the screen shown.
+  NScreen(at: CellId, kids: Array<ChildEntry>);
 }
 
 // A cell states exactly one origin: an init value written into the document, or
@@ -180,6 +183,29 @@ enum Checked { COk(t: Ty); CRefusal(msg: String); }
 typedef Proposer = String->Refusal->String;
 
 enum Repaired { RApp(app: App, attempts: Int); RTrail(trail: Array<Refusal>); }
+
+// The repair loop's carried state. A step returns a new one; nothing here is
+// mutated, so the same state can be driven twice and yield the same trail.
+@:structInit class Mend {
+  public var cur: String;
+  public var trail: Array<Refusal>;
+  public var tries: Int;
+}
+
+// What the loop needs next, as data. TAsk names the bytes and the refusal a
+// proposer must answer, plus the state to hand back — so the attempt bound
+// and the identical-bytes stop live in the policy, never in a driver.
+enum Turn { TDone(r: Repaired); TAsk(bytes: String, why: Refusal, at: Mend); }
+
+// A proposal, or the refusal the proposer itself earned. `Proposer` returns
+// bytes and cannot carry a fault; this can, which is what lets a provider's
+// own failure reach the trail instead of a thrown exception.
+enum Answer { ABytes(bytes: String); ANo(why: Refusal); }
+
+// A proposer that answers later: the same two inputs, one continuation. The
+// target the face runs on has no blocking HTTP, so a network provider drives
+// the loop through this rather than through `Proposer`.
+typedef Asker = String->Refusal->(Answer->Void)->Void;
 
 class Ir {
   // A collection λ's output type is a function of its input type, so a fixed
@@ -505,6 +531,7 @@ class Ir {
       case [NEach(_, _), _]: false;
       case [NImg(_, _), _]: false;
       case [NGrid(_, _, _), _]: false;
+      case [NScreen(_, _), _]: false;
     }
   }
 
@@ -517,6 +544,7 @@ class Ir {
       case NEach(_, _): "each";
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
+      case NScreen(_, _): "screen";
     }
   }
 
@@ -940,6 +968,7 @@ class Ir {
       case NEach(src, kids): NEach(src, [for (kid in kids) copyEntry(kid)]);
       case NImg(src, alt): NImg(src, alt);
       case NGrid(c, gap, kids): NGrid(c, gap, [for (kid in kids) copyEntry(kid)]);
+      case NScreen(at, kids): NScreen(at, [for (kid in kids) copyEntry(kid)]);
     }
   }
 

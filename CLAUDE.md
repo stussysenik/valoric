@@ -28,6 +28,67 @@ Valoric transforms intent into running applications through a typed IR. The gram
 
 **The DaVinci Resolve ambition.** Centralize the paradigm. Figma + Framer + Rive + Origami in one tool. WebGPU/OpenGL/Metal. Everything we know about graphics, composition, animation, and interaction — put together.
 
+## Primitive Law — the modern AST framework (D107/D108/D109)
+
+**This is the AST framework, the compiler, and the kernel — and the metaprogramming
+is rich exactly because the primitives are few.** Richness is a *consequence* of
+smallness, never a trade against it: seven `NodeKind` constructors, seven
+`ActionData` constructors, one closed ~100-word lexicon (D53) and `state =
+fold(ledger)` compose into more than any wide API would, because a small total
+algebra can be walked exhaustively, rewritten mechanically, and rendered many ways.
+Every widening of the primitive set is a withdrawal from that account and must be
+argued as one.
+
+- **The IR is timeless; every frontend stack is a compilation target** (D108).
+  React, Svelte and Vue are *rows in `Target.registry()`*, not languages the product
+  is written in. TypeScript is a backend of this compiler. **No kernel type may exist
+  because a target made it convenient** — the detector is `Emit`'s exhaustive match
+  with no default branch, so a constructor no other target can walk is a compile
+  error, not an opinion. Never add a kernel type in the same change as the target
+  that wanted it.
+- **The taste is studied, not invented.** Lisp (homoiconicity, the macro layer),
+  Smalltalk (image-based liveness), Io (message-passing minimalism), Pascal
+  (structure), Perl (text as a first-class medium) each solved one structural problem
+  cleanly. The grounding canon's "study before asserting" applies: cite the
+  mechanism, never the vibe.
+- **The graph is a rendering, never a second source** (D107). n8n, xyflow, Retool
+  and mermaid are one shape — typed graph + renderer + executor — and differ only in
+  which organ they expose. Valoric holds all three and is the only one where the
+  graph is *not* the source of truth. A node surface reads `Project.flow(rt)` and
+  dispatches the **same named commands** the inspector does; a graph that authors
+  through its own path is a parallel editor with its own bugs (D45, one statechart).
+  Neither library is ever imported (D1) — re-derived or absent.
+- **The same pattern from the data side names a real gap** (D110). refine (a fixed
+  data-provider interface, many renderings) and directus (schema as source of truth,
+  app derived from it) are the data instance of the graph pattern above. Valoric's IR
+  describes structure, logic and presentation but has **no typed description of an
+  external data source**, so every corpus archetype carries its data inline. Nothing
+  is scheduled by this — act zero comes first — but when it is built it is a provider
+  *interface* with three entries at once (D100's rule), never one vendor, because a
+  vendor's pagination shape leaking into the IR is D108's exact failure.
+- **The corpus pre-solves human notions, from public territory only** (D109).
+  `kernel/corpus/` archetypes are structural claims about what parts an application
+  has, distilled from observable convention, published standards, and our own
+  accepted output — never a competitor's corpus or a customer's private data. Every
+  entry names its provenance or it does not ship. An archetype served unmodified has
+  become a theme, which the Face Law refuses.
+
+- **One registry, four fields — everything knows about everything** (D111/D112).
+  A feature, its lexicon word, its instrument (D77) and its rendering are **one
+  registry entry**, never four lists that drift. A feature is complete when all four
+  are populated. The detector is D53's sgrep test widened: a bare-word query returns
+  the concept, its command, its instrument *and* its view — an entry missing a field
+  is a feature invisible to the palette, and that invisibility is the gate output.
+  The **HUD is that registry's index made visible** (D38's palette widened from
+  commands to the whole system), so it renders and navigates but **never authors** —
+  acting still goes through the named command (D45, one statechart). It is achromatic
+  chrome and the 10 of 60/30/10; a HUD that shows everything is where D80's
+  distillation law dies quietest.
+
+**"Timeless" is not a gate and must never be written as one.** Its enforceable
+residue is exactly three things: the lexicon stays closed, `Emit` stays exhaustive
+without a default branch, and no kernel type ships beside the target that wanted it.
+
 ## Factory Priorities — autonomous operation, highest-leverage first
 
 The factory operates on its own. The 150k budget is the constraint. Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
@@ -162,6 +223,41 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - **Capitalization encodes category**: `PascalCase` for types/enums (`SpaceRank`, `NodeKind`), `UPPER` for constants (`MAX_DEPTH`), `lowercase` for IDs/values/binds (`inc`, `cnt`, `face`, `.done`), `lowercase` for kinds (`txt`, `btn`). The case tells you what it is before you read it.
 - When adding a new name, ask: "would another programmer type this from memory?" If not, it's too long.
 - **Everything is sgrep by default (D53)**: names come from one closed, flat, atomic lexicon — Tachyons-scale stylesheet vocabulary, Swift-scale keyword count (~100 words, memorizable). The acceptance test is the grep: a name is legal only if a single bare-word `sg`/`rg` query returns exactly the concept and all its uses — no synonyms, no compounds that split under search, no substring collisions. A new word enters the lexicon by decision (a registry, like script names), never per feature.
+
+## Instrument-First — build the BTS transparent (D77, build law)
+
+**A feature is proven by the instrument that reveals it.** The Qt Creator / Blender
+paradigm: the devtool is built with the thing, not after it. A GPU backend ships with
+its frame debugger, the IR with its graph view, the ledger with its inspector, the
+frame loop with its timing pane. The instrument that makes a subsystem observable is
+part of that subsystem — an unobservable feature is an unfinished one.
+
+This inverts D44 and is the stronger direction: D44 says *what is shown works*;
+D77 says *what works is shown*. It is also the precondition of the totality law
+below — you may only claim every intermediate state is valid if you can see every
+intermediate state.
+
+**The instrument earns its keep by being the gate.** The cheap reading, and the one
+to build to until the user rules otherwise (Q10): an inspector's dump is what its
+gate asserts on — `ui/tests/golden/frame.txt` is already exactly this shape. Under
+that reading the tool is not extra work, it is the verification made visible, and
+cost-per-km (D43) holds. An inspector built *beside* a gate rather than *as* one is
+chrome, and pays D43's price for observability that may never be read.
+
+**Machine-upward (D75).** Computation scales; memory access is the ceiling. Design
+starts at the memory layout, the bandwidth, and the thread the code runs on, and the
+UI/UX is derived downstream of it — not designed first and profiled later. The law is
+honest only while the number is **measured** (D45): a surface justified by an
+anticipated layout with no gate number behind it is premature optimization wearing
+this law as a costume.
+
+**Totality of preview (D76).** Every intermediate state compiles. There is no broken
+half-built state, because each edit is a total transformation over a typed graph and
+failure is confined to node and builder boundaries — Elm's guarantee applied to
+construction itself. Operations that are naturally partial (a rename mid-flight, a
+dropped binding) are modelled as valid states, never as transient errors. Gateable,
+therefore gated: seeded random edit sequences over the IR, asserting every
+intermediate both compiles and renders a frame.
 
 ## Surgical Minimalism (build law)
 

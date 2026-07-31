@@ -207,6 +207,43 @@ class TestStore {
     var named = [for (p in kpacks) if (counter.match(p.v.v)) p.v.v];
     assert(named.length == 0, 'no version carries a counter name (got ${named})');
 
+    trace("=== packing is the inverse of appending ===");
+    // What `pack` emits is what `append` consumed: the same three files come
+    // back. If these two disagree, a clone is not its source and the push
+    // protocol is carrying something other than the ledger.
+    var again = root + "/again";
+    wipe(again);
+    var re = Store.append(again, kc, Store.packsOf(kroot, kc));
+    assert(re.refused.length == 0 && re.stored.length == 5, 'repacked ledger lands whole');
+    assert(bytes(Store.dir(kroot, kc)) == bytes(Store.dir(again, kc)),
+           'a repacked ledger is byte-identical to its source');
+
+    trace("=== a head names a stored version, or it is refused ===");
+    refuses(() -> { Store.setHead(kroot, kc, "0"); 0; }, "not stored",
+            'a head no reader could fold to is refused');
+    Store.setHead(kroot, kc, khead);
+    assert(Store.head(kroot, kc) == khead, 'a stored head is written');
+
+    trace("=== two devices, one parent: both branches fold ===");
+    // Device 2 commits off the same parent device 1 did. Neither branch is
+    // the winner — the store holds both leaves, and each folds on its own.
+    var forkParent = kpacks[3].v.v;
+    var e11 = ev(11, 400, "g", "", "z");
+    var side = Ops.coalesce([e11])[0];
+    var sideV = Ledger.commit(forkParent, [side]).version;
+    var sack = Store.append(kroot, kc, [new Pack(sideV, [side], [e11])]);
+    assert(sack.refused.length == 0, 'the sibling lands beside its brother');
+    var ls = Store.leaves(Store.versionsOf(kroot, kc));
+    assert(ls.length == 2, 'the store holds two leaves (got ${ls.length})');
+    var kevs = kernel.events.Events.load(Store.dir(kroot, kc) + "/events.jsonl").events;
+    var kvs = Store.versionsOf(kroot, kc);
+    for (leaf in ls) {
+      var s = Ledger.state(JsonValue.objectV(new Map()), kvs, Ops.coalesce(kevs), leaf);
+      assert(s.state.oval.exists("a"), 'branch $leaf folds from genesis');
+    }
+    // A push that re-offers everything after the fork must travel nothing.
+    assert(Store.need(ls, ls, kvs).length == 0, 're-pushing a forked store sends zero versions');
+
     trace('');
     trace('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';

@@ -181,3 +181,25 @@ the canvas gate results carried in `tasks/state.json` are from the prior
 complete run, not from the current tree. Re-run before the change is recorded
 implementation-complete — after the live review, not during it, since the gate
 binds the same port the review uses.
+
+## N-gate2 — the bound was measuring the self-test, not the page (2026-07-31)
+
+`verify_canvas.sh` took ONE headless load, `?selftest`, and read both the
+first-render field and the verdicts off it. The in-page self-test runs on the
+main thread before the first frame, so its cost lands inside the number the
+100ms bound is measured against: six loads of one unchanged tree gave
+98.0/98.5/95.4 ms with `?selftest` and 15.7/10.3/15.0 ms without it. The gate
+had been flapping at its own bound for days while the product sat 6x inside
+canon 12, and the number was climbing with the verdict count — a gate measuring
+its own instrument.
+
+The bound is not the defect and did not move. There are now two loads with two
+purposes: `bin/dom_plain.html` (no query) carries the first-render law, read by
+`Audit fr`; `bin/dom.html` (`?selftest`) carries the verdicts, regions, states
+and reachability, read by the full audit, which no longer asserts `fr` at all.
+The bound-can-fail leg turns `Audit fr` on the `-D slowrender` build, so the
+falsification exercises the same path the law does.
+
+Proven: 15.5 ms exit 0 on the real load; red at 150.4 (OVER), at `—` (never
+reported), at `fast` (not a number), and at exactly 100.0 — the bound is
+exclusive, `>= BOUND_MS` fails.

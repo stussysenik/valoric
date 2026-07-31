@@ -241,7 +241,7 @@ if [ -n "$CHROME" ]; then
   }
 
   load bin/dom.html
-  if python3 ui/tests/audit.py bin/dom.html; then
+  if haxe --run ui.tests.Audit bin/dom.html; then
     echo "PASS: first render inside the bound, six regions, self-test verdicts clean,"
     echo "      four states per control class, every chrome control focusable"
   else
@@ -252,7 +252,7 @@ if [ -n "$CHROME" ]; then
   # The four-state walk is real: a fixture missing one state must be rejected
   # and named by this same audit.
   echo "--- the four-state audit can fail ---"
-  if python3 ui/tests/audit.py css ui/tests/fixtures/badcss.html > bin/badcss.txt 2>&1; then
+  if haxe --run ui.tests.Audit css ui/tests/fixtures/badcss.html > bin/badcss.txt 2>&1; then
     echo "FAIL: a control class missing :hover passed the state walk"
     PASS=0
   elif grep -q 'cmd is missing :hover' bin/badcss.txt; then
@@ -267,7 +267,7 @@ if [ -n "$CHROME" ]; then
   echo "--- the 100ms bound can fail ---"
   if haxe $RES --main ui.Main --js bin/canvas.js -D slowrender >/dev/null 2>&1; then
     load bin/dom_slow.html
-    if python3 ui/tests/audit.py bin/dom_slow.html >/dev/null 2>&1; then
+    if haxe --run ui.tests.Audit bin/dom_slow.html >/dev/null 2>&1; then
       echo "FAIL: a 150ms first render passed the 100ms gate"
       PASS=0
     else

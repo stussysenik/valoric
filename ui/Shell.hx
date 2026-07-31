@@ -57,7 +57,7 @@ class Shell {
   // kernel/emit/targets speaks its own name here with no line changing.
   public static final chrome: Array<String> = [
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
-    "View", "Remix", "App", "Copy link", "Copy", "Stack", "Generate", "Fit",
+    "View", "Remix", "App", "Copy link", "Copy", "Target", "Generate", "Fit",
     "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
     "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
@@ -276,7 +276,7 @@ class Shell {
   public static final samples: Array<NodeKind> = [
     NStack(DV, Within, []), NStack(DH, Within, []),
     NText(""), NButton("", AIncr("")), NInput("", ""),
-    NEach("", []), NImg("", "Image"), NGrid(C2, Within, [])
+    NEach("", []), NImg("", "Image"), NGrid(C2, Within, []), NScreen("", [])
   ];
 
   // The placeable vocabulary: one entry per word the grammar can be spoken as,
@@ -1045,7 +1045,7 @@ class Shell {
   static function stackRow(): Void {
     var row = el("div", "prow");
     var k = el("span", "pk");
-    k.textContent = "Stack";
+    k.textContent = "Target";
     row.appendChild(k);
 
     var s = el("select", "ctl cmd stk");

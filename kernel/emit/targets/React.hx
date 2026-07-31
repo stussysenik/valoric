@@ -1,6 +1,7 @@
 package kernel.emit.targets;
 
 import kernel.emit.Target;
+import kernel.emit.Target.Screen;
 import kernel.emit.Target.Built;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
@@ -241,6 +242,17 @@ class React implements Target {
       + '    </div>\n'
       + '  ))}\n'
       + '</div>';
+  }
+
+  // A screen that does not stand renders nothing at all: `&&` on a false test
+  // is `false`, which React drops from the tree. The screen that stands is the
+  // only subtree mounted, so its inputs keep no state from the one before it.
+  public function screen(at: CellId, kids: Array<Screen>, st: Style): String {
+    var arms = [
+      for (k in kids)
+        '{${read(at)} === ${str(k.name)} && (\n' + pad(k.body, 1) + '\n)}'
+    ];
+    return box('', arms, st);
   }
 
   public function img(src: String, alt: String, st: Style): String {

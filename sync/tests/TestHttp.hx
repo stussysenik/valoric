@@ -65,13 +65,19 @@ class TestHttp {
     assert(Http.route("GET", "/v0/pull/") == null, "empty creation id");
     assert(Http.route("GET", "/c/a/b") == null, "creation id with a slash");
     assert(Http.route("PUT", "/v0/offer") == null, "method outside the set");
-    assert(Http.notFound().body.toString() == "POST /v0/offer\nPOST /v0/send\nGET /v0/pull/<c>\nGET /v0/boundary\nGET /c/<c>",
-           "404 body is exactly the five pairs");
+    assert(Http.route("POST", "/v0/golem").match(Golem(false)), "the relay");
+    assert(Http.route("OPTIONS", "/v0/golem").match(Golem(true)), "the relay preflight");
+    assert(Http.route("OPTIONS", "/v0/send") == null, "preflight outside the relay route");
+    assert(Http.notFound().body.toString() == "POST /v0/offer\nPOST /v0/send\nGET /v0/pull/<c>\nGET /v0/boundary\nGET /c/<c>\nPOST /v0/golem",
+           "404 body is exactly the six pairs");
 
     trace("=== response bytes are exact ===");
     assert(new Res(200, Bytes.ofString("hello"), "text/html; charset=utf-8").bytes().toString()
            == "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\nContent-Type: text/html; charset=utf-8\r\n\r\nhello",
            "200 with a content type");
+    assert(new Res(200, Bytes.alloc(0), null, ["A: 1", "B: 2"]).bytes().toString()
+           == "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\nA: 1\r\nB: 2\r\n\r\n",
+           "extra headers follow the fixed three, in order");
     assert(new Res(413, Bytes.ofString("no")).bytes().toString()
            == "HTTP/1.1 413 Payload Too Large\r\nConnection: close\r\nContent-Length: 2\r\n\r\nno",
            "413 without a content type");

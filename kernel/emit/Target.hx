@@ -20,6 +20,15 @@ typedef Unit = {
   var body: String;
 }
 
+// One screen of a router: the value the router's cell takes when this screen
+// stands, and the screen's already-rendered body. The name is the screen node's
+// id, which is what a navigation sets the cell to, so a target renders the
+// choice without holding the tree.
+typedef Screen = {
+  var name: String;
+  var body: String;
+}
+
 // A target is a rendering of the IR, in the same sense the canvas and the
 // served page are renderings. The interface carries one method per NodeKind
 // constructor and one per ActionData constructor, so a target that does not
@@ -77,6 +86,10 @@ interface Target {
   function each(src: String, kids: Array<String>, st: Style): String;
   function img(src: String, alt: String, st: Style): String;
   function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String;
+  // A router. One cell names which screen stands; every other screen is absent
+  // from the output rather than hidden by style, so an emitted app carries the
+  // same navigation the evaluator performs.
+  function screen(at: CellId, kids: Array<Screen>, st: Style): String;
 
   // --- ActionData, one per constructor ---------------------------------
   // Each returns a handler body — the statements that run on press. Keys and

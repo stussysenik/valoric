@@ -87,6 +87,58 @@ class Store {
     return root + "/" + c + "/ledger";
   }
 
+  public static function packsOf(root: String, c: String): Array<Pack> {
+    var led = dir(root, c);
+    return pack(kernel.events.Events.load(led + "/events.jsonl").events,
+                Ledger.loadVersions(led + "/versions.jsonl"));
+  }
+
+  public static function versionsOf(root: String, c: String): Array<Version> {
+    return Ledger.loadVersions(dir(root, c) + "/versions.jsonl");
+  }
+
+  // HEAD is advisory: it names which leaf a reader should fold to. A head the
+  // store does not hold is refused rather than written, so a served page can
+  // never name a version no one can replay.
+  public static function head(root: String, c: String): String {
+    return Ledger.loadHead(dir(root, c) + "/HEAD");
+  }
+
+  public static function setHead(root: String, c: String, h: String): Void {
+    var known = byId(versionsOf(root, c));
+    if (!known.exists(h)) throw 'head: $h not stored';
+    Ledger.saveHead(dir(root, c) + "/HEAD", h);
+  }
+
+  // The stored creations, sorted, so two starts over the same directory print
+  // the same bytes.
+  public static function creations(root: String): Array<String> {
+    if (!sys.FileSystem.exists(root)) return [];
+    var cs = [
+      for (f in sys.FileSystem.readDirectory(root))
+        if (sys.FileSystem.exists(dir(root, f) + "/versions.jsonl")) f
+    ];
+    cs.sort(Reflect.compare);
+    return cs;
+  }
+
+  // Fold the stored ledger to the head's state. The genesis of every creation
+  // is the empty object: a document exists only as the ops that built it, so
+  // the three files are self-contained and the server needs no side channel.
+  public static function state(root: String, c: String): String {
+    var led = dir(root, c);
+    var evs = kernel.events.Events.load(led + "/events.jsonl").events;
+    var versions = Ledger.loadVersions(led + "/versions.jsonl");
+    var h = Ledger.loadHead(led + "/HEAD");
+    if (h == "") {
+      var ls = leaves(versions);
+      if (ls.length != 1) throw 'creation $c: no head and ${ls.length} leaves';
+      h = ls[0];
+    }
+    var snap = Ledger.state(JsonValue.objectV(new Map()), versions, Ops.coalesce(evs), h);
+    return Canonical.serialize(snap.state);
+  }
+
   // Verified append in arrival order. Every op id and version hash is
   // recomputed; the closure invariant (parents, ops, event ranges) is checked
   // per pack. A refused pack stores none of its records; a pack already

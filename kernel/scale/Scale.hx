@@ -457,7 +457,7 @@ class Scale {
      set: (s, v) -> v == NONE ? some(s, b -> b.border = None)
        : { var k = readStroke(v); k == null ? null
            : some(s, b -> b.border = Some({w: k, p: ruleInk(s)})); }},
-    {name: "Rule Ink", opts: withNone([for (p in paints) paintName(p)]),
+    {name: "Tint", opts: withNone([for (p in paints) paintName(p)]),
      get: s -> switch s.border { case Some(b): paintName(b.p); case None: NONE; },
      set: (s, v) -> v == NONE ? some(s, b -> b.border = None)
        : { var p = readPaint(v); p == null ? null

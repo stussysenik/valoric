@@ -183,6 +183,20 @@ class Web {
       case NGrid(_, _, kids):
         for (kid in kids) updateEntry(kid, item);
 
+      // The screen that stands is the only one in the DOM, so a navigation
+      // replaces the subtree rather than unhiding a sibling. A screen that did
+      // not change is patched in place, so a field typed into it survives.
+      case NScreen(at, kids):
+        var only = Eval.shownKid(rt, at, kids);
+        if (only == null) {
+          el.innerHTML = "";
+        } else if (el.children.length != 1 || el.children[0].id != (only.id : String)) {
+          el.innerHTML = renderNode(only, item);
+          wire(el, null);
+        } else {
+          updateEntry(only, item);
+        }
+
       case NImg(_, _):
         // Images don't change at runtime
     }
@@ -216,6 +230,10 @@ class Web {
         '<div id="$eid"></div>';
       case NGrid(_, _, kids):
         var inner = [for (kid in kids) renderNode(kid, item)].join("");
+        '<div id="$eid">$inner</div>';
+      case NScreen(at, kids):
+        var only = Eval.shownKid(rt, at, kids);
+        var inner = only == null ? "" : renderNode(only, item);
         '<div id="$eid">$inner</div>';
       case NImg(src, alt):
         '<img id="$eid" src="${Site.esc(src)}" alt="${Site.esc(alt)}">';

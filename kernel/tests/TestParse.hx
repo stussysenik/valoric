@@ -44,6 +44,7 @@ class TestParse {
       case NText(_) | NButton(_, _) | NInput(_, _): throw "fixture drift: root is not a stack";
       case NImg(_, _): throw "fixture drift: root is an image";
       case NGrid(_, _, ks): ks;
+      case NScreen(_, ks): ks;
     }
   }
 
@@ -543,6 +544,7 @@ class TestParse {
       case NStack(_, _, ks): for (k in ks) walkEntry(k, kinds);
       case NEach(_, ks): for (k in ks) walkEntry(k, kinds);
       case NGrid(_, _, ks): for (k in ks) walkEntry(k, kinds);
+      case NScreen(_, ks): for (k in ks) walkEntry(k, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
@@ -553,6 +555,7 @@ class TestParse {
       case NStack(_, _, ks): for (k in ks) walkEntry(k, kinds);
       case NEach(_, ks): for (k in ks) walkEntry(k, kinds);
       case NGrid(_, _, ks): for (k in ks) walkEntry(k, kinds);
+      case NScreen(_, ks): for (k in ks) walkEntry(k, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }

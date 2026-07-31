@@ -113,6 +113,12 @@ class Emit {
         t.grid(cols, gap, walk(kids, bound, handlers, tys, row, t), st);
       case NEach(src, kids):
         t.each(t.read(src), walk(kids, bound, handlers, tys, true, t), st);
+      case NScreen(at, kids):
+        t.screen(at, [
+          for (kid in ordered(kids))
+            {name: (kid.id : String),
+             body: node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)}
+        ], st);
       case NImg(src, alt):
         t.img(src, alt, st);
       case NInput(cell, placeholder):
@@ -129,9 +135,13 @@ class Emit {
   static function walk(kids: Array<ChildEntry>, bound: Map<String, String>,
                        handlers: Array<String>, tys: Map<String, Ty>, row: Bool,
                        t: Target): Array<String> {
+    return [for (kid in ordered(kids)) node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)];
+  }
+
+  static function ordered(kids: Array<ChildEntry>): Array<ChildEntry> {
     var sorted = kids.copy();
     sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
-    return [for (kid in sorted) node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)];
+    return sorted;
   }
 
   // A node id is unique in the document and its charset is [a-z0-9-], so one

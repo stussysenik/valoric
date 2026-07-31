@@ -254,11 +254,17 @@ class Project {
       case NStack(_, _, _): "";
       case NEach(_, _): "";
       case NGrid(_, _, _): "";
+      case NScreen(_, _): "";
     }
   }
 
   static function lay(rt: Rt, n: Node, x: Int, y: Int, m: Measure, ?item: Val): Lay {
     return switch n.k {
+      // A router lays out as the one screen that stands: the screens that do not
+      // stand take no space, the way they take none in the served page.
+      case NScreen(at, kids):
+        var only = Eval.shownKid(rt, at, kids);
+        lay(rt, {id: n.id, k: NStack(DV, Within, only == null ? [] : [only])}, x, y, m, item);
       case NStack(dir, gap, kids):
         var g = Tok.space(gap);
         var laid: Array<Lay> = [];
@@ -421,6 +427,7 @@ class Project {
       case NText(content): NText(itemText(rt, e.id, SText, content, item));
       case NButton(label, act): NButton(itemText(rt, e.id, SLabel, label, item), act);
       case NStack(dir, gap, kids): NStack(dir, gap, kids);
+      case NScreen(at, kids): NScreen(at, kids);
       case NInput(cell, placeholder): NInput(cell, placeholder);
       case NEach(src, kids): NEach(src, kids);
       case NImg(src, alt): NImg(src, alt);
@@ -455,7 +462,7 @@ class Project {
         cmds.push(DText(l.x + Tok.space(GroupPad),
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
 
-      case NEach(_, _) | NGrid(_, _, _):
+      case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
         // Container: visible rectangle showing parent boundary
         var pad = Tok.space(Micro);
         cmds.push(DRect(l.x - pad, l.y - pad, l.w + pad * 2, l.h + pad * 2,
@@ -524,7 +531,7 @@ class Project {
   static function walk(n: Node, out: Array<Node>): Void {
     out.push(n);
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -535,7 +542,7 @@ class Project {
   static function walkEntry(e: ChildEntry, out: Array<Node>): Void {
     out.push({id: e.id, k: e.k});
     switch e.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -552,6 +559,7 @@ class Project {
       case NEach(_, _): false;
       case NImg(_, _): false;
       case NGrid(_, _, _): false;
+      case NScreen(_, _): false;
     }
   }
 
@@ -585,6 +593,7 @@ class Say {
       case NEach(_, _): "Each";
       case NImg(_, _): "Image";
       case NGrid(_, _, _): "Grid";
+      case NScreen(_, _): "Screens";
     }
   }
 
@@ -594,6 +603,7 @@ class Say {
       case NStack(_, _, kids): Std.string(kids.length);
       case NEach(_, kids): Std.string(kids.length);
       case NGrid(_, _, kids): Std.string(kids.length);
+      case NScreen(_, kids): Std.string(kids.length);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): clip(Project.textOf(rt, n));
     }
   }
@@ -647,6 +657,10 @@ class Say {
       case NEach(src, kids): [
         {name: "Source", val: thing(rt, src), kind: "readonly"},
         {name: "Items", val: Std.string(kids.length), kind: "readonly"}
+      ];
+      case NScreen(at, kids): [
+        {name: "Target", val: thing(rt, at), kind: "readonly"},
+        {name: "Screens", val: Std.string(kids.length), kind: "readonly"}
       ];
       case NImg(src, alt): [
         {name: "Source", val: src, kind: "string"},

@@ -41,6 +41,7 @@ class Stub implements Target {
   public function each(src: String, kids: Array<String>, st: Style): String return log("each");
   public function img(src: String, alt: String, st: Style): String return log("img");
   public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String return log("grid");
+  public function screen(at: CellId, kids: Array<kernel.emit.Target.Screen>, st: Style): String return log("screen");
 
   public function set(cell: CellId, to: Val): String return log('set:$cell');
   public function toggle(p: Path): String return log("toggle");

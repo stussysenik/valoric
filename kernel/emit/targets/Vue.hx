@@ -1,6 +1,7 @@
 package kernel.emit.targets;
 
 import kernel.emit.Target;
+import kernel.emit.Target.Screen;
 import kernel.emit.Target.Built;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
@@ -161,6 +162,20 @@ class Vue implements Target {
       + rows + "\n"
       + '  </div>\n'
       + '</div>';
+  }
+
+  // `v-if` on one wrapper per screen. Vue drops a false branch from the DOM, so
+  // the screen that does not stand keeps no inputs alive behind it.
+  public function screen(at: CellId, kids: Array<Screen>, st: Style): String {
+    var b = new StringBuf();
+    b.add('<div${sty(st)}>\n');
+    for (k in kids) {
+      b.add('  <div v-if="${read(at)} === ${Web.attr(Web.str(k.name))}">\n');
+      b.add(Web.pad(k.body, 2) + "\n");
+      b.add('  </div>\n');
+    }
+    b.add('</div>');
+    return b.toString();
   }
 
   public function img(src: String, alt: String, st: Style): String {

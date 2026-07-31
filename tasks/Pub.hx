@@ -1,6 +1,8 @@
 package;
 
 import kernel.eval.Eval;
+import kernel.ir.Parse;
+import kernel.eval.Site;
 
 // Renders the corpus sites through the web seam so a build can be looked at.
 // Every file here comes out of Eval.renderPage — the same call `GET /c/<c>`
@@ -33,6 +35,9 @@ class Pub {
     }
     // Todos is refused (it carries controls), so one rendering is enough.
     made.push(emit("todos", tokens, "", ""));
+    // The applications: one page per screen, linked to each other, so a
+    // multi-screen creation can be walked with scripting off.
+    for (docName in ["menu", "feed"]) for (o in overlays) for (n in emitAll(docName, tokens, o)) made.push(n);
 
     index(made, tokens);
     Sys.println('${made.length} pages -> $OUT');
@@ -53,6 +58,27 @@ class Pub {
     for (name in made) b.add('<a href="$name">$name</a>\n');
     b.add('</body>\n');
     sys.io.File.saveContent('$OUT/index.html', b.toString());
+  }
+
+  // A routed document is emitted as a directory of pages named by screen, so
+  // the link a page carries — `<screen>.html` — resolves beside it.
+  static function emitAll(doc: String, tokens: String, overlay: String): Array<String> {
+    var state = sys.io.File.getContent('kernel/corpus/$doc.json');
+    var screens = switch Parse.parseApp(state) {
+      case PApp(a): [for (r in Site.routes(a)) for (s in r.screens) s];
+      case PRefusal(_): [];
+    };
+    if (screens.length == 0) return [emit(doc, tokens, overlay, "")];
+    var tag = overlay == "" ? "base" : overlay;
+    var dir = '$doc.$tag.en';
+    if (!sys.FileSystem.exists('$OUT/$dir')) sys.FileSystem.createDirectory('$OUT/$dir');
+    var out: Array<String> = [];
+    for (s in screens) {
+      var html = Eval.renderPage(state, tokens, overlayJson(overlay), null, doc, s);
+      sys.io.File.saveContent('$OUT/$dir/$s.html', html);
+      out.push('$dir/$s.html');
+    }
+    return out;
   }
 
   static function emit(doc: String, tokens: String, overlay: String, lang: String): String {

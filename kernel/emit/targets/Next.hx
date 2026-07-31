@@ -1,6 +1,7 @@
 package kernel.emit.targets;
 
 import kernel.emit.Target;
+import kernel.emit.Target.Screen;
 import kernel.emit.Target.Built;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
@@ -111,6 +112,8 @@ class Next implements Target {
   public function img(src: String, alt: String, st: Style): String return r.img(src, alt, st);
   public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String
     return r.grid(cols, gap, kids, st);
+  public function screen(at: CellId, kids: Array<Screen>, st: Style): String
+    return r.screen(at, kids, st);
 
   // --- actions ----------------------------------------------------------
 

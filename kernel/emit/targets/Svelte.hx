@@ -1,6 +1,7 @@
 package kernel.emit.targets;
 
 import kernel.emit.Target;
+import kernel.emit.Target.Screen;
 import kernel.emit.Target.Built;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
@@ -143,6 +144,21 @@ class Svelte implements Target {
       + '    </div>\n'
       + '  {/each}\n'
       + '</div>';
+  }
+
+  // `{#if}` blocks in sequence rather than one `{:else if}` chain: the screens
+  // are a list the walk hands over in order, and a chain would make the last
+  // screen's spelling differ from the first's.
+  public function screen(at: CellId, kids: Array<Screen>, st: Style): String {
+    var b = new StringBuf();
+    b.add('<div${sty(st)}>\n');
+    for (k in kids) {
+      b.add('  {#if ${read(at)} === ${Web.str(k.name)}}\n');
+      b.add(Web.pad(k.body, 2) + "\n");
+      b.add('  {/if}\n');
+    }
+    b.add('</div>');
+    return b.toString();
   }
 
   public function img(src: String, alt: String, st: Style): String {

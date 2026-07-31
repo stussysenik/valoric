@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "token quota exceeded for this period",
+    "type": "insufficient_quota",
+    "code": "quota_exceeded"
+  }
+}

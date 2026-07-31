@@ -145,7 +145,7 @@ class Perf {
 
   static function count(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
         var total = 1;
         for (k in kids) total += count({id: k.id, k: k.k});
         return total;
@@ -155,7 +155,7 @@ class Perf {
 
   static function deep(n: Node): Int {
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
         var max = 0;
         for (k in kids) {
           var d = deep({id: k.id, k: k.k});

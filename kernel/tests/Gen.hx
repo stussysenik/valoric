@@ -131,6 +131,7 @@ class Gen {
         if (next(3) == 0) s.step = Some(Scale.steps[next(10)]);
       case NStack(_, _, _):
       case NEach(_, _):
+      case NScreen(_, _):
       case NImg(_, _):
       case NGrid(_, _, _):
     }
@@ -139,6 +140,7 @@ class Gen {
         if (next(3) == 0) s.motion = Some(Scale.motions[next(3)]);
       case NStack(_, _, _) | NText(_):
       case NEach(_, _):
+      case NScreen(_, _):
       case NImg(_, _):
       case NGrid(_, _, _):
     }

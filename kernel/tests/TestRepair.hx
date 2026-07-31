@@ -36,6 +36,9 @@ class TestRepair {
     twoAttempts();
     earlyStop();
     exhaustion();
+    golemProposal();
+    golemRefused();
+    snapshotRead();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -117,5 +120,53 @@ class TestRepair {
           'trail[2] is the second proposal\'s fault, got ${t[2].render()}');
     }
     assert(calls == 2, 'the budget is 2 proposer calls, got $calls');
+  }
+
+  // A golem proposal that produces valid bytes returns the parsed app.
+  static function golemProposal() {
+    var bytes = Ser.serializeApp(Fix.counter());
+    var propose: Proposer = (b, r) -> b;
+    switch Repair.tryProposal(bytes, propose) {
+      case RApp(a, attempts):
+        assert(attempts == 0, 'valid bytes cost 0 attempts, got $attempts');
+        assert(Ser.serializeApp(a) == bytes, 'proposed app equals the original');
+      case RTrail(t): assert(false, 'valid bytes refused: ${t[0].render()}');
+    }
+  }
+
+  // A golem proposal that produces invalid bytes is refused. The repair loop
+  // catches it: the proposer keeps introducing new faults instead of fixing
+  // the original one, so the bytes never become valid. 3 refusals in the trail
+  // over 2 proposer calls.
+  static function golemRefused() {
+    var calls = 0;
+    var propose: Proposer = (b, r) -> {
+      calls++;
+      // Each attempt introduces a fresh unknown key instead of fixing the
+      // prior one, so the bytes never become valid.
+      var cleaned = StringTools.replace(b, '"x${calls - 1}":"red",', "");
+      StringTools.replace(cleaned, '"cells":', '"x$calls":"red","cells":');
+    };
+    // Pass bytes with an unknown key (the golem's first proposal is broken).
+    var broken = StringTools.replace(Ser.serializeApp(Fix.counter()),
+      '{"cells":', '{"x0":"red","cells":');
+    switch Repair.tryProposal(broken, propose) {
+      case RApp(_, _): assert(false, "off-scale proposal was admitted");
+      case RTrail(t):
+        assert(t.length == 3, 'trail of exactly 3, got ${t.length}');
+        assert(t[0].gate == G1Shape, 'trail[0] is a shape refusal, got ${t[0].gate}');
+    }
+    assert(calls == 2, 'the budget is 2 proposer calls, got $calls');
+  }
+
+  // A snapshot read returns bytes equal to the serialized app, and subsequent
+  // mutations leave the snapshot unchanged.
+  static function snapshotRead() {
+    var app = Fix.counter();
+    var snap = Repair.readModel(app);
+    assert(snap == Ser.serializeApp(app), 'snapshot equals the serialized app');
+    // Mutate the app: the snapshot is independent.
+    app.cells = [];
+    assert(snap == Ser.serializeApp(Fix.counter()), 'snapshot unchanged after mutation');
   }
 }

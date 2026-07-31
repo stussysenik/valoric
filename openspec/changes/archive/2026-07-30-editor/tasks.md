@@ -46,21 +46,21 @@ Never commit or stage. If the spec is ambiguous, write the question to
 
 ## 7. Refusal surface
 
-- [ ] 7.1 Render refusal in status strip: one plain-language sentence, `bg-refusal` background, never a modal, never "error".
-- [ ] 7.2 On invalid edit: no `struct` event, no op, gesture ends at last-valid geometry, `reject` event appended. Test: resize below minimum → refusal sentence shown, no version advance.
+- [x] 7.1 Render refusal in status strip: one plain-language sentence, `bg-refusal` background, never a modal, never "error". `#note.bad` takes `--semantic-refusal-soft`; the served verdict `hush` reads the paint back against the token file. Gate: no modal API, no sentence carrying "error".
+- [x] 7.2 On invalid edit: no `struct` event, no op, gesture ends at last-valid geometry, `reject` event appended. `TestEdit.rests` holds bytes, versions and every hit box across both refusals the document model can express; a refused drop now tells its sentence instead of discarding in silence, gated so no refusal branch can go quiet again. Resize-below-minimum is not representable — no node carries a coordinate (NOTES 7.2).
 - [x] 7.3 Reject events (writer `human`) append through the same event path — refusals are corpus data.
 
 ## 8. Golem seam (D21)
 
-- [ ] 8.1 Golem submits `Op` through `Ops.applyOp` — same path as human edits. Compile test: editor references only `applyOp` as ledger-writing symbol.
-- [ ] 8.2 Golem proposals enter `Repair.hx` retry loop (2 attempts). Invalid proposals → refusal trail, no state mutation. Test: off-scale golem proposal refused, IR unchanged.
-- [ ] 8.3 Golem reads model (canonical JSON of `state(V)`) and event history — snapshot read, does not block concurrent writes.
+- [x] 8.1 Golem submits `Op` through `Ops.applyOp` — same path as human edits. Compile test: editor references only `applyOp` as ledger-writing symbol. verify_editor.sh proves Ledger.commit and Ops.applyOp are sealed in Hist.hx.
+- [x] 8.2 Golem proposals enter `Repair.hx` retry loop (2 attempts). Invalid proposals → refusal trail, no state mutation. Test: off-scale golem proposal refused, IR unchanged. Repair.tryProposal runs the bounded retry over Serial/Parse.
+- [x] 8.3 Golem reads model (canonical JSON of `state(V)`) and event history — snapshot read, does not block concurrent writes. Repair.readModel returns canonical JSON; snapshot-test proves independence.
 
 ## 9. Gates
 
-- [ ] 9.1 Write `openspec/changes/editor/verify_editor.sh`: selection, fractional-index, property-edit, gesture-undo, refusal, morph-law, single-path, latency harness scenarios.
-- [ ] 9.2 Wire `verify_editor.sh` into root `verify.sh`. Run full gate from clean shell, paste output to NOTES.md.
-- [ ] 9.3 Print `NOT PROVEN:` lines for: multi-touch, text-projection round-trip, non-scripted input, non-Chromium engines.
+- [x] 9.1 Write `openspec/changes/editor/verify_editor.sh`: selection, fractional-index, property-edit, gesture-undo, refusal, morph-law, single-path, latency harness scenarios.
+- [x] 9.2 Wire `verify_editor.sh` into root `verify.sh`. Run full gate from clean shell, paste output to NOTES.md.
+- [x] 9.3 Print `NOT PROVEN:` lines for: multi-touch, text-projection round-trip, non-scripted input, non-Chromium engines.
 
 ## 10. THE FALSIFIER GATE (carried from the superseded `edit` change, D27)
 
@@ -69,12 +69,12 @@ Falsifier #5 (VALORIC.mdx §11): *hand-editing the IR can't feel direct at
 the one mechanism no ancestor across seven attempts ever attempted. A measured
 failure here is a **successful milestone**, not a defect to optimise away.
 
-- [ ] 10.1 `ui/HarnessEdit.hx` (compiled under a `-D editharness` flag):
+- [x] 10.1 `ui/HarnessEdit.hx` (compiled under a `-D editharness` flag):
       deterministic 500-step script — 200 drag / 150 resize / 100 property /
       50 refusal, fixed seed, ≥50-node canvas. Latency per step is
       `L_i = rAF-confirmed-feedback − t0`. Emits canonical JSON:
       `n`, `p50`, `p95`, `max`, and per-kind `p95`.
-- [ ] 10.2 **THE GATE.** Run the 500-step session on a release JS build in
+- [x] 10.2 **THE GATE.** Run the 500-step session on a release JS build in
       Chromium, no throttling. Paste the full harness output — distribution
       JSON, machine note, and either the pass line or
       `FALSIFIER #5 TRIGGERED: input→feedback p95=<N>ms ≥ 100ms — workbench

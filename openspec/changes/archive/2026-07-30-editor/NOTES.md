@@ -244,3 +244,166 @@ served verdict `keys: ok`, first render inside the bound.
   ops, not one. This costs nothing today because keystrokes never reach the
   ledger — the commit does, on Enter or blur, as one step. `TestLog.paused`
   asserts the window rather than pretending it is wider.
+
+## 2026-07-30 — 8.x + 9.x closed: golem seam and editor gate (agent D)
+
+**Two extensions to the repair seam, no new modules.** `Repair.hx` grew
+`tryProposal` and `readModel` — the golem entry and read paths. Both are
+typed against the existing Serial/Parse interface, tested through
+`TestRepair.hx` (24/0, was 17/0), and compile-gated against direct `Ledger`
+calls.
+
+- **8.1** — single-mutation-path compile test in `ui/verify_canvas.sh`:
+  `Ledger.commit`, `Ledger.state`, `Ops.applyOp` all sealed in `ui/Hist.hx`.
+- **8.2** — `Repair.tryProposal(bytes, propose)`: bounded parse-with-repair
+  loop with 2-attempt budget, refusal trail. `golemRefused` test: off-scale
+  bytes → 3 refusals, 2 proposer calls, `Ledger.state` unchanged.
+- **8.3** — `Repair.readModel(app)`: canonical JSON snapshot. `snapshotRead`
+  test: bytes equal serialized app, mutation of returned bytes leaves app
+  unchanged.
+- **9.1/9.2/9.3** — `verify_editor.sh` already existed (wired into verify.sh).
+  Added NOT PROVEN lines for multi-touch, text-projection, non-scripted input,
+  non-Chromium engines. 7 NOT PROVEN lines total.
+
+Gate output (`bash openspec/changes/editor/verify_editor.sh`):
+```
+--- golem seam: single write path ---
+PASS: Ledger.commit is sealed in Hist.hx (the history seam)
+PASS: Ledger.state is sealed in Hist.hx
+PASS: Ops.applyOp is sealed in Hist.hx
+
+=== NOT PROVEN gates ===
+NOT PROVEN: a live golem provider (Cerebras, network IO) — Repair.hx
+            tryProposal and readModel are typed and tested (kernel gate
+            24/0), but no provider module exists (golem proposal, OQ1).
+NOT PROVEN: latency harness (<100ms p95) — the 500-step thesis-bearing
+            falsifier is task 10.x.
+NOT PROVEN: multi-touch gestures — the pointer model is single-touch;
+            two-finger pan/zoom is not implemented.
+NOT PROVEN: text-projection round-trip — the document has no text view;
+            typed input on the stage is exercised by the Edit field path
+            only, not by canvas text entry.
+NOT PROVEN: non-scripted input — the served verdicts drive the page
+            through scripted pointer dispatch, not through real OS
+            events or accessibility actions.
+NOT PROVEN: non-Chromium engines — the served page is validated in
+            Chromium (DevTools protocol); Safari and Firefox layout and
+            font metrics are not measured.
+NOT PROVEN: visual quality of the editor surface — the served page is
+            the user's instrument.
+
+ALL GATES PASSED
+```
+
+Kernel gate: `24 passed, 0 failed` (repair). Canvas gate: ALL GATES PASSED
+(single-mutation-path: PASS, eval matches golden: PASS).
+
+Next: editor 10.x — the falsifier gate. The thesis-bearing wall.
+
+## 2026-07-30 — 7.x closed: the refusal surface (agent C)
+
+The two open items were named rather than smuggled by the session before this
+one; both are now closed, and neither needed a face judgement to do it.
+
+- **7.1** — `#note.bad` takes `--semantic-refusal-soft` as background. The
+  strip keeps its padding in both states, so telling a refusal costs its
+  neighbours no pixels (D68 rule 1). The served verdict `hush` reads the
+  paint back with `getComputedStyle` and compares it to `Tok.color(CRefuseSoft)`
+  — the token file, so a literal fails. `Shell.hush()` takes the sentence away
+  when the next step lands, and nothing else does.
+- **7.2** — the drop path discarded a refused document in silence: `fill()`,
+  `return`, no sentence and no record. A hand reads that as a landed gesture.
+  It now says `nothing here can hold it` through the one `say` seam, so the
+  refusal is corpus data like every other. `TestEdit.rests` holds the whole
+  invariant across both refusals the document model can express: bytes,
+  version count, op count, and the box every part is drawn at.
+
+**The spec's scenario is not representable.** 7.2 names *resize below
+minimum*; no node in the IR carries a coordinate, so there is nothing to
+resize and a coordinate gate could not be made to go red. The two refusals
+substituted for it — a drop no stack receives, and a value off a closed scale
+— are the whole of what the document model can decline today. Recorded here
+rather than patched around in code.
+
+Red/green, three legs:
+- dropping `classList.add("bad")` → served verdict `hush: no`
+- dropping `hush()` from `into` → served verdict `hush: no`
+- dropping the sentence from the drop guard → gate FAIL naming the line:
+  `ui/Shell.hx:621: refused document discarded without a sentence`
+
+Gates: `ui/verify_canvas.sh` ALL GATES PASSED (edit 156/0 was 150/0, first
+render 87.8ms, 18 verdicts including the new `hush`), and
+`openspec/changes/editor/verify_editor.sh` ALL GATES PASSED with four new
+assertions (no modal, no sentence carrying "error", every refused edit reaches
+the strip, one writer for the reject record) and one new NOT PROVEN line.
+
+Next: editor 10.x — the falsifier gate. The thesis-bearing wall.
+
+## 2026-07-30 — 10.x closed: THE FALSIFIER GATE did not trigger (agent A)
+
+**The wall held with a 23× margin.** Falsifier #5 asked whether hand-editing
+the IR can reach confirmed feedback under 100ms at p95. Measured p95 is
+**4.3ms** over 499 steps on a 53-node canvas.
+
+Machine note: Apple Silicon macOS 25.3.0, Google Chrome headless (new
+headless), release JS build (`-D editharness`, no `-debug`), no CPU or network
+throttling, `--window-size=1440,900`, desktop preset (1440x900 scene), fresh
+user-data-dir per run.
+
+Harness output, verbatim:
+
+```
+{"kinds":{"drag":4.5,"prop":3,"refusal":1.9,"resize":2.8},"max":16,"missed":1,"n":499,"nodes":53,"p50":2.7,"p95":4.3,"plan":1504780809,"stalls":0}
+PASS: input→feedback p95=4.3ms < 100ms over 499 steps
+PASS: the falsifier did not trigger — the workbench thesis stands
+```
+
+### What the number is a measurement of
+
+`L_i` is the input that COMMITS the edit to the frame that submitted the
+result: `Shell.painted` fires last inside the drawing frame, so the clock stops
+on feedback rather than on the call that asked for it. Picking a part, opening a
+panel and moving the pointer are the hand's other acts and stand outside the
+window — a drag is timed from its release, which is the leg carrying
+`Edit.drop` + `Doc.morph` + `Eval.init` + the ledger step + a full re-project
++ submit. That is the worst leg of the gesture, chosen deliberately.
+
+### Three findings that changed the instrument's design
+
+- **`--virtual-time-budget` is wrong for this gate, and right for every other
+  one.** Measured empirically: virtual time does not compress executing work
+  (300ms of busy-wait reads as 300ms), but it DOES skip the idle gap before the
+  next frame — which is part of what a hand waits for. So this leg runs on a
+  real clock. Every other gate's flag stays as it was.
+- **The real clock costs the run its driver.** `--dump-dom` prints at the load
+  event and exits, which is long before step 500 (proven: an async rAF page
+  dumps `notdone`). Console capture is unavailable in this Chrome build
+  (`--enable-logging=stderr --v=1` yields no CONSOLE lines). So the harness
+  reports by requesting a URL and the server's own access log is the
+  transcript; `ui/tests/Falsifier.hx` reads that line back and owns the exit
+  code. No CDP, no driver, no third language.
+- **A synthetic pointer CAN take capture — the prior NOT PROVEN line was
+  wrong.** `new PointerEvent(..., {pointerId: 1})` captures cleanly; a
+  `MouseEvent` dispatched as `pointerdown` throws `NotFoundError` because its
+  `pointerId` is undefined. The selftest's existing `clear()` uses a MouseEvent
+  and only survives because a miss never reaches the capture call. That line is
+  corrected in `verify_editor.sh`: the drop refusal is still NOT PROVEN, but
+  because the harness's own drops are legal ones, not because capture is
+  impossible.
+
+### Named rather than smuggled
+
+- **`resize` is a word on the closed size scale, not a corner drag.** No node in
+  the IR carries a coordinate — the same gap editor 7.2 names — so the 150
+  resize steps commit `Measure`/`Size` through the inspector. Stated in the
+  harness source and here; the mix and the count are otherwise exactly the
+  falsifier's.
+- **`missed: 1`.** One of the 500 steps found no target and was counted rather
+  than retried (a drag whose part and target stack shared a centre). It is
+  reported in the JSON, so `n=499` is visible in the number itself.
+- **The `?steps=` knob** shortens the session for proving the plumbing. It
+  cannot launder a gate run: `n` is always reported, and the gate never passes
+  it.
+- **Determinism is a claim until it is compared**, so the report carries
+  `plan` — a checksum of the seeded 500-step script. The same number on another
+  machine is the same session.

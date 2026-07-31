@@ -138,6 +138,7 @@ class Edit {
       case NEach(_, _): "list";
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
+      case NScreen(_, _): "nav";
     };
     if (kindOf(app, stem) == null) return stem;
     var i = 2;

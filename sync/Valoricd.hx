@@ -11,6 +11,9 @@ import sync.Http.Req;
 import sync.Http.Res;
 import sync.Http.Route;
 import sync.Wire;
+import kernel.golem.Provider.Reg;
+import kernel.golem.Wire.Wired;
+import kernel.golem.Wire.Wires;
 
 // valoricd — the sync server. One connection at a time, no threading, no TLS,
 // no keep-alive. Each creation persists as an unmodified three-file ledger at
@@ -50,6 +53,20 @@ class Valoricd {
     return host == LOOPBACK ? null
       : "public hosting is user-gated: see openspec/changes/ship — binding 127.0.0.1 only";
   }
+
+  // Loopback only. Public hosting is user-gated (TLS, a domain, an account
+  // model, a bill), none of which this binary has, so a bind address that
+  // could accept a stranger is refused by name rather than served weakly.
+  public static var LOOPBACK = ["127.0.0.1", "localhost", "::1"];
+
+  // The relay's upstream, built from the key. Injectable so every gate leg
+  // runs against a recorded transcript; the default is the live socket, which
+  // is the only code that writes the Authorization header.
+  public static var UP: String -> kernel.golem.Wire = Wires.live;
+
+  // Read once at startup and held nowhere else. A page byte, a document, a
+  // ledger event and a refusal are all written without it.
+  static var KEY = "";
 
   static function main() {
     var args = Sys.args();
