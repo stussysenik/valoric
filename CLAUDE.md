@@ -74,7 +74,7 @@ argued as one.
   become a theme, which the Face Law refuses.
 
 - **One registry, four fields — everything knows about everything** (D111/D112).
-  A feature, its lexicon word, its instrument (D77) and its rendering are **one
+  A feature, its lexicon word, its instrument (D106) and its rendering are **one
   registry entry**, never four lists that drift. A feature is complete when all four
   are populated. The detector is D53's sgrep test widened: a bare-word query returns
   the concept, its command, its instrument *and* its view — an entry missing a field
@@ -224,7 +224,7 @@ Names are law. Every name must be as short as possible without losing meaning. T
 - When adding a new name, ask: "would another programmer type this from memory?" If not, it's too long.
 - **Everything is sgrep by default (D53)**: names come from one closed, flat, atomic lexicon — Tachyons-scale stylesheet vocabulary, Swift-scale keyword count (~100 words, memorizable). The acceptance test is the grep: a name is legal only if a single bare-word `sg`/`rg` query returns exactly the concept and all its uses — no synonyms, no compounds that split under search, no substring collisions. A new word enters the lexicon by decision (a registry, like script names), never per feature.
 
-## Instrument-First — build the BTS transparent (D77, build law)
+## Instrument-First — build the BTS transparent (D106, build law)
 
 **A feature is proven by the instrument that reveals it.** The Qt Creator / Blender
 paradigm: the devtool is built with the thing, not after it. A GPU backend ships with
@@ -233,7 +233,7 @@ frame loop with its timing pane. The instrument that makes a subsystem observabl
 part of that subsystem — an unobservable feature is an unfinished one.
 
 This inverts D44 and is the stronger direction: D44 says *what is shown works*;
-D77 says *what works is shown*. It is also the precondition of the totality law
+D106 says *what works is shown*. It is also the precondition of the totality law
 below — you may only claim every intermediate state is valid if you can see every
 intermediate state.
 
@@ -244,14 +244,14 @@ that reading the tool is not extra work, it is the verification made visible, an
 cost-per-km (D43) holds. An inspector built *beside* a gate rather than *as* one is
 chrome, and pays D43's price for observability that may never be read.
 
-**Machine-upward (D75).** Computation scales; memory access is the ceiling. Design
+**Machine-upward (D104).** Computation scales; memory access is the ceiling. Design
 starts at the memory layout, the bandwidth, and the thread the code runs on, and the
 UI/UX is derived downstream of it — not designed first and profiled later. The law is
 honest only while the number is **measured** (D45): a surface justified by an
 anticipated layout with no gate number behind it is premature optimization wearing
 this law as a costume.
 
-**Totality of preview (D76).** Every intermediate state compiles. There is no broken
+**Totality of preview (D105).** Every intermediate state compiles. There is no broken
 half-built state, because each edit is a total transformation over a typed graph and
 failure is confined to node and builder boundaries — Elm's guarantee applied to
 construction itself. Operations that are naturally partial (a rename mid-flight, a
