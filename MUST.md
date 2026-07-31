@@ -1,0 +1,1 @@
+- pass the B&W outline test is a must necessary stage of every programming project, whether we lean-into to so or no.
