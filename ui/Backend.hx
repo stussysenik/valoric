@@ -337,11 +337,11 @@ class Tok {
 	}
 
 	// The margin scale is ratios of the base spacing unit (D40): the page edge
-	// takes three, a panel's inner gutter one. The derivation belongs to
-	// ds/Emit.hx as workbench.margin.* tokens; until they are emitted this is
-	// the consuming side of that contract, computed where it is spent.
+	// takes three, a panel's inner gutter one. The values live in
+	// workbench.margin.* and are emitted as --wb-margin-*; the ratio law is
+	// held by TestShell.margins, so a token off the derivation fails there.
 	public static function margin(key: String): Int {
-		return unit() * (switch key { case "page": 3; case "panel": 1; case _: 0; });
+		return Reflect.field(Reflect.field(Reflect.field(data(), "workbench"), "margin"), key);
 	}
 
 	// Every key this module can ask for, so a test can prove the whole role set

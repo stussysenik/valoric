@@ -451,7 +451,11 @@ class Readme {
 			];
 			if (line.length > 0) Sys.println('  wave ${w.n}: ${line.join(" ∥ ")}');
 		}
-		final un = [for (c in HORIZON) if (all.indexOf(c) >= 0) c];
+		// Unscheduled is derived, never listed: a change in no wave with nothing
+		// ticked is work nobody has started. Read from a hand-written list, this
+		// line omitted every change added after the list was last edited.
+		final sched = [for (w in WAVES) for (c in w.cs) c];
+		final un = [for (c in all) if (sched.indexOf(c) < 0 && !DEAD.exists(c) && tasksOf(c).done == 0) c];
 		if (un.length > 0) Sys.println('  unscheduled: ${un.join(" ")}');
 		final t = tally(st);
 		Sys.println('━━ ${t.done} DONE · ${t.open} OPEN · COMMIT ${git(["rev-list", "--count", "HEAD"])} ━━');

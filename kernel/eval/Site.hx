@@ -46,27 +46,76 @@ class Site {
   // servable, the refusal naming the first control otherwise. Walk order is
   // the document's own, so the refusal is stable.
   public static function check(a: App): Null<Refusal> {
-    return walkCheck(a.root.k, a.root.id, "root");
+    return walkCheck(a.root.k, a.root.id, "root", routers(a));
   }
 
-  static function walkCheck(k: NodeKind, id: NodeId, path: String): Null<Refusal> {
+  // The cells a router reads. A set into one of them is navigation, which the
+  // page serves as a link; every other button is still a dead control.
+  public static function routers(a: App): Map<String, Bool> {
+    var out = new Map<String, Bool>();
+    walkRouters(a.root.k, out);
+    return out;
+  }
+
+  static function walkRouters(k: NodeKind, out: Map<String, Bool>): Void {
+    switch k {
+      case NScreen(at, kids):
+        out.set(at, true);
+        for (kid in kids) walkRouters(kid.k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+        for (kid in kids) walkRouters(kid.k, out);
+      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _):
+    }
+  }
+
+  // Every router with its screens in fractional order; empty when the document
+  // has none. One page is emitted per screen, so a router-free document keeps
+  // the single page it emits today.
+  public static function routes(a: App): Array<{at: CellId, screens: Array<String>}> {
+    var out = [];
+    walkRoutes(a.root.k, out);
+    return out;
+  }
+
+  static function walkRoutes(k: NodeKind, out: Array<{at: CellId, screens: Array<String>}>): Void {
+    switch k {
+      case NScreen(at, kids):
+        out.push({at: at, screens: [for (kid in ordered(kids)) kid.id]});
+        for (kid in kids) walkRoutes(kid.k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+        for (kid in kids) walkRoutes(kid.k, out);
+      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _):
+    }
+  }
+
+  static function walkCheck(k: NodeKind, id: NodeId, path: String,
+      nav: Map<String, Bool>): Null<Refusal> {
     return switch k {
+      case NButton(_, act) if (navTo(act, nav) != null): null;
       case NButton(_, _) | NInput(_, _):
         ({
           gate: G2Graph,
           path: path,
           msg: 'a page serves the view, so "${id}" cannot be a ${Ir.kindName(k)} — the web target carries stack, text and each'
         } : Refusal);
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): {
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         for (kid in sorted) {
-          var r = walkCheck(kid.k, kid.id, '$path.$id');
+          var r = walkCheck(kid.k, kid.id, '$path.$id', nav);
           if (r != null) return r;
         }
         null;
       }
       case NText(_) | NImg(_, _): null;
+    }
+  }
+
+  // The screen a button navigates to, or null when it is not navigation.
+  static function navTo(act: ActionData, nav: Map<String, Bool>): Null<String> {
+    return switch act {
+      case ASet(cell, VStr(to)) if (nav.exists(cell)): to;
+      case _: null;
     }
   }
 
@@ -88,7 +137,7 @@ class Site {
     b.add(css(look));
     b.add(frame());
     b.add('</style>\n<body>\n');
-    b.add(node(rt, rt.app.root.k, rt.app.root.id, rt.app.root.style, lang, null, 0));
+    b.add(node(rt, rt.app.root.k, rt.app.root.id, rt.app.root.style, lang, null, 0, routers(rt.app)));
     b.add('</body>\n</html>\n');
     return b.toString();
   }
@@ -134,6 +183,10 @@ class Site {
         }
         null;
       }
+      case NScreen(at, kids): {
+        var only = Eval.shownKid(rt, at, kids);
+        only == null ? null : firstText(rt, only.k, only.id, lang);
+      }
       case NButton(_, _) | NInput(_, _) | NImg(_, _): null;
     }
   }
@@ -141,7 +194,7 @@ class Site {
   // One element per node. Indentation is the tree's depth so a served page
   // reads as the document it came from.
   static function node(rt: Rt, k: NodeKind, id: NodeId, st: Style, lang: Lang,
-                       item: Null<Val>, d: Int): String {
+                       item: Null<Val>, d: Int, nav: Map<String, Bool>): String {
     var pad = ind(d);
     // An id is unique in the document, so a repeated row scopes every node it
     // renders — not only the one the repeater names. The authored id still
@@ -156,7 +209,7 @@ class Site {
       case NStack(dir, gap, kids): {
         var b = new StringBuf();
         b.add('$pad<div id="$eid"${style(st, flex(dir, gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1));
+        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, nav));
         b.add('$pad</div>\n');
         b.toString();
       }
@@ -165,7 +218,7 @@ class Site {
         b.add('$pad<div id="$eid"${style(st, flex(DV, Within))}>\n');
         for (row in items(rt, src)) {
           for (kid in ordered(kids))
-            b.add(node(rt, kid.k, kid.id, kid.style, lang, row, d + 1));
+            b.add(node(rt, kid.k, kid.id, kid.style, lang, row, d + 1, nav));
         }
         b.add('$pad</div>\n');
         b.toString();
@@ -173,7 +226,7 @@ class Site {
       case NGrid(cols, gap, kids): {
         var b = new StringBuf();
         b.add('$pad<div id="$eid" class="g${Ir.colsName(cols)}"${style(st, grid(gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1));
+        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, nav));
         b.add('$pad</div>\n');
         b.toString();
       }
@@ -181,9 +234,27 @@ class Site {
         var a = lang.txt.exists(id) ? lang.txt.get(id) : alt;
         '$pad<img id="$eid" src="${esc(src)}" alt="${esc(a)}"${style(st)}>\n';
       }
+      case NScreen(_, kids) if (Eval.shownKid(rt, atOf(k), kids) != null): {
+        var only = Eval.shownKid(rt, atOf(k), kids);
+        var b = new StringBuf();
+        b.add('$pad<div id="$eid"${style(st, flex(DV, Within))}>\n');
+        b.add(node(rt, only.k, only.id, only.style, lang, item, d + 1, nav));
+        b.add('$pad</div>\n');
+        b.toString();
+      }
+      // A navigation is a link between the pages the screens were emitted as,
+      // so a served multi-screen app navigates with no script.
+      case NButton(_, act) if (navTo(act, nav) != null): {
+        var body = esc(label(rt, id, lang, item));
+        '$pad<a id="$eid" href="${esc(navTo(act, nav))}.html"${style(st)}>$body</a>\n';
+      }
       // check() refuses these before html() is reached.
-      case NButton(_, _) | NInput(_, _): "";
+      case NScreen(_, _) | NButton(_, _) | NInput(_, _): "";
     }
+  }
+
+  static function atOf(k: NodeKind): CellId {
+    return switch k { case NScreen(at, _): at; case _: ""; };
   }
 
   static function scoped(id: NodeId, item: Val): NodeId {
@@ -214,6 +285,15 @@ class Site {
     return held == null ? "" : held;
   }
 
+
+  // A link carries the button's label, which sits in its own slot.
+  static function label(rt: Rt, id: NodeId, lang: Lang, item: Null<Val>): String {
+    var live = Eval.fieldSlot(rt, id, SLabel, item);
+    if (live != null) return live;
+    if (lang.txt.exists(id)) return lang.txt.get(id);
+    var held = rt.slots.get(Eval.seat(id, SLabel));
+    return held == null ? "" : held;
+  }
 
   // A row wraps. Side by side is the author's intent while the width holds;
   // past it the alternative is a page that scrolls sideways, which no

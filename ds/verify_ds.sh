@@ -10,14 +10,7 @@ echo
 
 # Step 1: canonical round-trip
 echo "--- [1/3] canonical round-trip ---"
-python3 -c "
-import json
-raw = open('ds/tokens.json').read()
-d = json.loads(raw)
-rt = json.dumps(d, sort_keys=True, separators=(',', ':'))
-assert raw == rt, 'canonical mismatch'
-print('OK: tokens.json is canonical')
-" && echo "PASS" || { echo "FAIL"; PASS=0; }
+haxe --class-path . --run ds.Canon && echo "PASS" || { echo "FAIL"; PASS=0; }
 echo
 
 # Step 2: emission stability

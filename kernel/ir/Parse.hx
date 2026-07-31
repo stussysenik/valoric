@@ -53,7 +53,9 @@ class Parse {
     var cells = [for (i in 0...cellsJson.length) cell(cellsJson[i], 'cells[$i]')];
     var edgesJson = arr(o.get("edges"), "edges");
     var edges = [for (i in 0...edgesJson.length) edge(edgesJson[i], 'edges[$i]')];
-    var root = node(o.get("root"), "root");
+    var cellTy = new Map<String, Ty>();
+    for (c in cells) if (!cellTy.exists(c.id)) cellTy.set(c.id, c.ty);
+    var root = node(o.get("root"), "root", cellTy);
     var ver = int(o.get("v"), "v");
     return {v: ver, cells: cells, edges: edges, root: root};
   }
@@ -115,9 +117,69 @@ class Parse {
       writer.set(seat, true);
     }
 
+    var rs = routers(a);
+    for (r in rs) {
+      var init = null;
+      for (c in a.cells) if ((c.id : String) == r.at) init = c.init;
+      switch init {
+        case VStr(v) if (r.kids.exists(v)):
+        case VStr(v): g2('${r.path}.at', 'cell "${r.at}" opens on "$v", which is not a screen of this router');
+        case _: g2('${r.path}.at', 'cell "${r.at}" must open on a screen of this router');
+      }
+    }
+    routes(a.root.k, "root", rs);
+
     check(a.root, "root", new Map<String, Bool>(), cellTy);
     if (a.v != 0) g2("v", 'schema version must be 0, found ${a.v}');
     return a;
+  }
+
+  // Every router in the document, with the ids of its screens. A router is
+  // refused inside another router and inside a repeater: both would make the
+  // screen shown a function of something other than the router's own cell.
+  static function routers(a: App): Array<{at: String, path: String, kids: Map<String, Bool>}> {
+    var out = [];
+    walkRouters(a.root.k, "root", out, false, false);
+    return out;
+  }
+
+  static function walkRouters(k: NodeKind, path: String,
+      out: Array<{at: String, path: String, kids: Map<String, Bool>}>,
+      inRouter: Bool, inEach: Bool): Void {
+    switch k {
+      case NScreen(at, kids):
+        if (inRouter) g2(path, 'a router cannot stand inside another router');
+        if (inEach) g2(path, 'a router cannot stand inside a repeater');
+        var ids = new Map<String, Bool>();
+        for (kid in kids) ids.set(kid.id, true);
+        out.push({at: at, path: path, kids: ids});
+        for (i in 0...kids.length) walkRouters(kids[i].k, '$path.kids[$i]', out, true, inEach);
+      case NEach(_, kids):
+        for (i in 0...kids.length) walkRouters(kids[i].k, '$path.kids[$i]', out, inRouter, true);
+      case NStack(_, _, kids) | NGrid(_, _, kids):
+        for (i in 0...kids.length) walkRouters(kids[i].k, '$path.kids[$i]', out, inRouter, inEach);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+    }
+  }
+
+  // A link is an ASet carrying a literal, so a link that leads nowhere is
+  // decided here: no runtime branch for an unknown screen exists.
+  static function routes(k: NodeKind, path: String,
+      rs: Array<{at: String, path: String, kids: Map<String, Bool>}>): Void {
+    switch k {
+      case NButton(_, ASet(cell, to)):
+        for (r in rs) {
+          if (r.at != (cell : String)) continue;
+          switch to {
+            case VStr(v) if (r.kids.exists(v)):
+            case VStr(v): g2('$path.act.to', 'no screen named "$v" on router "${r.path}"');
+            case _: g2('$path.act.to', 'a screen is named by a str, cell "${r.at}" was set to ${Ir.tyName(Ir.tyOf(to))}');
+          }
+        }
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
+        for (i in 0...kids.length) routes(kids[i].k, '$path.kids[$i]', rs);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+    }
   }
 
   // Gate 2 applicability: bg, pad, radius bind everywhere; fg and step to
@@ -135,6 +197,8 @@ class Parse {
           g2('$path.style.fg', 'a grid bears no type; fg belongs to text-bearing nodes (text, button, input)');
         case NImg(_, _):
           g2('$path.style.fg', 'an image bears no type; fg belongs to text-bearing nodes (text, button, input)');
+        case NScreen(_, _):
+          g2('$path.style.fg', 'a router bears no type; fg belongs to text-bearing nodes (text, button, input)');
       }
       case None:
     }
@@ -151,6 +215,8 @@ class Parse {
           g2('$path.style.motion', 'a grid has no state flips; motion belongs to interactive nodes (button, input)');
         case NImg(_, _):
           g2('$path.style.motion', 'an image has no state flips; motion belongs to interactive nodes (button, input)');
+        case NScreen(_, _):
+          g2('$path.style.motion', 'a router has no state flips; motion belongs to interactive nodes (button, input)');
       }
       case None:
     }
@@ -165,6 +231,8 @@ class Parse {
           g2('$path.style.step', 'a grid bears no type; steps belong to text-bearing nodes (text, button, input)');
         case NImg(_, _):
           g2('$path.style.step', 'an image bears no type; steps belong to text-bearing nodes (text, button, input)');
+        case NScreen(_, _):
+          g2('$path.style.step', 'a router bears no type; steps belong to text-bearing nodes (text, button, input)');
       }
       case None:
     }
@@ -178,6 +246,7 @@ class Parse {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NScreen(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
@@ -189,6 +258,7 @@ class Parse {
       case NStack(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
+      case NScreen(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
@@ -200,6 +270,8 @@ class Parse {
       case NEach(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, true);
       case NGrid(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NScreen(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
@@ -213,6 +285,8 @@ class Parse {
       case NEach(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, true);
       case NGrid(_, _, kids):
+        for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
+      case NScreen(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
@@ -255,6 +329,9 @@ class Parse {
       case NGrid(_, _, kids):
         dup(n, path, seen);
         for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+      case NScreen(_, kids):
+        dup(n, path, seen);
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
     applies(n.k, n.style, path);
   }
@@ -289,6 +366,8 @@ class Parse {
       case NImg(_, alt):
         if (alt == "") g2('$path.alt', 'image "$eid" has no alt; an image carries a description');
       case NGrid(_, _, kids):
+        for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
+      case NScreen(_, kids):
         for (i in 0...kids.length) checkEntry(kids[i], '$path.kids[$i]', seen, cellTy);
     }
     applies(e.k, e.style, path);
@@ -515,7 +594,7 @@ class Parse {
     return {src: src, fn: fn, dst: dst, slot: slot};
   }
 
-  static function node(v: JsonValue, path: String): Node {
+  static function node(v: JsonValue, path: String, cellTy: Map<String, Ty>): Node {
     var o = obj(v, path);
     if (o.get("k") == null) g1(path, 'missing key "k"');
     var kName = str(o.get("k"), '$path.k');
@@ -528,7 +607,7 @@ class Parse {
         var gap = rank(o.get("gap"), '$path.gap');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         ({id: nid, k: NStack(dir, gap, kids), style: sty(o, path)} : Node);
       case "text":
         keys(o, path, ["content", "id", "k"]);
@@ -552,7 +631,7 @@ class Parse {
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var src = id(str(o.get("src"), '$path.src'), '$path.src');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         ({id: nid, k: NEach(src, kids), style: sty(o, path)} : Node);
       case "img":
         keys(o, path, ["alt", "id", "k", "src"]);
@@ -566,8 +645,17 @@ class Parse {
         var gap = rank(o.get("gap"), '$path.gap');
         var nid = id(str(o.get("id"), '$path.id'), '$path.id');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         ({id: nid, k: NGrid(cols, gap, kids), style: sty(o, path)} : Node);
+      case "screen":
+        keys(o, path, ["at", "id", "k", "kids"]);
+        var at = id(str(o.get("at"), '$path.at'), '$path.at');
+        atCell(at, path, cellTy);
+        var nid = id(str(o.get("id"), '$path.id'), '$path.id');
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
+        screens(kids, path);
+        ({id: nid, k: NScreen(at, kids), style: sty(o, path)} : Node);
       default: g1('$path.k', 'unknown kind "$kName"');
     }
   }
@@ -714,7 +802,7 @@ class Parse {
     return c;
   }
 
-  static function child(v: JsonValue, path: String): ChildEntry {
+  static function child(v: JsonValue, path: String, cellTy: Map<String, Ty>): ChildEntry {
     var o = obj(v, path);
     if (o.get("k") == null) g1(path, 'missing key "k"');
     var kName = str(o.get("k"), '$path.k');
@@ -728,7 +816,7 @@ class Parse {
         if (dir == null) g1('$path.dir', 'unknown dir "$dirName"');
         var gap = rank(o.get("gap"), '$path.gap');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         NStack(dir, gap, kids);
       case "text":
         keys(o, path, ["content", "id", "k", "pos"]);
@@ -748,7 +836,7 @@ class Parse {
         keys(o, path, ["id", "k", "kids", "pos", "src"]);
         var src = id(str(o.get("src"), '$path.src'), '$path.src');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         NEach(src, kids);
       case "img":
         keys(o, path, ["alt", "id", "k", "pos", "src"]);
@@ -760,11 +848,39 @@ class Parse {
         var cols = colsOf(o.get("cols"), '$path.cols');
         var gap = rank(o.get("gap"), '$path.gap');
         var kidsJson = arr(o.get("kids"), '$path.kids');
-        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]')];
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         NGrid(cols, gap, kids);
+      case "screen":
+        keys(o, path, ["at", "id", "k", "kids", "pos"]);
+        var at = id(str(o.get("at"), '$path.at'), '$path.at');
+        atCell(at, path, cellTy);
+        var kidsJson = arr(o.get("kids"), '$path.kids');
+        var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
+        screens(kids, path);
+        NScreen(at, kids);
       default: g1('$path.k', 'unknown kind "$kName"');
     };
     return {id: cid, pos: pos, k: k, style: sty(o, path)};
+  }
+
+  // A router's cell is read at gate 1: the cells are parsed before the root,
+  // so the seat that holds the current screen is a shape fact, not a graph one.
+  static function atCell(at: String, path: String, cellTy: Map<String, Ty>): Void {
+    if (!cellTy.exists(at)) g1('$path.at', 'no cell named "$at"');
+    var held = cellTy.get(at);
+    if (held != TStr) g1('$path.at', 'router cell "$at" is ${Ir.tyName(held)}, a router needs str');
+  }
+
+  // Screens are named by their kid ids, so a router with none has nothing to
+  // show and two with one name have no route between them.
+  static function screens(kids: Array<ChildEntry>, path: String): Void {
+    if (kids.length == 0) g1('$path.kids', 'a router has no screens');
+    var seen = new Map<String, Bool>();
+    for (i in 0...kids.length) {
+      var kid: String = kids[i].id;
+      if (seen.exists(kid)) g1('$path.kids[$i].id', 'screen "$kid" is already declared');
+      seen.set(kid, true);
+    }
   }
 
   static function act(v: JsonValue, path: String): ActionData {

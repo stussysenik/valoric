@@ -93,6 +93,28 @@
     bottom: auto;
     top: calc(100% + var(--space-inline));
   }
+  /* Command palette — the popover's box, the panel's rows. It hangs from the
+     toolbar at a fixed width, so opening it moves no region of the page. */
+  .pal {
+    position: absolute;
+    top: calc(100% + var(--space-inline));
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--wb-popover);
+    background: var(--semantic-surface-raised);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    box-shadow: var(--elev-3);
+    z-index: 100;
+  }
+  .pal .rows { max-height: calc(var(--wb-row) * 8); }
+  .pal input {
+    width: 100%;
+    border: 0;
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: 0;
+  }
+
   .prow {
     height: var(--wb-row);
     display: flex;
@@ -179,6 +201,9 @@
     background: var(--semantic-grammar-soft);
     color: var(--semantic-grammar);
   }
+  /* The screen on show. Colour marks state and nothing else, and the row keeps
+     its box — the mark costs no pixel of geometry. */
+  .node[data-shown="true"] .k { color: var(--semantic-grammar); }
   .node .v {
     margin-left: auto;
     color: var(--semantic-text-muted);
@@ -190,10 +215,13 @@
      reads at the weight the layers rows give theirs. */
   .cat { color: var(--semantic-text-primary); font: var(--type-_1); }
   .prop .pk { color: var(--semantic-text-secondary); }
+  /* A value that outgrows its box truncates; it never pushes the box (D68). */
   .prop .pv {
     margin-left: auto;
     font: var(--type-mono_1);
     color: var(--semantic-text-primary);
+    overflow: hidden;
+    white-space: nowrap;
   }
 
   /* Center Stage */
@@ -205,7 +233,7 @@
     min-height: 0;
     align-items: center;
     justify-content: center;
-    padding: var(--wb-gutter);
+    padding: var(--wb-margin-page);
     background: var(--semantic-surface-desk);
     overflow: auto;
   }
@@ -391,7 +419,14 @@
     border-top: var(--hairline-w) solid var(--semantic-hairline);
   }
   #url { font: var(--type-mono_1); }
-  #note { color: var(--semantic-refusal); }
+  /* The refusal's slot: it holds its box and its padding whether or not a
+     sentence stands in it, so telling one costs the neighbours no pixels. */
+  #note {
+    color: var(--semantic-refusal);
+    padding: 0 var(--space-within-group);
+    line-height: var(--wb-status-bar);
+  }
+  #note.bad { background: var(--semantic-refusal-soft); }
   :focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 </style>
 
@@ -406,8 +441,6 @@
   <span hidden id="swap"></span>
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
-  <span hidden id="share"></span>
-  <span hidden id="bound"></span>
   <span hidden id="act"></span>
   <span hidden id="rows"></span>
   <span hidden id="dense"></span>
@@ -419,17 +452,17 @@
   <span hidden id="prop"></span>
   <span hidden id="told"></span>
   <span hidden id="keys"></span>
+  <span hidden id="hush"></span>
   <span hidden id="cat"></span>
   <span hidden id="wire"></span>
   <span hidden id="peek"></span>
-  <span hidden id="undo"></span>
-  <span hidden id="run"></span>
-  <span hidden id="gutt"></span>
-  <span hidden id="zero"></span>
-  <span hidden id="time"></span>
-  <span hidden id="play"></span>
   <span hidden id="chord"></span>
   <span hidden id="pal"></span>
+  <span hidden id="run"></span>
+  <span hidden id="time"></span>
+  <span hidden id="nav"></span>
   <span hidden id="marg"></span>
+  <span hidden id="hold"></span>
+  <span hidden id="wide"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

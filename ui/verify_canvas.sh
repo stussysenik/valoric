@@ -110,6 +110,48 @@ else
 fi
 echo
 
+# Single mutation path: the editor writes through Ops.applyOp, not through a
+# Ledger function directly. Ledger.commit belongs to the history seam only.
+echo "--- single mutation path (golem seam) ---"
+LEDGER=$(grep -rnE 'Ledger\.' ui/*.hx | grep -v 'ui/Hist.hx' | grep -vE '^[^:]+:[0-9]+: *//' || true)
+if [ -z "$LEDGER" ]; then
+  echo "PASS: no Ledger function is called outside the history seam"
+else
+  echo "FAIL: a Ledger function is called outside ui/Hist.hx:"
+  echo "$LEDGER"
+  PASS=0
+fi
+# The history seam itself uses Ledger.commit through the correct path.
+HIST=$(grep -cE 'Ledger\.commit' ui/Hist.hx || true)
+if [ "$HIST" -ge 1 ]; then
+  echo "PASS: Hist.hx calls Ledger.commit (the one allowed caller)"
+else
+  echo "FAIL: Hist.hx does not call Ledger.commit"
+fi
+echo
+
+# A verdict is witnessed, never asserted. put(id, ok) carries what the served
+# page observed; a literal in that argument makes this gate report a law it
+# never watched, and a claim listed in the audit with no put() at all makes it
+# report a law nothing ran. Both read green, which is the one failure mode a
+# gate cannot survive.
+echo "--- a verdict is witnessed, never asserted ---"
+CONST=$(grep -nE 'put\("[a-z]+", *(true|false)\)' ui/Shell.hx || true)
+CLAIMED=$(awk '/static final VERDICTS = \[/{f=1;next} f&&/^  \];/{f=0} f' ui/tests/Audit.hx \
+  | grep -oE 'id: "[a-z]+"' | sed 's/.*"\(.*\)"/\1/')
+UNSERVED=""
+for v in $CLAIMED; do
+  grep -qE "put\(\"$v\"," ui/Shell.hx || UNSERVED="$UNSERVED $v"
+done
+if [ -z "$CONST" ] && [ -z "$UNSERVED" ]; then
+  echo "PASS: all $(echo "$CLAIMED" | wc -l | tr -d ' ') claimed verdicts are computed on the served page"
+else
+  [ -n "$CONST" ] && echo "FAIL: a verdict is asserted rather than witnessed:" && echo "$CONST"
+  [ -n "$UNSERVED" ] && echo "FAIL: the audit claims verdicts the page never puts:$UNSERVED"
+  PASS=0
+fi
+echo
+
 # The projection is pure, so the same document must produce the same bytes on
 # every target — a canvas that drifts between targets cannot be replayed.
 echo "--- golden frame: three targets, one byte sequence ---"
@@ -160,16 +202,10 @@ TMP=$(mktemp -d)
 cp -R ui "$TMP/ui"
 ln -s "$PWD/kernel" "$TMP/kernel"
 ln -s "$PWD/ds" "$TMP/ds"
-python3 - "$TMP/ui/Backend.hx" <<'PY'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-s = s.replace("enum BackendKind { BkCanvas2d; }",
-              "enum BackendKind { BkCanvas2d; BkDummy; }")
-s = s.replace("      case BkCanvas2d: canvas2d(mount);",
-              "      case BkCanvas2d: canvas2d(mount);\n      case BkDummy: canvas2d(mount);")
-open(p, "w").write(s)
-PY
+sed -i '' \
+  -e 's/enum BackendKind { BkCanvas2d; }/enum BackendKind { BkCanvas2d; BkDummy; }/' \
+  -e 's/case BkCanvas2d: canvas2d(mount);/case BkCanvas2d, BkDummy: canvas2d(mount);/' \
+  "$TMP/ui/Backend.hx"
 if (cd "$TMP" && haxe $RES --main ui.Main --js /dev/null >/dev/null 2>&1); then
   # and Shell.hx / Project.hx must be byte-identical to the ones in the repo
   if diff -q ui/Shell.hx "$TMP/ui/Shell.hx" >/dev/null && diff -q ui/Project.hx "$TMP/ui/Project.hx" >/dev/null; then
@@ -215,25 +251,37 @@ if [ -n "$CHROME" ]; then
   trap 'kill $SRV 2>/dev/null || true; clean' EXIT INT TERM
   sleep 1
 
+  # Two loads, two purposes. The self-test runs on the main thread before the
+  # first frame, so a ?selftest load measures the verdicts, not the product:
+  # the bound is read from the page a person loads, the verdicts from the one
+  # that tests itself.
   load() {
     "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=4000 \
-      --window-size=1280,800 --dump-dom "http://localhost:$PORT/ui/index.html?selftest" \
+      --window-size=1280,800 --dump-dom "http://localhost:$PORT/ui/index.html$2" \
       > "$1" 2>/dev/null || true
   }
 
-  load bin/dom.html
-  if python3 ui/tests/audit.py bin/dom.html; then
-    echo "PASS: first render inside the bound, six regions, self-test verdicts clean,"
-    echo "      four states per control class, every chrome control focusable"
+  load bin/dom_plain.html ""
+  if haxe --run ui.tests.Audit fr bin/dom_plain.html; then
+    echo "PASS: first render inside the bound on a plain load"
   else
-    echo "FAIL: the served page did not meet the bound / the DOM audit"
+    echo "FAIL: the served page did not meet the first-render bound"
+    PASS=0
+  fi
+
+  load bin/dom.html "?selftest"
+  if haxe --run ui.tests.Audit bin/dom.html; then
+    echo "PASS: six regions, self-test verdicts clean, four states per control"
+    echo "      class, every chrome control focusable"
+  else
+    echo "FAIL: the served page did not meet the DOM audit"
     PASS=0
   fi
 
   # The four-state walk is real: a fixture missing one state must be rejected
   # and named by this same audit.
   echo "--- the four-state audit can fail ---"
-  if python3 ui/tests/audit.py css ui/tests/fixtures/badcss.html > bin/badcss.txt 2>&1; then
+  if haxe --run ui.tests.Audit css ui/tests/fixtures/badcss.html > bin/badcss.txt 2>&1; then
     echo "FAIL: a control class missing :hover passed the state walk"
     PASS=0
   elif grep -q 'cmd is missing :hover' bin/badcss.txt; then
@@ -243,12 +291,62 @@ if [ -n "$CHROME" ]; then
     PASS=0
   fi
 
+  # The D68 compare is the audit's, not the page's: a post-navigation dump
+  # whose geometry differs by one byte must be rejected naming the region,
+  # and a dump the page never left must be rejected as absent.
+  echo "--- the navigation geometry leg can fail (D68) ---"
+  sed 's/data-now="\.top:/data-now=".top:9/' bin/dom.html > bin/dom_nav.html
+  if haxe --run ui.tests.Audit bin/dom_nav.html > bin/navred.txt 2>&1; then
+    echo "FAIL: a moved chrome box passed the navigation audit"
+    PASS=0
+  elif grep -q 'a chrome region moved on navigation: .top' bin/navred.txt; then
+    echo "PASS: a one-byte geometry drift is rejected, naming the region"
+  else
+    echo "FAIL: the drifted dump failed without naming the moved region"
+    PASS=0
+  fi
+  sed 's/ data-was="[^"]*"//' bin/dom.html > bin/dom_nonav.html
+  if haxe --run ui.tests.Audit bin/dom_nonav.html > bin/navgone.txt 2>&1; then
+    echo "FAIL: a page that never dumped its geometry passed the navigation audit"
+    PASS=0
+  elif grep -q 'no chrome geometry dump' bin/navgone.txt; then
+    echo "PASS: a missing geometry dump is rejected by name"
+  else
+    echo "FAIL: the dumpless page failed for another reason"
+    PASS=0
+  fi
+
+  # The same compare guards the panel walk's round trip and the inspector's
+  # box (D68 rules 2 and 3): one drifted byte in either pair must be rejected
+  # naming the region.
+  echo "--- the space-conservation legs can fail (D68) ---"
+  sed 's/data-ha="\.top:/data-ha=".top:9/' bin/dom.html > bin/dom_hold.html
+  if haxe --run ui.tests.Audit bin/dom_hold.html > bin/holdred.txt 2>&1; then
+    echo "FAIL: a region that never returned passed the panel-walk audit"
+    PASS=0
+  elif grep -q 'a chrome region did not return after the panel walk: .top' bin/holdred.txt; then
+    echo "PASS: a one-byte drift across the panel walk is rejected, naming the region"
+  else
+    echo "FAIL: the drifted panel walk failed without naming the region"
+    PASS=0
+  fi
+  sed 's/data-wa="\.pane\.l:/data-wa=".pane.l:9/' bin/dom.html > bin/dom_wide.html
+  if haxe --run ui.tests.Audit bin/dom_wide.html > bin/widered.txt 2>&1; then
+    echo "FAIL: an inspector box that followed its content passed the audit"
+    PASS=0
+  elif grep -q "the inspector's box moved with its content: .pane.l" bin/widered.txt; then
+    echo "PASS: an inspector box moved by its content is rejected, naming the panel"
+  else
+    echo "FAIL: the widened inspector failed without naming the panel"
+    PASS=0
+  fi
+
   # The bound is real: a build that spends 150ms before its first frame must
   # be rejected by this same gate.
   echo "--- the 100ms bound can fail ---"
   if haxe $RES --main ui.Main --js bin/canvas.js -D slowrender >/dev/null 2>&1; then
-    load bin/dom_slow.html
-    if python3 ui/tests/audit.py bin/dom_slow.html >/dev/null 2>&1; then
+    load bin/dom_slow.html ""
+    if haxe --run ui.tests.Audit fr bin/dom_slow.html >/dev/null 2>&1; then
       echo "FAIL: a 150ms first render passed the 100ms gate"
       PASS=0
     else

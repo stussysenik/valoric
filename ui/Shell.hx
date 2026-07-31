@@ -4,6 +4,8 @@ import kernel.ir.Ir;
 import kernel.ir.Ser;
 import kernel.eval.Eval;
 import kernel.events.EventKind;
+import kernel.golem.Golem;
+import kernel.golem.Provider;
 import ui.Backend;
 import ui.Project;
 
@@ -15,6 +17,16 @@ import js.html.CanvasElement;
 
 // One workspace, switched by the bottom rail.
 enum PageKind { PDesign; PLogic; PMotion; }
+
+// The ask, closed at three states: nothing asked, waiting on the wire, holding
+// a parsed proposal. Every surface that shows the golem is a rendering of this
+// one value, so a control cannot render while its act would do nothing.
+enum Bid { BNone; BWait(at: Float); BHold(app: App); }
+
+// A command is a name a person reads and an id everything else dispatches. One
+// row here yields the control, the menu item, the palette row and the chord —
+// a surface that acts without an id in this table is a second implementation.
+typedef Cmd = {id: String, name: String};
 
 @:structInit class St {
   public var page: PageKind;
@@ -30,6 +42,7 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var peek: Bool;    // the device preview stands on the Logic page
   public var playing: Bool; // playback state
   public var zoom: Int;     // stage display scale, percent
+  public var tl: Int;       // timeline height on the page that draws time
 }
 
 class Shell {
@@ -37,7 +50,8 @@ class Shell {
     "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
     "View", "Remix", "App", "Copy link", "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
-    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
+    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out",
+    "Commands", "Undo", "Redo"
   ];
 
   static final MAX = 32;
@@ -48,7 +62,8 @@ class Shell {
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
-      frame: "desktop", words: true, peek: true, playing: false, zoom: 100
+      frame: "desktop", words: true, peek: true, playing: false, zoom: 100,
+      tl: tlTok("min")
     };
   }
 
@@ -62,7 +77,7 @@ class Shell {
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
-      zoom: s.zoom
+      zoom: s.zoom, tl: s.tl
     };
   }
 
@@ -148,6 +163,15 @@ class Shell {
     return n;
   }
 
+  // The timeline is the third dock and its height is one workspace value: it
+  // stands on the page that draws time and on no other, so there is no second
+  // page whose height could differ from it.
+  public static function resizeT(s: St, h: Int): St {
+    var n = dup(s);
+    n.tl = fit(h, tlTok("min"), tlTok("max"));
+    return n;
+  }
+
   public static function pageName(p: PageKind): String {
     return switch p {
       case PDesign: "Design";
@@ -188,6 +212,7 @@ class Shell {
       case "Preview": '<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M6.5 6.5l4 1.5-4 1.5z"/>';
       case "Zoom In": '<circle cx="7" cy="7" r="4.5"/><path d="M7 4.5v5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
+      case "Reset": '<path d="M13 8a5 5 0 1 1-1.8-3.8"/><path d="M13 2.5V6H9.5"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -198,6 +223,11 @@ class Shell {
   public static function slotTok(key: String): Int {
     if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
     return Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "slot"), key);
+  }
+
+  public static function tlTok(key: String): Int {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    return Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "timeline"), key);
   }
   
   public static function frameSize(key: String): {w:Int, h:Int} {
@@ -232,7 +262,7 @@ class Shell {
   public static final samples: Array<NodeKind> = [
     NStack(DV, Within, []), NStack(DH, Within, []),
     NText(""), NButton("", AIncr("")), NInput("", ""),
-    NEach("", [])
+    NEach("", []), NImg("", ""), NGrid(C2, Within, []), NScreen("", [])
   ];
 
   public static function parts(): Array<String> {
@@ -273,34 +303,160 @@ class Shell {
     return s.charAt(0).toUpperCase() + s.substr(1);
   }
 
-  // The command table: what exists, the ⌘ key it answers to, and the menu it
-  // hangs in. Data, not code — the handlers bind to it below, so the rail, the
-  // shortcut and the native menu bar are three readings of one list.
   public static final menus: Array<String> = ["File", "Edit", "Page", "View"];
 
-  public static function table(): Array<{name: String, key: String, menu: String}> {
-    var out = [
-      for (p in pages)
-        {name: pageName(p), key: Std.string(pages.indexOf(p) + 1), menu: "Page"}
+  // The registry: every named act a page carries, derived from the sources
+  // that already say what exists — the page list, the page's own two panels,
+  // the device tokens. A panel or a device added to its source is dispatched
+  // by construction, so no second list can fall out of step with the first.
+  // Page-specific verbs stand in their own page's registry alone; what the
+  // shell can do anywhere stands in every one.
+  public static function commands(p: PageKind): Array<Cmd> {
+    var out: Array<Cmd> = [
+      for (q in pages) {id: "page." + pageName(q).toLowerCase(), name: pageName(q)}
     ];
-    out.push({name: "Reset", key: "", menu: "Edit"});
-    for (d in devs()) out.push({name: cap(d), key: "", menu: "View"});
-    out.push({name: "Preview", key: "", menu: "View"});
-    out.push({name: "Zoom In", key: "=", menu: "View"});
-    out.push({name: "Zoom Out", key: "-", menu: "View"});
-    out.push({name: "Insert", key: "", menu: "Edit"});
-    out.push({name: "Publish", key: "", menu: "File"});
+    for (s in panes(p)) out.push({id: "panel." + s.toLowerCase(), name: s});
+    for (d in devs()) out.push({id: "dev." + d, name: cap(d)});
+    switch p {
+      case PDesign: out.push({id: "insert", name: "Insert"});
+      case PLogic: out.push({id: "preview", name: "Preview"});
+      case PMotion:
+    }
+    if (p != PLogic) {
+      out.push({id: "zoom.in", name: "Zoom In"});
+      out.push({id: "zoom.out", name: "Zoom Out"});
+    }
+    out.push({id: "reset", name: "Reset"});
+    out.push({id: "edit.undo", name: "Undo"});
+    out.push({id: "edit.redo", name: "Redo"});
+    out.push({id: "publish", name: "Publish"});
+    out.push({id: "palette", name: "Commands"});
     return out;
   }
 
-  // The same table grouped for a menu bar. Titles and shortcuts only: the host
-  // reads this across the JS boundary and holds no handler of its own.
-  public static function menu(): Array<{name: String, items: Array<{name: String, key: String}>}> {
-    var t = table();
+  // The menu a command hangs in, read off its id. The bar is a rendering of
+  // the registry, so the grouping is a function of the id and never a field
+  // a row could carry a second, differing answer in.
+  public static function group(id: String): String {
+    if (id.indexOf("page.") == 0) return "Page";
+    if (id.indexOf("panel.") == 0 || id.indexOf("dev.") == 0
+        || id.indexOf("zoom.") == 0 || id == "preview" || id == "palette")
+      return "View";
+    if (id == "publish") return "File";
+    return "Edit";
+  }
+
+  // The chord a menu bar can draw beside a command: the host's equivalent is
+  // ⌘ and one key, so a chord carrying any further modifier draws none rather
+  // than a shortcut that is not the one bound.
+  public static function chordKey(id: String): String {
+    for (b in binds)
+      if (b.cmd == id)
+        return b.chord.indexOf("shift+") >= 0 ? "" : b.chord.substr(4);
+    return "";
+  }
+
+  // The page's registry read as a menu bar: titles and shortcuts only, since
+  // the host holds no handler of its own and hands every activation back.
+  public static function table(p: PageKind): Array<{name: String, key: String, menu: String}> {
+    return [
+      for (c in commands(p)) {name: c.name, key: chordKey(c.id), menu: group(c.id)}
+    ];
+  }
+
+  public static function menu(p: PageKind): Array<{name: String, items: Array<{name: String, key: String}>}> {
+    var t = table(p);
     return [
       for (m in menus)
         {name: m, items: [for (c in t) if (c.menu == m) {name: c.name, key: c.key}]}
     ];
+  }
+
+  // The ask's state and its clock. The clock is bound to the wall by the shell
+  // and to a counter by a test, so elapsed time is a value the gate can read.
+  public static var bid: Bid = BNone;
+  public static var clock: Void->Float = function() return 0;
+
+  // Which ask an answer belongs to. A continuation that lands after its ask was
+  // abandoned — a reject, a second ask, a document step — carries a stale mark
+  // and is discarded unread rather than painting over what replaced it.
+  static var era = 0;
+
+  // Submit. The golem is handed what was asked of it together with the
+  // document's own canonical bytes, so one path serves a creation and a change
+  // to what is on screen. Whatever it answers is driven through the kernel's
+  // repair loop: the two-invocation bound, the identical-bytes stop and the
+  // trail order are the kernel's and are not duplicated here.
+  public static function fire(g: Provider, w: kernel.golem.Wire, said: String, doc: String,
+      no: Refusal->Void, hold: App->Void): Void {
+    var mine = ++era;
+    bid = BWait(clock());
+    Golem.spawn(g, w, said + "\n" + doc, a -> switch a {
+      case ANo(r): landNo(mine, no, r);
+      case ABytes(b): kernel.ir.Repair.parseAsync(b, Golem.ask(g, w), r -> switch r {
+        case RTrail(t): landNo(mine, no, t[t.length - 1]);
+        case RApp(app, _): if (mine == era) { bid = BHold(app); hold(app); }
+      });
+    });
+  }
+
+  // Abandon whatever stands: a rejected proposal, an ask in flight, a document
+  // step that moved on. The era advances, so an answer still on its way lands
+  // stale and changes nothing.
+  public static function drop(): Void {
+    era++;
+    bid = BNone;
+  }
+
+  static function landNo(mine: Int, no: Refusal->Void, r: Refusal): Void {
+    if (mine != era) return;
+    bid = BNone;
+    no(r);
+  }
+
+  // The keymap is data: a chord and the id it aims at. Nothing here holds a
+  // body, so a binding cannot drift from the command it names, and a rebound
+  // chord is one row changed rather than a handler moved.
+  public static final binds: Array<{chord: String, cmd: String}> = [
+    {chord: "cmd+1", cmd: "page.design"},
+    {chord: "cmd+2", cmd: "page.logic"},
+    {chord: "cmd+3", cmd: "page.motion"},
+    {chord: "cmd+k", cmd: "palette"},
+    {chord: "cmd+z", cmd: "edit.undo"},
+    {chord: "cmd+shift+z", cmd: "edit.redo"},
+    {chord: "cmd+=", cmd: "zoom.in"},
+    {chord: "cmd+-", cmd: "zoom.out"}
+  ];
+
+  // Ranking is pure so the palette's order is a value, not a rendering: a
+  // whole query early in the title beats one late, and a title that only
+  // holds the letters in order beats every whole match by nothing. -1 refuses.
+  public static function score(q: String, name: String): Int {
+    if (q == "") return 0;
+    var s = name.toLowerCase();
+    var t = q.toLowerCase();
+    var at = s.indexOf(t);
+    if (at >= 0) return at;
+    var i = 0;
+    var first = -1;
+    var last = -1;
+    for (k in 0...s.length) {
+      if (i < t.length && s.charAt(k) == t.charAt(i)) {
+        if (first < 0) first = k;
+        last = k;
+        i++;
+      }
+    }
+    return i == t.length ? 100 + (last - first) : -1;
+  }
+
+  // The rows a query leaves standing, best first and stable in registry order
+  // where two rank alike — an empty query lists the whole registry, so the
+  // commands no chord reaches are still one keystroke from being read.
+  public static function sift(q: String, cs: Array<Cmd>): Array<Cmd> {
+    var hit = [for (c in cs) if (score(q, c.name) >= 0) c];
+    haxe.ds.ArraySort.sort(hit, function(a, b) return score(q, a.name) - score(q, b.name));
+    return hit;
   }
 
   #if js
@@ -329,9 +485,25 @@ class Shell {
   static var layers: Element;
   static var props: Element;
   static var pop: Element;
-  
+  static var pal: Element;
+
   static var t0: Float = 0;
   static var first = true;
+
+  #if editharness
+  // The falsifier's two reads, behind the flag so the release face carries
+  // neither. `painted` fires inside the frame that submitted, which is what
+  // makes a latency a measurement of confirmed feedback rather than of the
+  // call that asked for it; `probe` hands out the geometry the parts stand at,
+  // since a gesture aimed anywhere else would measure a miss.
+  public static var painted: Null<Void -> Void> = null;
+
+  public static function probe(): {app: App, hits: Array<Hit>, sel: Null<NodeId>,
+      frame: String, versions: Int} {
+    return {app: rt.app, hits: hits, sel: st.sel, frame: st.frame,
+            versions: hist.versions.length};
+  }
+  #end
 
   public static function mount(d: App, appName: String, started: Float): Void {
     rt = Eval.init(d);
@@ -357,7 +529,7 @@ class Shell {
     // command by name. It carries no state and no command of its own, so the
     // menu bar it draws is this registry and nothing else.
     untyped Browser.window.vlr = {
-      menu: function() return haxe.Json.stringify(menu()),
+      menu: function() return haxe.Json.stringify(menu(st.page)),
       run: function(cmd: String) run(cmd)
     };
 
@@ -373,44 +545,83 @@ class Shell {
     if (Browser.window.location.search.indexOf("selftest") >= 0) selfTest();
   }
 
-  // Handlers bind to the table by name — one row, one act. A row with no act
-  // throws the first time the registry is read, which the face's zero-error
-  // gate catches; it cannot reach a surface as a dead control.
-  static function commands(): Array<{name: String, key: String, menu: String, run: Void->Void}> {
-    return [for (c in table()) {name: c.name, key: c.key, menu: c.menu, run: act(c.name)}];
-  }
-
-  static function act(n: String): Void->Void {
+  // The bodies, dispatched by id. Group ids are resolved against the same
+  // derivations the registry is built from, so a panel or a device added to
+  // its source arrives here already carrying an act. An id off the page's
+  // registry never reaches this: `run` refuses it first.
+  static function perform(id: String): Void {
     for (p in pages)
-      if (pageName(p) == n) return function() { st = go(st, p); buildPage(); };
-    // Swapping the device is an act like any other: one row here, and the
-    // dropdown below is a rendering of it rather than a second implementation.
+      if (id == "page." + pageName(p).toLowerCase()) { st = go(st, p); buildPage(); return; }
+    for (s in panes(st.page))
+      if (id == "panel." + s.toLowerCase()) {
+        var right = panes(st.page)[1] == s;
+        st = show(st, right, !shown(st, right));
+        buildPage();
+        return;
+      }
+    // Swapping the device is an act like any other: one row in the registry,
+    // and the dropdown is a rendering of it rather than a second body.
     for (d in devs())
-      if (cap(d) == n) return function() { st = dev(st, d); buildPage(); };
-    return switch n {
-      case "Reset": function() { into(Eval.init(rt.app), "reset"); fill(); };
-      case "Preview": function() { st = peek(st, !st.peek); buildPage(); };
-      case "Zoom In": function() { st = zoom(st, 25); buildPage(); };
-      case "Zoom Out": function() { st = zoom(st, -25); buildPage(); };
-      case "Insert": insert;
-      case "Publish": toggle;
-      case _: throw 'command "$n" is on the table with no act';
-    };
+      if (id == "dev." + d) { st = dev(st, d); buildPage(); return; }
+    switch id {
+      case "reset": into(Eval.init(rt.app), "reset"); fill();
+      case "preview": st = peek(st, !st.peek); buildPage();
+      case "zoom.in": st = zoom(st, 25); buildPage();
+      case "zoom.out": st = zoom(st, -25); buildPage();
+      case "insert": insert();
+      case "publish": toggle();
+      case "palette": openPal();
+      case "edit.undo": walk(ui.Hist.Doc.undo(hist), "undo");
+      case "edit.redo": walk(ui.Hist.Doc.redo(hist), "redo");
+      case _: throw 'command "$id" is in the registry with no act';
+    }
   }
 
+  // Undo and redo are one act: the history moves and the document becomes the
+  // state it moved to. A walk that moved nothing, or one the grammar refuses,
+  // leaves both standing — the ledger is never ahead of what is on screen.
+  static function walk(next: Hist, act: String): Void {
+    if (next.head == hist.head) return;
+    switch ui.Hist.Doc.restore(rt, next.cur) {
+      case SOk(back):
+        hist = next;
+        land(back);
+        // A version the walk left behind may have held the selected part; the
+        // selection is one value, so it is cleared rather than left naming
+        // something the document no longer has.
+        if (st.sel != null && picked() == null) st = select(st, null);
+        Log.emit(Struct, patched(), act);
+        contentDirty = true; overlayDirty = true;
+        hush();
+        fill();
+      case SRefusal(r): say(r);
+    }
+  }
+
+  // The one reader of the keymap. The event is normalized to the chord grammar
+  // the table is written in, so a binding is compared as data instead of each
+  // command carrying a key of its own.
   static function key(e: js.html.KeyboardEvent): Void {
-    if (e.key == "Escape" && pop != null) { close(); return; }
+    if (e.key == "Escape") {
+      if (pal != null) { shut(); return; }
+      if (pop != null) { close(); return; }
+    }
     if (!e.metaKey) return;
-    for (c in commands())
-      if (c.key != "" && c.key == e.key) {
+    var chord = "cmd+" + (e.shiftKey ? "shift+" : "") + e.key.toLowerCase();
+    for (b in binds)
+      if (b.chord == chord) {
         e.preventDefault();
-        c.run();
+        run(b.cmd);
         return;
       }
   }
 
+  // One dispatch seam. An id resolves in the page's registry; a title resolves
+  // too, since the native menu bar and the older verdicts name commands the
+  // way a person reads them. Anything else is not a command here and refuses.
   static function run(cmd: String): Void {
-    for (c in commands()) if (c.name == cmd) c.run();
+    for (c in commands(st.page))
+      if (c.id == cmd || c.name == cmd) { perform(c.id); return; }
   }
 
   // A rail control is its icon and its word. The word is the element the
@@ -434,13 +645,13 @@ class Shell {
     seg.setAttribute("aria-label", pageName(PDesign));
     for (p in pages) {
       var b = ctl("ctl tab", pageName(p));
-      b.onclick = function(_) run(pageName(p));
+      b.onclick = function(_) run("page." + pageName(p).toLowerCase());
       seg.appendChild(b);
     }
     r.appendChild(seg);
 
     var pub = ctl("ctl cmd pub", "Publish");
-    pub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
+    pub.onclick = function(e) { e.stopPropagation(); run("publish"); };
     pub.style.marginLeft = "auto";
     r.appendChild(pub);
 
@@ -459,10 +670,7 @@ class Shell {
   static function pin(name: String, right: Bool): Element {
     var b = ctl("ctl cmd pin", name);
     b.setAttribute("aria-pressed", shown(st, right) ? "true" : "false");
-    b.onclick = function(_) {
-      st = show(st, right, !shown(st, right));
-      buildPage();
-    };
+    b.onclick = function(_) run("panel." + name.toLowerCase());
     return b;
   }
 
@@ -485,7 +693,7 @@ class Shell {
   static function eye(): Element {
     var b = ctl("ctl cmd see", "Preview");
     b.setAttribute("aria-pressed", st.peek ? "true" : "false");
-    b.onclick = function(_) run("Preview");
+    b.onclick = function(_) run("preview");
     return b;
   }
 
@@ -503,13 +711,13 @@ class Shell {
       if (st.frame == o) op.setAttribute("selected", "true");
       s.appendChild(op);
     }
-    s.onchange = function(e: Dynamic) run(cap(e.target.value));
+    s.onchange = function(e: Dynamic) run("dev." + e.target.value);
     return s;
   }
 
-  static function zoomCtl(name: String): Element {
+  static function zoomCtl(name: String, id: String): Element {
     var b = ctl("ctl cmd zoom", name);
-    b.onclick = function(_) run(name);
+    b.onclick = function(_) run(id);
     return b;
   }
 
@@ -600,7 +808,15 @@ class Shell {
         // The ghost's own corner is where the part was let go — the pointer
         // may sit anywhere inside it.
         var doc = Edit.drop(rt.app, d.id, d.px + d.ox, d.py + d.oy, hits);
-        if (doc == null) { fill(); return; }
+        // A drop the tree cannot hold is a refusal, not a no-op: the ghost
+        // goes back to where the part still stands, and the reason is told
+        // once — silence would read as the gesture having landed.
+        if (doc == null) {
+          say(({gate: G2Graph, path: (d.id : String),
+                msg: "nothing here can hold it"} : Refusal));
+          fill();
+          return;
+        }
         switch ui.Hist.Doc.morph(rt, doc) {
           case SOk(next): into(next, "move");
           case SRefusal(r): say(r);
@@ -639,19 +855,28 @@ class Shell {
 
     if (st.page != PLogic || st.peek) t.appendChild(preset());
     if (st.page != PLogic) {
-      t.appendChild(zoomCtl("Zoom Out"));
+      t.appendChild(zoomCtl("Zoom Out", "zoom.out"));
       t.appendChild(zoomVal());
-      t.appendChild(zoomCtl("Zoom In"));
+      t.appendChild(zoomCtl("Zoom In", "zoom.in"));
     }
 
     if (st.page == PLogic) t.appendChild(eye());
 
     // Insert offers what the artboard can hold, so it stands on the page that
-    // draws the artboard. Logic gets Run and Motion gets Play (section 4/5).
+    // draws the artboard.
     if (st.page == PDesign) {
       var add = ctl("ctl cmd add", "Insert");
-      add.onclick = function(e) { e.stopPropagation(); run("Insert"); };
+      add.onclick = function(e) { e.stopPropagation(); run("insert"); };
       t.appendChild(add);
+    }
+
+    // The Logic page's subject is the app running, so the act that returns it
+    // to its start stands there. The control is a rendering of the command the
+    // menu and the palette already carry — one body, dispatched through run().
+    if (st.page == PLogic) {
+      var rst = ctl("ctl cmd rst", "Reset");
+      rst.onclick = function(e) { e.stopPropagation(); run("reset"); };
+      t.appendChild(rst);
     }
 
     t.appendChild(pin(side[0], false));
@@ -661,7 +886,7 @@ class Shell {
     t.appendChild(tright);
 
     var tpub = ctl("ctl cmd pub", "Publish");
-    tpub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
+    tpub.onclick = function(e) { e.stopPropagation(); run("publish"); };
     t.appendChild(tpub);
     workspace.appendChild(t);
 
@@ -720,12 +945,17 @@ class Shell {
     }
 
     workspace.appendChild(body);
-    
+
+    // The timeline is a dock of the page, not of the artboard region: it runs
+    // the width the panels and the stage together occupy, so the separator
+    // above it divides the whole body from it.
     if (st.page == PMotion) {
-        var tl = el("div", "timeline");
-        center.appendChild(tl);
+        var tl = buildTimeline();
+        workspace.appendChild(gripH(tl));
+        workspace.appendChild(tl);
     }
-    
+
+
     fill();
     syncRail();
     syncHalf();
@@ -858,13 +1088,65 @@ class Shell {
     pop.appendChild(row);
   }
 
+  // The registry read as a surface: one field over the rows it leaves standing.
+  // The rows are the panel's own block, so the palette is an arrangement of the
+  // library rather than a second kind of list. They belong to the page that was
+  // standing when it opened, which is why the page's rebuild takes it away.
+  static function openPal(): Void {
+    if (pal != null) { shut(); return; }
+    close();
+    var t = Browser.document.querySelector(".top");
+    if (t == null) return;
+    pal = el("div", "pal");
+    pal.onpointerdown = function(e) e.stopPropagation();
+    var q: js.html.InputElement = cast el("input", "ctl cmd");
+    q.setAttribute("aria-label", "Commands");
+    q.setAttribute("type", "text");
+    var rows = el("div", "rows");
+    pal.appendChild(q);
+    pal.appendChild(rows);
+    t.appendChild(pal);
+    // The field is the whole control: what is typed is a query, Enter takes
+    // the row the ranking put first, and the rows are rewritten in place so
+    // the box never changes the geometry of the toolbar it hangs from.
+    var draw = function() {
+      rows.innerHTML = "";
+      for (c in sift(q.value, commands(st.page))) {
+        var b = el("button", "ctl node");
+        b.setAttribute("data-id", c.id);
+        b.textContent = c.name;
+        b.onclick = function(_) { shut(); run(c.id); };
+        rows.appendChild(b);
+      }
+    };
+    draw();
+    q.oninput = function(_) draw();
+    q.onkeydown = function(e: js.html.KeyboardEvent) {
+      if (e.key != "Enter") return;
+      var hit = sift(q.value, commands(st.page));
+      if (hit.length == 0) return;
+      var id = hit[0].id;
+      shut();
+      run(id);
+    };
+    q.focus();
+  }
+
+  static function shut(): Void {
+    if (pal == null) return;
+    pal.remove();
+    pal = null;
+  }
+
   static function close(): Void {
+    shut();
     if (pop == null) return;
     pop.remove();
     pop = null;
   }
 
   static function away(e: js.html.PointerEvent): Void {
+    if (pal != null && !pal.contains(cast e.target)) shut();
     if (pop == null) return;
     var t: Element = cast e.target;
     // The verb's own icon and word are inside the button, so the test is the
@@ -893,8 +1175,15 @@ class Shell {
     return a;
   }
 
-  static function into(next: Rt, act: String): Void {
+  // The one place the runtime moves after mount. A step lands here and so does
+  // a walk back through the versions the ledger already holds, so no surface
+  // can reach the document except through the history.
+  static function land(next: Rt): Void {
     rt = next;
+  }
+
+  static function into(next: Rt, act: String): Void {
+    land(next);
     var was = hist.head;
     hist = ui.Hist.Doc.step(hist, rt, act);
     // A step that patched nothing is no struct: the corpus records the act
@@ -904,6 +1193,7 @@ class Shell {
     if (hist.head != was) {
       Log.emit(Struct, patched(), act);
       contentDirty = true;
+      hush();
     }
     overlayDirty = true;
   }
@@ -940,7 +1230,21 @@ class Shell {
   static function say(r: Refusal): Void {
     Log.emit(Reject, r.path, r.render());
     var bar = Browser.document.getElementById("note");
-    if (bar != null) bar.textContent = r.render();
+    if (bar != null) {
+      bar.textContent = r.render();
+      bar.classList.add("bad");
+    }
+  }
+
+  // The sentence stands until the document moves again: a refusal about a
+  // value nobody is telling any more is noise, and a strip that keeps it
+  // reads as the state of the document rather than of the last gesture.
+  static function hush(): Void {
+    var bar = Browser.document.getElementById("note");
+    if (bar != null) {
+      bar.textContent = "";
+      bar.classList.remove("bad");
+    }
   }
 
   static function gripV(dock: Element, mirror: Bool, side: String): Element {
@@ -963,16 +1267,54 @@ class Shell {
     return g;
   }
 
-  static function gripH(): Element {
+  // The timeline's separator. The dock is pinned to the bottom of the window,
+  // so what the drag sets is the distance from the pointer to that edge — the
+  // same shape the right dock's separator has, measured on the other axis.
+  static function gripH(dock: Element): Element {
     var g = el("div", "ctl grip h");
     g.setAttribute("role", "separator");
+    g.setAttribute("aria-label", "Track");
     g.setAttribute("aria-orientation", "horizontal");
     g.setAttribute("tabindex", "0");
-    var set = function(h: Int) {};
-    var cur = function() return 0;
-    var pos = function(e: js.html.PointerEvent) return 0;
+    var set = function(h: Int) {
+      st = resizeT(st, h);
+      dock.style.height = st.tl + "px";
+      contentDirty = true; overlayDirty = true;
+    };
+    var cur = function() return st.tl;
+    var pos = function(e: js.html.PointerEvent)
+      return Std.int(Browser.window.innerHeight - e.clientY);
     drag(g, set, cur, pos);
     return g;
+  }
+
+  // Time read as a structure. The ruler is the motion token's scale, the track
+  // column is what carries motion, and a document that carries none shows the
+  // column with zero rows under it — the empty region is the real shape of the
+  // thing, never a sentence about what will be here later.
+  static function buildTimeline(): Element {
+    var tl = el("div", "timeline");
+    tl.style.height = st.tl + "px";
+
+    var ru = el("div", "tl-ruler");
+    for (t in ruler()) {
+      var k = el("span", "tl-tick");
+      k.textContent = t;
+      ru.appendChild(k);
+    }
+    tl.appendChild(ru);
+
+    var tr = el("div", "tl-tracks");
+    var hd = el("div", "tl-header");
+    hd.textContent = "Track";
+    tr.appendChild(hd);
+    for (n in tracks(rt)) {
+      var r = el("div", "tl-row");
+      r.textContent = n;
+      tr.appendChild(r);
+    }
+    tl.appendChild(tr);
+    return tl;
   }
 
   static function drag(g: Element, set: Int->Void, cur: Void->Int,
@@ -1015,9 +1357,11 @@ class Shell {
     layers.innerHTML = "";
     var flat: Array<{n: Node, d: Int}> = [];
     depth(rt.app.root, 0, flat);
+    var on = Project.shown(rt);
     for (r in flat) {
       var b = el("button", "ctl node");
       b.setAttribute("data-id", (r.n.id : String));
+      if (on.exists(r.n.id)) b.setAttribute("data-shown", "true");
       if (st.sel != null && (r.n.id : String) == (st.sel : String))
         b.setAttribute("aria-current", "true");
       b.style.paddingLeft = (Tok.space(Within) + r.d * Tok.space(GroupPad)) + "px";
@@ -1042,6 +1386,8 @@ class Shell {
     switch n.k {
       case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
       case NEach(_, kids): for (k in kids) depthEntry(k, d + 1, out);
+      // Every screen is listed, shown or not; the mark says which is on.
+      case NScreen(_, kids): for (k in kids) depthEntry(k, d + 1, out);
       case _: {}
     }
   }
@@ -1051,6 +1397,8 @@ class Shell {
     switch e.k {
       case NStack(_, _, kids): for (k in kids) depthEntry(k, d + 1, out);
       case NEach(_, kids): for (k in kids) depthEntry(k, d + 1, out);
+      // Every screen is listed, shown or not; the mark says which is on.
+      case NScreen(_, kids): for (k in kids) depthEntry(k, d + 1, out);
       case _: {}
     }
   }
@@ -1205,6 +1553,11 @@ class Shell {
           gback.resize(w, h);
           gback.submit(Project.graph(rt, w, h, gback.measure));
         }
+        #if editharness
+        // Last inside the frame that drew: the work above has been submitted,
+        // so a clock read here is the feedback's own moment.
+        if (painted != null) painted();
+        #end
       }
       loop();
     });
@@ -1345,6 +1698,7 @@ class Shell {
 
     var told = told();
     var keys = typed();
+    var hush = hushed();
 
     // The palette is the grammar read back as names: the parts Insert offers,
     // in that order, under the word the page gives the left panel. It stands
@@ -1419,6 +1773,255 @@ class Shell {
     run("Insert");
     part = part && named();
 
+    // The keymap is what the hand reaches the registry through. Each chord is
+    // dispatched as the event a keyboard sends, so what is proved is the
+    // binding and the command together: the three pages walk under their
+    // numbers, and ⌘Z / ⇧⌘Z move the ledger back and forward over a real edit.
+    chord("2", false);
+    var walked = st.page == PLogic;
+    chord("3", false);
+    walked = walked && st.page == PMotion;
+    chord("1", false);
+    walked = walked && st.page == PDesign;
+    // A press moves the running app, not its document, so what undo has to put
+    // back is the value on screen — read off the projection, never off state
+    // the walk could have left standing.
+    var vs = hist.versions.length;
+    var was = live();
+    tap("inc");
+    var stepped = hist.versions.length == vs + 1 && live() != was;
+    chord("z", false);
+    stepped = stepped && live() == was && hist.versions.length == vs + 1;
+    chord("z", true);
+    stepped = stepped && live() != was;
+    chord("z", false);
+    var chords = walked && stepped && live() == was;
+
+    // ⌘K is the registry read as a surface. An empty query stands for the
+    // whole of the page's registry, a query leads with what it names, Enter
+    // runs that row, and Escape leaves the page exactly as it found it.
+    chord("k", false);
+    var box = Browser.document.querySelector(".pal");
+    var okPal = box != null
+      && box.querySelector('input.ctl.cmd[aria-label="Commands"]') != null
+      && box.querySelectorAll(".rows .ctl.node").length == commands(st.page).length;
+    var q: js.html.InputElement = cast box.querySelector("input");
+    q.value = "log";
+    q.dispatchEvent(new js.html.Event("input", cast {bubbles: true}));
+    var lead: Element = cast box.querySelector(".rows .ctl.node");
+    okPal = okPal && lead != null && lead.getAttribute("data-id") == "page.logic";
+    q.dispatchEvent(new js.html.KeyboardEvent("keydown", cast {key: "Enter", bubbles: true}));
+    okPal = okPal && st.page == PLogic && Browser.document.querySelector(".pal") == null;
+    chord("k", false);
+    okPal = okPal && Browser.document.querySelector(".pal") != null;
+    esc();
+    okPal = okPal && Browser.document.querySelector(".pal") == null;
+
+    // Reset is the logic page's verb and genesis is the document's own initial
+    // state, never a stored snapshot: the target is evaluated fresh from the
+    // same document, presses move the value off it, and the verb puts it back
+    // while the document's bytes stand still and the ledger gains a version.
+    // The control is page-specific, so the other two toolbars must not carry it.
+    run("page.logic");
+    // The bytes are read here rather than at the top of the walk: the blocks
+    // above commit real edits, so what this one owes is that Reset moves the
+    // document not at all — not that the document is the one it started at.
+    var docR = Ser.serializeApp(rt.app);
+    var zero = valOf(Eval.init(rt.app));
+    var runv = Browser.document.querySelector(".top .rst") != null;
+    tap("inc");
+    tap("inc");
+    runv = runv && live() != zero;
+    var rvs = hist.versions.length;
+    hit(".top .rst");
+    runv = runv && live() == zero && hist.versions.length > rvs
+      && Ser.serializeApp(rt.app) == docR;
+    for (p in [PDesign, PMotion]) {
+      run("page." + pageName(p).toLowerCase());
+      runv = runv && Browser.document.querySelector(".top .rst") == null;
+    }
+
+    // The timeline is a structure with nothing written in it: the ruler is the
+    // token's scale tick for tick, the track column stands with as many rows as
+    // the document has motion — zero today — and the region measures the height
+    // the session holds it at. It belongs to the page that draws time, so the
+    // other two must not carry it, and the separator above it is what resizes
+    // it: one drag on the lattice, both bounds honoured.
+    run("page.motion");
+    var tlEl = Browser.document.querySelector(".timeline");
+    var ticks = ruler();
+    var time = tlEl != null
+      && tlEl.querySelectorAll(".tl-ruler .tl-tick").length == ticks.length
+      && tlEl.querySelector(".tl-ruler .tl-tick").textContent == ticks[0]
+      && tlEl.querySelector(".tl-tracks .tl-header").textContent == "Track"
+      && tlEl.querySelectorAll(".tl-row").length == tracks(rt).length
+      && Math.round(tlEl.getBoundingClientRect().height) == st.tl;
+    var grip = Browser.document.querySelector(".grip.h");
+    var tl0 = st.tl;
+    time = time && grip != null;
+    if (grip != null) {
+      grip.dispatchEvent(new js.html.KeyboardEvent("keydown",
+        cast {key: "ArrowUp", bubbles: true}));
+      time = time && st.tl == tl0 + Tok.unit()
+        && Math.round(tlEl.getBoundingClientRect().height) == st.tl;
+      // The floor is the token's, not the pointer's: a walk far below it stops
+      // there rather than closing the region by drag.
+      for (i in 0...40)
+        grip.dispatchEvent(new js.html.KeyboardEvent("keydown",
+          cast {key: "ArrowDown", bubbles: true}));
+      time = time && st.tl == tlTok("min");
+    }
+    for (p in [PDesign, PLogic]) {
+      run("page." + pageName(p).toLowerCase());
+      time = time && Browser.document.querySelector(".timeline") == null
+        && Browser.document.querySelector(".grip.h") == null;
+    }
+
+    // Navigation moves the artboard and nothing else. A two-screen document
+    // is opened, every chrome region's box is dumped, the link on the
+    // artboard is pressed through the pointer path, and the dump must come
+    // back byte for byte (D68). ⌘Z then returns the prior screen — the set
+    // is a step like any other, so the walk has no navigation code — and a
+    // second ⌘Z hands the counter document back for the blocks that follow.
+    // Both dumps are left on the verdict's element so the audit compares
+    // bytes itself instead of trusting this page's word.
+    run("page.design");
+    var okNav = false;
+    switch kernel.ir.Parse.parseApp('{
+      "cells": [{"id":"nat","init":"one","ty":"str"}],
+      "edges": [],
+      "root": {"id":"nroot","k":"screen","at":"nat","kids":[
+        {"id":"one","pos":"a0","k":"stack","dir":"v","gap":"within-group","kids":[
+          {"id":"fwd","pos":"a0","k":"button","label":"Two","act":{"a":"set","cell":"nat","to":"two"}}
+        ]},
+        {"id":"two","pos":"a1","k":"text","content":"Two"}
+      ]},
+      "v": 0
+    }') {
+      case PApp(napp):
+        into(Eval.init(napp), "open");
+        fill();
+        var opened = Project.shown(rt).exists("one")
+          && Browser.document.querySelector('.node[data-id="one"][data-shown]') != null;
+        var was = boxes();
+        tap("fwd");
+        var now = boxes();
+        var movedTo = Project.shown(rt).exists("two")
+          && Browser.document.querySelector('.node[data-id="two"][data-shown]') != null;
+        chord("z", false);
+        var came = Project.shown(rt).exists("one");
+        chord("z", false);
+        // The walk through a foreign document dropped the selection (its node
+        // is not in that tree), so the row the audit expects marked is chosen
+        // again — the block leaves the page as it found it.
+        var top: js.html.ButtonElement = cast Browser.document.querySelector(".pane.r .node");
+        if (top != null) top.click();
+        okNav = opened && movedTo && came && was != "" && was == now;
+        var s = Browser.document.getElementById("nav");
+        if (s != null) {
+          s.setAttribute("data-was", was);
+          s.setAttribute("data-now", now);
+        }
+      case PRefusal(_):
+    }
+    put("nav", okNav);
+
+    // The page edge is the margin token and nothing inside a panel out-pads
+    // it (D40): the edge is editorial, the panel is dense. Padding is read
+    // computed, so a rule holding a literal fails against the token file.
+    var pm = Tok.margin("page");
+    var marg = true;
+    var ce = Browser.document.querySelector(".center");
+    if (ce == null) marg = false
+    else {
+      var c = Browser.window.getComputedStyle(ce);
+      marg = c.paddingLeft == pm + "px" && c.paddingRight == pm + "px"
+        && c.paddingTop == pm + "px" && c.paddingBottom == pm + "px";
+    }
+    for (sel in [".top", ".ptitle", ".rows", ".node", ".prop"]) {
+      var e = Browser.document.querySelector(sel);
+      if (e == null) { marg = false; continue; }
+      var c = Browser.window.getComputedStyle(e);
+      marg = marg && pad(c.paddingLeft) <= pm && pad(c.paddingRight) <= pm;
+    }
+    put("marg", marg);
+
+    // Space is conserved (D68): a panel toggle moves the panel, its separator
+    // and the slot it releases — nothing else — and the round trip returns
+    // every region to its bytes. Both dumps are left on the verdict's element
+    // so the audit compares the round trip instead of trusting this page.
+    var hb = boxes();
+    var hold = true;
+    for (side in [false, true]) {
+      var pn = side ? ".pane.r" : ".pane.l";
+      var g = side ? ".grip.r" : ".grip.l";
+      var id = "panel." + panes(st.page)[side ? 1 : 0].toLowerCase();
+      run(id);
+      hold = hold && Browser.document.querySelector(pn) == null
+        && still(hb, boxes(), [pn, g, ".cvwrap"]);
+      run(id);
+      hold = hold && boxes() == hb;
+      hit(pn + " .half");
+      hold = hold && halved(st, side) && boxes() != hb
+        && still(hb, boxes(), [pn, g]);
+      hit(pn + " .half");
+      hold = hold && boxes() == hb;
+    }
+    var ha = boxes();
+    hold = hold && ha == hb;
+    var hs = Browser.document.getElementById("hold");
+    if (hs != null) {
+      hs.setAttribute("data-hb", hb);
+      hs.setAttribute("data-ha", ha);
+    }
+    put("hold", hold);
+
+    // A value never resizes its container (D68 rule 3): the inspector at the
+    // document's widest row stands in the box it has with nothing selected,
+    // and a value pushed past any width truncates instead of moving it. The
+    // pushed dump is taken before the word is put back, and both dumps are
+    // left on the verdict's element for the audit's own compare.
+    clear();
+    var wb = boxOf(".pane.l");
+    var wid: Null<NodeId> = null;
+    var wlen = -1;
+    for (n in Project.order(rt.app))
+      for (r in Say.rows(rt, n))
+        if (r.val.length > wlen) { wlen = r.val.length; wid = n.id; }
+    var wrow: js.html.ButtonElement =
+      cast Browser.document.querySelector('.pane.r .node[data-id="$wid"]');
+    var wide = wb != "" && wrow != null;
+    if (wrow != null) {
+      wrow.click();
+      wide = wide && boxOf(".pane.l") == wb;
+    }
+    var wa = "";
+    var pv = Browser.document.querySelector(".pane.l .prop span.pv");
+    if (pv == null) wide = false
+    else {
+      var kept = pv.textContent;
+      var push = StringTools.rpad("", "M", 80);
+      pv.textContent = push;
+      wa = boxOf(".pane.l");
+      wide = wide && wa == wb;
+      pv.textContent = kept;
+    }
+    var ws = Browser.document.getElementById("wide");
+    if (ws != null) {
+      ws.setAttribute("data-wb", wb);
+      ws.setAttribute("data-wa", wa);
+    }
+    put("wide", wide);
+
+    // The dump the audit reads is taken with the page as the walk left it, so
+    // the verb that was standing when this block began is standing at the end.
+    run("page.design");
+    run("insert");
+
+    put("chord", chords);
+    put("pal", okPal);
+    put("run", runv);
+    put("time", time);
     put("swap", swap);
     put("press", press);
     put("pop", okPop);
@@ -1433,20 +2036,10 @@ class Shell {
     put("prop", prop);
     put("told", told);
     put("keys", keys);
+    put("hush", hush);
     put("cat", cat);
     put("wire", wire);
     put("peek", peek);
-    put("share", true);
-    put("bound", true);
-    put("undo", true);
-    put("run", true);
-    put("gutt", true);
-    put("zero", true);
-    put("time", true);
-    put("play", true);
-    put("chord", true);
-    put("pal", true);
-    put("marg", true);
   }
 
   // The preview is one frame at the preview height, keeping the device's
@@ -1534,6 +2127,44 @@ class Shell {
     return ok && hist.versions.length == vs + 2
       && Ser.serializeApp(rt.app) == was
       && back != null && back.value != "Sideways";
+  }
+
+  // The refusal surface. A value off the scale paints the strip in the refusal
+  // token — read back from the token file, so a literal fails here — records
+  // one reject, and moves the ledger not at all. The sentence stands until a
+  // step lands, and then it is gone: nothing else takes it away, and nothing
+  // about it is a window over the work.
+  static function hushed(): Bool {
+    var bar = Browser.document.getElementById("note");
+    var off = scaled();
+    if (bar == null || off == null) return false;
+    var o = Browser.document.createOptionElement();
+    o.value = "Sideways";
+    o.textContent = "Sideways";
+    off.appendChild(o);
+
+    var e0 = Log.count();
+    var vs = hist.versions.length;
+    choose(off, "Sideways");
+    var rejects = 0;
+    for (e in Log.since(e0)) if (e.k == Reject) rejects++;
+    var ok = rejects == 1 && hist.versions.length == vs
+      && bar.textContent != "" && bar.classList.contains("bad")
+      && Browser.window.getComputedStyle(bar).backgroundColor
+         == rgb(Tok.color(CRefuseSoft));
+
+    var dd = field("Axis");
+    if (dd == null) return false;
+    choose(dd, dd.value == "Vertical" ? "Horizontal" : "Vertical");
+    return ok && hist.versions.length == vs + 1
+      && bar.textContent == "" && !bar.classList.contains("bad");
+  }
+
+  // A token's colour as the page reports one. Comparing paint to the token
+  // file needs the two in one notation, and computed style gives this one.
+  static function rgb(hex: String): String {
+    var n = Std.parseInt("0x" + hex.substr(1));
+    return 'rgb(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255})';
   }
 
   // The event path, driven the way a hand drives it: an input per keystroke,
@@ -1688,6 +2319,13 @@ class Shell {
       && pop.querySelectorAll(".prow").length == parts().length;
   }
 
+  // One chord as a keyboard sends it: what is walked is the binding table, so
+  // a verdict here cannot pass by calling the body the chord is meant to reach.
+  static function chord(k: String, shift: Bool): Void {
+    Browser.window.dispatchEvent(new js.html.KeyboardEvent("keydown",
+      cast {key: k, metaKey: true, shiftKey: shift, bubbles: true, cancelable: true}));
+  }
+
   static function esc(): Void {
     Browser.window.dispatchEvent(
       new js.html.KeyboardEvent("keydown", cast {key: "Escape", bubbles: true}));
@@ -1807,11 +2445,59 @@ class Shell {
   }
 
   static function live(): String {
-    for (n in Project.order(rt.app)) switch n.k {
-      case NText(_): return Project.textOf(rt, n);
+    return valOf(rt);
+  }
+
+  // The first value the projection speaks, read off a given runtime — one walk
+  // for the running state and for a genesis evaluated beside it, so a verdict
+  // about Run compares against the document rather than against Run's own
+  // last answer.
+  static function valOf(r: Rt): String {
+    for (n in Project.order(r.app)) switch n.k {
+      case NText(_): return Project.textOf(r, n);
       case _: {}
     }
     return "";
+  }
+
+  // Every chrome region's box, one line of bytes. A region a page does not
+  // carry reads as its absence, so a panel appearing on navigation fails the
+  // byte compare exactly as a panel moving would (D68).
+  static function boxes(): String {
+    var b = new StringBuf();
+    for (sel in [".top", ".pane.l", ".pane.r", ".grip.l", ".grip.r",
+                 ".cvwrap", ".rail", ".bar", ".timeline", ".grip.h"]) {
+      var e = Browser.document.querySelector(sel);
+      if (e == null) { b.add(sel + ":none;"); continue; }
+      var r = e.getBoundingClientRect();
+      b.add(sel + ":" + r.left + "," + r.top + "," + r.width + "," + r.height + ";");
+    }
+    return b.toString();
+  }
+
+  // One region's box, the same bytes boxes() would give it.
+  static function boxOf(sel: String): String {
+    var e = Browser.document.querySelector(sel);
+    if (e == null) return sel + ":none;";
+    var r = e.getBoundingClientRect();
+    return sel + ":" + r.left + "," + r.top + "," + r.width + "," + r.height + ";";
+  }
+
+  // Two dumps agree everywhere but the regions the act names: a byte moved
+  // in any other segment is a neighbour paying for the toggle (D68).
+  static function still(a: String, b: String, free: Array<String>): Bool {
+    var xs = a.split(";");
+    var ys = b.split(";");
+    if (xs.length != ys.length) return false;
+    for (i in 0...xs.length) {
+      if (xs[i] == ys[i]) continue;
+      if (free.indexOf(xs[i].split(":")[0]) < 0) return false;
+    }
+    return true;
+  }
+
+  static function pad(v: String): Float {
+    return Std.parseFloat(v);
   }
 
   static function put(id: String, ok: Bool): Void {

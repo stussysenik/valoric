@@ -24,14 +24,16 @@ class Log {
   // One act, recorded. `p` names what the act touched — the ledger path for a
   // commit, the field for a keystroke — and is what coalescing groups by;
   // `was`/`now` are the value on either side of it, which is what a group of
-  // keystrokes becomes one patch from.
+  // keystrokes becomes one patch from. `w` names who acted and defaults to the
+  // hand: coalescing closes an op on a writer change, so an authorship the
+  // record cannot express is work that merges into someone else's keystrokes.
   public static function emit(k: EventKind, p: String, ?was: String,
-      ?now: String): Event {
+      ?now: String, ?w: Writer): Event {
     var m = new Map<String, JsonValue>();
     m.set("p", JsonValue.stringV(p));
     if (was != null) m.set("f", JsonValue.stringV(was));
     if (now != null) m.set("t", JsonValue.stringV(now));
-    var e = new Event(n, clock(), Human, k, JsonValue.objectV(m));
+    var e = new Event(n, clock(), w == null ? Human : w, k, JsonValue.objectV(m));
     n++;
     es.push(e);
     return e;

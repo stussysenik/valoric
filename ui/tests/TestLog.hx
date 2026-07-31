@@ -25,6 +25,7 @@ class TestLog {
     marked();
     paused();
     refused();
+    authored();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -50,6 +51,21 @@ class TestLog {
       'the kinds stand in the order they landed');
     for (e in es) assert(e.w == Human, 'the writer is the person');
     assert(Log.since(2).length == 1, 'a gesture reads out of a run by index');
+  }
+
+  // Who acted is the record's, not the emitter's assumption. A golem's step
+  // carries its own writer through serialization, which is what keeps
+  // coalescing from merging it into a hand's keystrokes.
+  static function authored(): Void {
+    fresh();
+    Log.emit(Struct, "app", "was", "now", Golem);
+    var e = Log.all()[0];
+    assert(e.w == Golem, 'the writer given was not the writer recorded: ${e.w}');
+    var back = kernel.events.Events.fromJsonValue(e.toJson());
+    assert(back.w == Golem, 'the writer did not survive serialization: ${back.w}');
+    assert(back.toString() == e.toString(), "the event did not round-trip");
+    Log.emit(Struct, "app", "now", "next");
+    assert(Log.all()[1].w == Human, "an unlabelled act stopped being the person's");
   }
 
   // Fourteen keystrokes inside the window are one op, and that op's patch is

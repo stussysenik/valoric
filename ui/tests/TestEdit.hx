@@ -27,6 +27,7 @@ class TestEdit {
     reorders();
     reparents();
     refuses();
+    rests();
     oneStep();
     keepsState();
     fields();
@@ -35,9 +36,56 @@ class TestEdit {
     relabels();
     morphs();
     threshold();
+    navigates();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+
+  // Undo is back. Navigation is a set on the router's cell, so the walk that
+  // takes any step back returns the prior screen with no code of its own, and
+  // the projection lays only the screen the cell names (Eval.shownKid, D40).
+  static function navigates() {
+    var a = switch kernel.ir.Parse.parseApp(kernel.canonical.Canonical.serialize(kernel.canonical.Canonical.parse('{
+      "cells": [{"id":"at","init":"list","ty":"str"}],
+      "edges": [],
+      "root": {"id":"top","k":"screen","at":"at","kids":[
+        {"id":"list","pos":"a0","k":"stack","dir":"v","gap":"within-group","kids":[
+          {"id":"go","pos":"a0","k":"button","label":"Card","act":{"a":"set","cell":"at","to":"card"}}
+        ]},
+        {"id":"card","pos":"a1","k":"stack","dir":"v","gap":"within-group","kids":[
+          {"id":"body","pos":"a0","k":"text","content":"Card"}
+        ]}
+      ]},
+      "v": 0
+    }'))) {
+      case PApp(app): app;
+      case PRefusal(r): assert(false, 'the two-screen document refused: ${r.render()}'); return;
+    };
+    var rt = Eval.init(a);
+    var on = Project.shown(rt);
+    assert(on.exists("list") && !on.exists("card"), "the app did not open on list");
+    var hs = hits(rt);
+    assert(Lambda.exists(hs, function(h) return (h.id : String) == "go"),
+      "the link on the shown screen has no box");
+    assert(!Lambda.exists(hs, function(h) return (h.id : String) == "body"),
+      "a node on the offscreen screen has a box");
+
+    var h = Doc.start(rt);
+    switch Eval.press(rt, "go") {
+      case SOk(next):
+        var h2 = Doc.step(h, next, "press");
+        assert(Project.shown(next).exists("card"), "the link did not change the screen");
+        assert(h2.versions.length == 1, "the navigation did not cost exactly one version");
+        var h3 = Doc.undo(h2);
+        switch Doc.restore(next, h3.cur) {
+          case SOk(back):
+            var was = Project.shown(back);
+            assert(was.exists("list") && !was.exists("card"), "undo did not return the prior screen");
+          case SRefusal(r): assert(false, 'the walk back refused: ${r.render()}');
+        }
+      case SRefusal(r): assert(false, 'the link refused: ${r.render()}');
+    }
   }
 
   static function doc(): App return Golden.doc();
@@ -138,6 +186,36 @@ class TestEdit {
     var rb = box(hs, rt.app.root.id);
     assert(Edit.target(rt.app, rt.app.root.id, rb.x + 1, rb.y + 1, hs) == null,
       "a part is never dropped into its own subtree");
+  }
+
+  // What a refusal costs the document: nothing. The two edits the surface can
+  // refuse — a drop no stack receives, and a value off a closed scale — are
+  // taken to the ledger the way the shell takes them, and afterwards the
+  // bytes, the version count and the geometry every part is drawn at are the
+  // ones the gesture began with. The spec names *resize below minimum* here;
+  // no node in the IR carries a coordinate, so these two are the whole of
+  // what the document model can refuse (NOTES 7.2).
+  static function rests() {
+    var rt = run();
+    var hs = hits(rt);
+    var was = Ser.serializeApp(rt.app);
+    var geo = [for (h in hs) '${h.id}:${h.x},${h.y},${h.w},${h.h}'].join(" ");
+    var h = Doc.start(rt);
+    var kid = kids(rt.app)[0];
+
+    // A drop past the last part of the page lands over no stack at all.
+    assert(Edit.drop(rt.app, kid, VW - 1, VH - 1, hs) == null,
+      "a drop over no stack writes no document");
+    assert(Edit.prop(rt.app, rt.app.root.id, "Gap", "roomy") == null,
+      "a value off the scale writes no document");
+
+    // The shell steps only on a document; with none there is nothing to step,
+    // so the ledger is asked what it holds after both refusals.
+    assert(h.versions.length == 0, "a refusal is no version");
+    assert(h.ops.length == 0, "a refusal is no op");
+    assert(Ser.serializeApp(rt.app) == was, "the document is byte-identical");
+    assert([for (g in hits(rt)) '${g.id}:${g.x},${g.y},${g.w},${g.h}'].join(" ") == geo,
+      "every part is drawn where it stood");
   }
 
   // --- the ledger ----------------------------------------------------------

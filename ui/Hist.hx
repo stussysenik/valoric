@@ -2,6 +2,7 @@ package ui;
 
 import kernel.canonical.*;
 import kernel.eval.Eval;
+import kernel.eval.Morph;
 import kernel.ir.Ir;
 import kernel.ir.Parse;
 import kernel.ir.Ser;
@@ -77,21 +78,11 @@ class Doc {
     return Eval.pulse(live, writes);
   }
 
-  // A structural edit keeps the running state. Every cell the new document
-  // still declares at the same type is written back at the value it held, so
-  // a counter standing at three stays at three across a move; a cell the edit
-  // removed goes with it, and one it added opens at its declared init.
+  // A structural edit keeps the running state. The survival policy is the
+  // kernel's — one definition, so an editor move and a generated second
+  // document carry state by the identical rule.
   public static function morph(rt: Rt, doc: App): Stepped {
-    var next = Eval.init(doc);
-    var writes: Array<{cell: CellId, val: Val}> = [];
-    for (c in next.app.cells) {
-      var was = rt.cellTy.get(c.id);
-      if (was == null || !Ir.eqTy(was, c.ty)) continue;
-      var v = Eval.cellVal(rt, c.id);
-      if (v != null) writes.push({cell: c.id, val: v});
-    }
-    if (writes.length == 0) return SOk(next);
-    return Eval.pulse(next, writes);
+    return Morph.remount(rt, doc);
   }
 
   // --- history -------------------------------------------------------------

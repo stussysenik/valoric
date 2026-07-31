@@ -230,6 +230,11 @@ class Ser {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NScreen(at, kids):
+        m.set("at", new JsonString(at));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
     }
     return new JsonObject(m);
   }
@@ -267,6 +272,11 @@ class Ser {
       case NGrid(cols, gap, kids):
         m.set("cols", new JsonString(Ir.colsName(cols)));
         m.set("gap", new JsonString(Ir.rankName(gap)));
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NScreen(at, kids):
+        m.set("at", new JsonString(at));
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));

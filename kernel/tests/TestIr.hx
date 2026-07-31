@@ -216,7 +216,7 @@ class TestIr {
       case NStack(_, _, kids): kids.push({id: "extra", pos: "zz", k: NText("x")});
       case NEach(_, _):
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
-      case NGrid(_, _, _): assert(false, "counter root is a stack");
+      case NGrid(_, _, _) | NScreen(_, _): assert(false, "counter root is a stack");
     }
     b.cells[0].init = VInt(99);
     b.cells[0].ty = TStr;
@@ -229,7 +229,7 @@ class TestIr {
         assert(dir == DV && gap == Within, "original stack fields intact");
       case NEach(_, _): assert(false, "counter root is a stack");
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
-      case NGrid(_, _, _): assert(false, "counter root is a stack");
+      case NGrid(_, _, _) | NScreen(_, _): assert(false, "counter root is a stack");
     }
     assert(Ir.eqVal(a.cells[0].init, VInt(0)), "original cell init intact");
     assert(a.cells[0].ty == TInt, "original cell ty intact");
@@ -243,7 +243,7 @@ class TestIr {
         ck[0].k = NText("mutated");
         switch ak[0].k {
           case NText(content): assert(content == "0", 'nested kid intact, got $content');
-          case NStack(_, _, _) | NButton(_, _) | NInput(_, _) | NEach(_, _) | NImg(_, _) | NGrid(_, _, _): assert(false, "kid 0 is text");
+          case NStack(_, _, _) | NButton(_, _) | NInput(_, _) | NEach(_, _) | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _): assert(false, "kid 0 is text");
         }
       case [_, _]: assert(false, "both roots are stacks");
     }

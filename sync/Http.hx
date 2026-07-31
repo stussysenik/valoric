@@ -16,6 +16,7 @@ enum Route {
   Pull(c: String);
   Boundary;
   Page(c: String);
+  Golem(pre: Bool);
 }
 
 class Fail {
@@ -50,11 +51,15 @@ class Res {
   public var code: Int;
   public var body: Bytes;
   public var type: Null<String>;
+  // Extra header lines, verbatim and in order. The cross-origin allowance the
+  // relay route needs is data on the response, not a second serializer.
+  public var heads: Array<String>;
 
-  public function new(code: Int, body: Bytes, ?type: String) {
+  public function new(code: Int, body: Bytes, ?type: String, ?heads: Array<String>) {
     this.code = code;
     this.body = body;
     this.type = type;
+    this.heads = heads == null ? [] : heads;
   }
 
   // Fixed header order so response bytes are a function of (code, body, type).
@@ -64,6 +69,7 @@ class Res {
     b.add("Connection: close\r\n");
     b.add('Content-Length: ${body.length}\r\n');
     if (type != null) b.add('Content-Type: $type\r\n');
+    for (h in heads) b.add('$h\r\n');
     b.add("\r\n");
     var head = Bytes.ofString(b.toString());
     var out = Bytes.alloc(head.length + body.length);
@@ -83,22 +89,72 @@ class Http {
     "GET /v0/pull/<c>",
     "GET /v0/boundary",
     "GET /c/<c>",
+    "POST /v0/golem",
   ];
 
   public static function phrase(code: Int): String {
     return switch code {
       case 200: "OK";
       case 400: "Bad Request";
+      case 403: "Forbidden";
       case 404: "Not Found";
       case 413: "Payload Too Large";
+      case 500: "Internal Server Error";
       default: throw 'status $code: outside the closed set';
     };
+  }
+
+  // The request bytes, in fixed header order — the mirror of Res.bytes(), so
+  // the client speaks exactly the subset the server reads and there is one
+  // implementation of this protocol, not two.
+  public static function request(method: String, path: String, host: String, ?body: Bytes): Bytes {
+    var b = body == null ? Bytes.alloc(0) : body;
+    var h = new StringBuf();
+    h.add('$method $path HTTP/1.1\r\n');
+    h.add('host: $host\r\n');
+    h.add("connection: close\r\n");
+    h.add('content-length: ${b.length}\r\n');
+    h.add("\r\n");
+    var head = Bytes.ofString(h.toString());
+    var out = Bytes.alloc(head.length + b.length);
+    out.blit(0, head, 0, head.length);
+    out.blit(head.length, b, 0, b.length);
+    return out;
+  }
+
+  // Read a response: status line, headers, exact Content-Length body. The
+  // status is returned rather than thrown — a 404 is an answer the caller
+  // must read, not a transport failure.
+  public static function recv(inp: Input, cap: Int = CAP): Res {
+    var lines = head(inp).split("\r\n");
+    var st = lines[0].split(" ");
+    if (st.length < 2 || (st[0] != "HTTP/1.1" && st[0] != "HTTP/1.0"))
+      throw new Fail(400, "status line: expected HTTP/1.1 CODE PHRASE");
+    var code = digits(st[1]);
+    if (code < 0) throw new Fail(400, 'status line: expected integer code, got "${st[1]}"');
+    var n = 0;
+    var type: Null<String> = null;
+    for (i in 1...lines.length) {
+      var k = lines[i].indexOf(":");
+      if (k <= 0) continue;
+      var name = lines[i].substr(0, k).toLowerCase();
+      var val = StringTools.trim(lines[i].substr(k + 1));
+      if (name == "content-length") {
+        n = digits(val);
+        if (n < 0) throw new Fail(400, 'content-length: expected integer, got "$val"');
+        if (n > cap) throw new Fail(413, 'body: $n bytes exceeds the $cap-byte ceiling');
+      }
+      if (name == "content-type") type = val;
+    }
+    return new Res(code, body(inp, n), type);
   }
 
   public static function route(method: String, path: String): Null<Route> {
     return switch [method, path] {
       case ["POST", "/v0/offer"]: Offer;
       case ["POST", "/v0/send"]: Send;
+      case ["POST", "/v0/golem"]: Golem(false);
+      case ["OPTIONS", "/v0/golem"]: Golem(true);
       case ["GET", "/v0/boundary"]: Boundary;
       case ["GET", _]: seg(path, "/v0/pull/", Pull) ?? seg(path, "/c/", Page);
       default: null;

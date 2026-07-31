@@ -58,20 +58,56 @@ TLS, or billing; loopback is the complete deliverable.
 - [ ] 5b. Compile test proving `sync` builds against a kernel façade
       exposing only `Ledger` and `renderPage` — the seam exists and is
       gated, the *no-reaching-past-it* proof does not.
-- [ ] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
+      MEASURED 2026-07-30: the façade as written is not the seam that
+      exists. `sync` names twelve kernel types, not two —
+      `canonical.{Canonical,JsonValue,JsonObject}`, `events.{Event,Events,
+      EventKind,Writer}`, `ops.{Op,Ops}`, `ledger.Ledger`, `eval.Eval`.
+      Narrowing to two means the store cannot recompute an op id or an
+      event's bytes, which is the whole of verified append — so this task
+      is a spec question (what is the seam?), not an implementation one,
+      and is left open rather than ticked against a façade nobody built.
+      What IS gated today: `kernel/` names no `sync` module (layering
+      leg), and `Store.hx` is the only writer of a stored ledger.
+- [x] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
       loopback refusal law, endpoints `POST /v0/offer`, `POST /v0/send`,
       `GET /v0/pull/<c>`, `GET /v0/boundary`, `GET /c/<c>`. Test:
       empty-offer frontier read, unknown-creation offer, public-bind refusal
       message, boundary byte-stability across two starts, golden creation
       200 with the marker, no-head creation exact 404 body.
-- [ ] 7. `sync/Client.hx` — `valoric push`: offer → need-set → ordered send
+      Landed 2026-07-30: `GET /c/<c>` is a FOLD OF THE STORED LEDGER, not
+      a file beside it. It previously read `<store>/<c>.json`, a flat
+      document only `deploy.sh` ever wrote by `cp` — so the served page
+      and the pushed ledger were two disjoint stores and nothing connected
+      them. `deploy.sh` is deleted; the store now holds ledgers only and
+      the gate asserts no document sits beside one. Offer reports rather
+      than computes (a server cannot walk a DAG it does not hold): it
+      answers `have` = its leaves and the client subtracts. Pull returns a
+      `Send` — a pull and a push are the same closed record in opposite
+      directions, so no sixth wire shape was added. An advisory head
+      naming an unstored version is refused, never written.
+- [x] 7. `sync/Client.hx` — `valoric push`: offer → need-set → ordered send
       → advisory head; prints the live URL. `valoric clone`: empty offer →
       empty-have pull → write `events.jsonl` (ascending `i`),
       `versions.jsonl` (received order), `HEAD`. Test: fresh-server push,
       re-push changes zero server bytes, unstored-head refusal surfaced,
       clone byte-identical to source file by file, sibling-push scenario
       (device 2 head-move, both branches foldable).
-- [ ] 8. **Round-trip gate.** Write `sync/verify_ship.sh` and wire it into
+      Landed 2026-07-30. `sync/Push.hx` is DELETED: it POSTed to
+      `/v0/upload`, a route `Http.route` does not define, and on failure
+      wrote a local file and printed a live URL as though the push had
+      landed — a success claim over a path that never ran. `Client.hx`
+      replaces it with three verbs over one socket implementation
+      (`Http.request`/`Http.recv` mirror `Res.bytes`/`Http.read`, so there
+      is one HTTP subset, not two). `seed` is how bytes become a creation
+      outside the workbench: one struct event per top-level field folded
+      from the empty object, written through the store's own verified
+      append — so a seed that could not be pushed cannot be created.
+      Genesis is `{}`, which makes the three files self-contained: the
+      fold of a seeded `field.json` ledger is byte-identical to the
+      document (2796 bytes). Sibling scenario is gated in
+      `sync.tests.TestStore` (two leaves off one parent, each folding from
+      genesis), not over HTTP — concurrent push stays NOT PROVEN.
+- [x] 8. **Round-trip gate.** Write `sync/verify_ship.sh` and wire it into
       root `verify.sh`: wire properties → need-set properties → idempotence
       byte-compare → sibling scenario → start `valoricd` on loopback → push
       golden ledger → clone to a fresh dir → byte-compare

@@ -236,6 +236,7 @@ class Project {
       case NStack(_, _, _): "";
       case NEach(_, _): "";
       case NGrid(_, _, _): "";
+      case NScreen(_, _): "";
     }
   }
 
@@ -355,6 +356,35 @@ class Project {
           h: Tok.line(TrBody) + pady * 2,
           kids: []
         } : Lay);
+
+      // Every screen is indexed, one is laid: an offscreen screen has no box,
+      // so nothing inside it can be hit or painted.
+      case NScreen(at, kids):
+        var only = Eval.shownKid(rt, at, kids);
+        if (only == null) ({n: n, x: x, y: y, w: 0, h: 0, kids: []} : Lay);
+        else {
+          var l = lay(rt, ({id: only.id, k: only.k} : Node), x, y, m, item);
+          ({n: n, x: x, y: y, w: l.w, h: l.h, kids: [l]} : Lay);
+        }
+    }
+  }
+
+  // The ids of the screens on show, so the layers tree can mark them.
+  public static function shown(rt: Rt): Map<String, Bool> {
+    var out = new Map<String, Bool>();
+    walkShown(rt, rt.app.root.k, out);
+    return out;
+  }
+
+  static function walkShown(rt: Rt, k: NodeKind, out: Map<String, Bool>): Void {
+    switch k {
+      case NScreen(at, kids):
+        var only = Eval.shownKid(rt, at, kids);
+        if (only != null) out.set(only.id, true);
+        for (kid in kids) walkShown(rt, kid.k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
+        for (kid in kids) walkShown(rt, kid.k, out);
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
   }
 
@@ -407,6 +437,7 @@ class Project {
       case NEach(src, kids): NEach(src, kids);
       case NImg(src, alt): NImg(src, alt);
       case NGrid(cols, gap, kids): NGrid(cols, gap, kids);
+      case NScreen(at, kids): NScreen(at, kids);
     };
     return {id: id, k: k};
   }
@@ -431,7 +462,7 @@ class Project {
         cmds.push(DText(l.x + Tok.space(GroupPad),
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
 
-      case NEach(_, _) | NGrid(_, _, _):
+      case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
         for (k in l.kids) paint(rt, cmds, k, sel);
 
       case NImg(_, _):
@@ -496,7 +527,7 @@ class Project {
   static function walk(n: Node, out: Array<Node>): Void {
     out.push(n);
     switch n.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -507,7 +538,7 @@ class Project {
   static function walkEntry(e: ChildEntry, out: Array<Node>): Void {
     out.push({id: e.id, k: e.k});
     switch e.k {
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): for (k in kids) walkEntry(k, out);
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): for (k in kids) walkEntry(k, out);
       case NText(_): {}
       case NButton(_, _): {}
       case NInput(_, _): {}
@@ -524,6 +555,7 @@ class Project {
       case NEach(_, _): false;
       case NImg(_, _): false;
       case NGrid(_, _, _): false;
+      case NScreen(_, _): false;
     }
   }
 
@@ -557,6 +589,7 @@ class Say {
       case NEach(_, _): "Each";
       case NImg(_, _): "Image";
       case NGrid(_, _, _): "Grid";
+      case NScreen(_, _): "Screens";
     }
   }
 
@@ -566,6 +599,7 @@ class Say {
       case NStack(_, _, kids): Std.string(kids.length);
       case NEach(_, kids): Std.string(kids.length);
       case NGrid(_, _, kids): Std.string(kids.length);
+      case NScreen(_, kids): Std.string(kids.length);
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): clip(Project.textOf(rt, n));
     }
   }
@@ -631,7 +665,16 @@ class Say {
          opts: [for (r in kernel.ir.Ir.ranks) kernel.ir.Ir.rankName(r)]},
         {name: "Items", val: Std.string(kids.length), kind: "readonly"}
       ];
+      case NScreen(at, kids): [
+        {name: "Target", val: thing(rt, at), kind: "readonly"},
+        {name: "Shown", val: shownName(rt, at), kind: "readonly"},
+        {name: "Screens", val: Std.string(kids.length), kind: "readonly"}
+      ];
     }
+  }
+
+  static function shownName(rt: Rt, at: CellId): String {
+    return switch Eval.cellVal(rt, at) { case VStr(v): v; case _: ""; };
   }
 
   // The whole app, when nothing is selected — the panel is never blank.

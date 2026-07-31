@@ -152,3 +152,128 @@ first `NOT PROVEN:` block, so a reader cannot mistake it for the round trip.
 Defect found and fixed by that grep's sibling test: `run_test` originally piped
 `haxe` into `tail`, so the pipeline reported `tail`'s status and a failing test
 would still have printed `PASS`. Output is captured, not piped.
+
+---
+
+## 2026-07-30 — tasks 6, 7, 8: the push actually pushes (agent C)
+
+### The wall: the served page and the pushed ledger were two disjoint stores
+
+`Store.append` wrote a three-file ledger at `<store>/<c>/ledger/`.
+`Valoricd.handlePage` read `<store>/<c>.json`. Nothing connected them. The only
+writer of that flat file was `deploy.sh`, which `cp`d a corpus document into the
+store and printed a URL — and `verify_ship.sh`'s "round trip" leg did the same
+thing with `echo` + `shasum` before fetching it. So the gate wrote the file it
+then proved was servable, and the entire push protocol (`Offer`/`Send`/`Pull`/
+`Boundary`) returned 501 underneath a passing gate.
+
+`sync/Push.hx` was the same defect in the client: it POSTed to `/v0/upload`, a
+route `Http.route` does not define, and on failure wrote a local file and
+printed a live URL as though the push had landed.
+
+Both are deleted. `GET /c/<c>` is now a fold of the stored ledger, so what a
+reader sees is what was pushed and there is no second copy to drift.
+
+### Genesis is `{}` — which is what makes a ledger self-contained
+
+A creation's document exists only as the ops that built it. Folding a seeded
+`kernel/corpus/field.json` ledger from the empty object reproduces the document
+byte-identically (2796 bytes, checked directly). That is why the server needs no
+side-channel document: the three files are the creation.
+
+`Client seed` is the honest replacement for `deploy.sh` — one struct event per
+top-level field, one version per op, written through the store's own verified
+append, so a seed that could not be pushed cannot be created either.
+
+### Shapes that fell out rather than being invented
+
+- **Pull returns a `Send`.** A pull and a push carry the same closed record in
+  opposite directions, so a clone is an append of what a push appended and the
+  wire stays at five records.
+- **Offer reports, it does not compute.** A server cannot walk a DAG it does not
+  hold, so it answers `have` = its own leaves and the client subtracts via
+  `Store.need`. This is why a re-push moves zero bytes.
+- **`Store.pack` is the inverse of `Store.append`** — gated directly
+  (`packsOf` → `append` into a fresh dir → byte-identical).
+
+### Gate output — `bash sync/verify_ship.sh`, clean shell, exit 0
+
+```
+--- wire ---   64 passed, 0 failed        PASS
+--- store ---  46 passed, 0 failed        PASS   (was 37)
+--- http ---   29 passed, 0 failed        PASS
+
+--- layering ---
+PASS: kernel/ names no sync module
+PASS: Store.hx is the only writer of a stored ledger
+
+--- loopback law ---
+PASS: a public bind is refused: refused: --host 0.0.0.0 is not loopback;
+      valoricd binds 127.0.0.1, localhost, ::1 only
+
+--- round trip ---
+PASS: seed names the creation by its genesis hash: 95f551d6…8da1e2
+PASS: valoricd compiles
+PASS: push sends the whole creation
+PASS: re-push sends nothing
+PASS: re-push changes zero server bytes
+PASS: the live URL serves the creation (8462 bytes)
+PASS: an unstored creation is an exact 404
+PASS: an unknown route names the five endpoints
+PASS: an unstored head is refused, never written
+PASS: a malformed offer names the missing field
+PASS: clone appends every version
+PASS: the boundary is byte-stable across two starts
+PASS: clone events.jsonl is byte-identical to source
+PASS: clone versions.jsonl is byte-identical to source
+PASS: clone HEAD is byte-identical to source
+PASS: the store holds ledgers only, no document beside them
+
+ALL GATES PASSED
+```
+
+### Red legs — each defect injected, gate observed failing, then reverted
+
+1. **A second writer of a stored ledger.** `Client.clone` calling
+   `Ledger.saveHead` directly instead of `Store.setHead` →
+   `FAIL: a ledger writer outside Store.hx`.
+2. **A lossy pack.** `while (i <= o.to)` → `while (i < o.to)` in `Store.pack`,
+   dropping each op's last event → `store 44 passed, 2 failed`.
+3. **A lossy pull.** `handlePull` dropping its last pack → `FAIL: clone
+   events.jsonl differs from source` (and versions.jsonl, HEAD).
+
+### Two defects the red runs exposed in the gate itself
+
+- **`set -e` killed the gate before its verdict.** `Client` exits 1 on a
+  refusal, so a command substitution around a legitimately-refusing push
+  aborted the script mid-run — it printed neither `ALL GATES PASSED` nor
+  `SOME GATES FAILED`. The four client calls now carry `|| true` so the gate
+  reads the output and reports. A gate that dies instead of reporting is the
+  same class of defect as one that passes wrongly.
+- **A stale daemon answered the round trip.** An earlier aborted run left a
+  `valoricd` holding port 9187; the next run's push, fetch and clone all went
+  to that *old binary*, and the clone legs failed for reasons unrelated to the
+  code under test. The gate now refuses to start when the port is already in
+  use (`FAIL: port <n> is already in use — the round trip would test another
+  process`). A gate that talks to a process it did not start is proving
+  nothing about this build.
+
+Also: a failed seed now SKIPS the round trip instead of reporting the same
+defect five more times; and `Http.phrase` gained `500`, which previously threw
+`status 500: outside the closed set` from inside the catch-all — so an
+unexpected server error produced no response at all rather than a 500.
+
+### Task 5b is left OPEN, deliberately — the façade is a spec question
+
+5b asks for a compile test proving `sync` builds against a kernel façade
+exposing only `Ledger` and `renderPage`. Measured: `sync` names **twelve**
+kernel types — `canonical.{Canonical,JsonValue,JsonObject}`,
+`events.{Event,Events,EventKind,Writer}`, `ops.{Op,Ops}`, `ledger.Ledger`,
+`eval.Eval`. Narrowing to two would leave the store unable to recompute an op
+id or an event's bytes, which is the whole of verified append. So the façade as
+written is not the seam that exists, and ticking it would require either a
+fiction or a redesign nobody specced. Left open with the measurement recorded.
+
+**OPEN QUESTION (2026-07-30, holder: teacher):** what is the kernel façade
+`sync` is allowed to name? Closed by a spec edit to 5b naming the real seam,
+not by an implementation.

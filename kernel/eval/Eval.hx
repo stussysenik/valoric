@@ -79,6 +79,8 @@ class Eval {
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NGrid(_, _, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NScreen(_, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(n.id, SText), content);
       case NButton(label, _): slots.set(seat(n.id, SLabel), label);
       case NInput(_, _) | NImg(_, _):
@@ -95,6 +97,8 @@ class Eval {
       case NEach(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NGrid(_, _, kids):
+        for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+      case NScreen(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(e.id, SText), content);
       case NButton(label, _): slots.set(seat(e.id, SLabel), label);
@@ -168,7 +172,7 @@ class Eval {
         try pulse(rt, write(rt, act, row))
         catch (r: Refusal) SRefusal(r);
       case NStack(_, _, _) | NText(_) | NInput(_, _) | NEach(_, _)
-         | NImg(_, _) | NGrid(_, _, _):
+         | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only buttons press'});
     }
@@ -183,6 +187,7 @@ class Eval {
       case NEach(_, _): "a repeater";
       case NImg(_, _): "an image";
       case NGrid(_, _, _): "a grid";
+      case NScreen(_, _): "a router";
     }
   }
 
@@ -339,7 +344,7 @@ class Eval {
     return switch k {
       case NInput(cell, _): pulse(rt, [{cell: cell, val: VStr(text)}]);
       case NStack(_, _, _) | NText(_) | NButton(_, _) | NEach(_, _)
-         | NImg(_, _) | NGrid(_, _, _):
+         | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only inputs edit'});
     }
@@ -351,17 +356,32 @@ class Eval {
   // comes back as its refusal rendered — never as a page with a dead control
   // standing in it.
   public static function renderPage(stateBytes: String, ?tokens: String, ?theme: String,
-                                    ?langJson: String, ?creation: String): String {
+                                    ?langJson: String, ?creation: String, ?screen: String): String {
     var look = Site.themed(tokens != null ? tokens : haxe.Resource.getString("tokens"), theme);
     var lang = Site.readLang(langJson);
     var c = creation == null ? "" : creation;
     return switch Parse.parseApp(stateBytes) {
       case PRefusal(r): Site.refused(r, look, lang, c);
       case PApp(app): switch Site.check(app) {
-        case null: Site.html(init(app), look, lang, c);
+        case null: Site.html(opened(app, screen), look, lang, c);
         case r: Site.refused(r, look, lang, c);
       }
     };
+  }
+
+  // The page a screen is emitted as opens on that screen, and it opens the way
+  // a press would: one set into the router's cell, no second mechanism.
+  static function opened(app: App, screen: Null<String>): Rt {
+    var rt = init(app);
+    if (screen == null) return rt;
+    for (r in Site.routes(app)) {
+      if (r.screens.indexOf(screen) < 0) continue;
+      switch pulse(rt, [{cell: r.at, val: VStr(screen)}]) {
+        case SOk(next): rt = next;
+        case SRefusal(_):
+      }
+    }
+    return rt;
   }
 
   // The view is a projection: same Rt, same bytes, on every target.
@@ -399,8 +419,28 @@ class Eval {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray(eachView(rt, src, sorted)));
+      case NScreen(at, kids):
+        m.set("at", new JsonString(at));
+        m.set("kids", new JsonArray(screenView(rt, at, kids, null)));
     }
     return new JsonObject(m);
+  }
+
+  // The screen a router's cell names, or null when it names none. The one
+  // body of the shown-screen rule (D40): Site's pages and ui's layout, paint
+  // and layers marking all read it here.
+  public static function shownKid(rt: Rt, at: CellId, kids: Array<ChildEntry>): Null<ChildEntry> {
+    var cur = switch rt.cells.get(at) { case VStr(s): s; case _: ""; };
+    for (kid in kids) if ((kid.id : String) == cur) return kid;
+    return null;
+  }
+
+  // Every screen is indexed, one is painted: the kid the router's cell names.
+  // Gate 2 proved the cell holds one of their ids, so this is at most one kid.
+  static function screenView(rt: Rt, at: CellId, kids: Array<ChildEntry>,
+      item: Null<Val>): Array<JsonValue> {
+    var only = shownKid(rt, at, kids);
+    return only == null ? [] : [childView(rt, only, item)];
   }
 
   static function eachView(rt: Rt, src: CellId, kids: Array<ChildEntry>): Array<JsonValue> {
@@ -466,6 +506,9 @@ class Eval {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray(eachView(rt, src, sorted)));
+      case NScreen(at, kids):
+        m.set("at", new JsonString(at));
+        m.set("kids", new JsonArray(screenView(rt, at, kids, item)));
     }
     return new JsonObject(m);
   }

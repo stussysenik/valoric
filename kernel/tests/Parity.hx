@@ -33,6 +33,13 @@ class Parity {
     }
     say('corpus digest $acc');
 
+    say("--- corpus docs ---");
+    say('# board.json\n${Ser.serializeApp(parse("kernel/corpus/board.json"))}');
+    say('# feed.json\n${Ser.serializeApp(parse("kernel/corpus/feed.json"))}');
+    say('# gallery.json\n${Ser.serializeApp(parse("kernel/corpus/gallery.json"))}');
+    say('# menu.json\n${Ser.serializeApp(parse("kernel/corpus/menu.json"))}');
+    say('# todos.json\n${Ser.serializeApp(parse("kernel/corpus/todos.json"))}');
+
     say("--- refusals ---");
     for (line in refusals()) say(line);
 
@@ -41,6 +48,21 @@ class Parity {
 
     say("--- trace ---");
     for (line in Trace.run()) say(line);
+  }
+
+  static function readFile(path: String): String {
+    #if js
+      return js.Syntax.code("require('fs').readFileSync({0}, 'utf-8')", path);
+    #else
+      return sys.io.File.getContent(path);
+    #end
+  }
+
+  static function parse(path: String): App {
+    return switch Parse.parseApp(readFile(path)) {
+      case PApp(a): a;
+      case PRefusal(r): throw 'corpus $path refused: ${r.render()}';
+    }
   }
 
   static function refuse(bytes: String): String {
@@ -102,7 +124,7 @@ class Parity {
       case NStack(d, g, kids):
         kids[6] = {id: "in", pos: "b0", k: NInput("n", "type")};
         badInput.root.k = NStack(d, g, kids);
-      case NEach(_, _) | NGrid(_, _, _):
+      case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
     out.push(refuse(Ser.serializeApp(badInput)));

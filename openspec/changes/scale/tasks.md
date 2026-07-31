@@ -9,7 +9,7 @@ or stage. If the spec is ambiguous, write the question to
 it. Prerequisite: kernel gates green (they are — `verify.sh` all green at
 2026-07-27).
 
-- [ ] 1. `kernel/scale/Scale.hx` — `ColorRole`, `TypeStep`, `Radius`,
+- [x] 1. `kernel/scale/Scale.hx` — `ColorRole`, `TypeStep`, `Radius`,
       `Motion` enums; private numeric token tables; `tighter`/`looser`/
       `smaller`/`larger`/`soften`; the four `read*` readers in the kernel's
       existing `Ir.readRank` idiom. Test `kernel/tests/TestScale.hx`: ladder
@@ -17,25 +17,25 @@ it. Prerequisite: kernel gates green (they are — `verify.sh` all green at
       (length ≤8). Negative compiles `kernel/tests/neg/NegScaleInt.hx`,
       `NegScaleHex.hx`, `NegScaleNull.hx`, `NegScaleArith.hx` wired through
       the gate's existing `neg_test`. Run; inspect.
-- [ ] 2. `kernel/ir/Ir.hx` — add `style: Style` to `Node`; `kernel/ir/Ser.hx`
+- [x] 2. `kernel/ir/Ir.hx` — add `style: Style` to `Node`; `kernel/ir/Ser.hx`
       — canonical style serialization (`style` key sorted-in, `Some` fields
       only, key absent when every field is `None`; token names never values).
       Extend `kernel/tests/Gen.hx` to generate styles. Test: styled
       round-trip property (≥1000 cases), empty-style-absent law. Run;
       inspect.
-- [ ] 3. `kernel/ir/Parse.hx` — style parsing with gate-1 refusals:
+- [x] 3. `kernel/ir/Parse.hx` — style parsing with gate-1 refusals:
       nearest-token form for numbers (space/step/radius/motion), roles-only
       form for hex and ramp strings, closed-set form for unknown names,
       `"style":{}` refusal. Test: every message in the spec asserted
       byte-exact. Run; inspect.
-- [ ] 4. `kernel/ir/Parse.hx` — gate-2 applicability table (`fg`/`step`
+- [x] 4. `kernel/ir/Parse.hx` — gate-2 applicability table (`fg`/`step`
       text-bearing only; `motion` interactive only). Test: both exact refusal
       scenarios plus the allowed-combinations sweep. Run; inspect.
-- [ ] 5. `kernel/scale/Scale.hx` — `cssOf`; gate cross-checks (enum names vs
+- [x] 5. `kernel/scale/Scale.hx` — `cssOf`; gate cross-checks (enum names vs
       `ds/tokens.json`; emitted var names vs `ds/valoric.css`; light-theme
       totality) with their `NOT PROVEN:` fallbacks. Test: emission
       determinism, literal-freedom regexes, cross-checks. Run; inspect.
-- [ ] 6. Styled golden doc `kernel/tests/golden/styled.json` (golden counter
+- [x] 6. Styled golden doc `kernel/tests/golden/styled.json` (golden counter
       app + styles exercising every prop); view render carry-through; extend
       `kernel/tests/Parity.hx` so `--interp`/`--js`/`--cpp` cover the style
       layer. Write `kernel/verify_scale.sh` and wire it into root

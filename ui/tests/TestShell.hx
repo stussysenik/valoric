@@ -7,6 +7,8 @@ import ui.Backend;
 import ui.Shell;
 import ui.Project;
 import kernel.eval.Eval;
+import kernel.golem.Wire.Wired;
+import kernel.golem.Provider.Reg;
 
 class TestShell {
   static var passed = 0;
@@ -28,7 +30,13 @@ class TestShell {
     press();
     slots();
     inserts();
+    registry();
+    fuzzy();
+    bindings();
+    margins();
     vocab();
+    verbs();
+    summoned();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -63,6 +71,7 @@ class TestShell {
     s = Shell.label(s, false);
     s = Shell.peek(s, false);
     s = Shell.zoom(s, 50);
+    s = Shell.resizeT(s, Shell.tlTok("max"));
 
     for (p in [PLogic, PMotion, PDesign]) {
       var g = Shell.go(s, p);
@@ -75,6 +84,7 @@ class TestShell {
       assert(!g.words, '$w brought the rail labels back');
       assert(!g.peek, '$w brought the device preview back');
       assert(g.zoom == 150, '$w lost the zoom value');
+      assert(g.tl == Shell.tlTok("max"), '$w lost the timeline height');
       // Panel state is per page: Design was closed, the others were not
       // touched, and Design is still closed when the round trip returns.
       assert(Shell.shown(g, false) == (p != PDesign), '$w did not carry its own left panel state');
@@ -240,6 +250,24 @@ class TestShell {
       assert(got % u == 0, 'right width $w snapped off the lattice to $got');
       w++;
     }
+
+    // The timeline is the third dock and takes the same drag: two bounds off
+    // the token file, both on the lattice, and a height that never leaves them.
+    var lo = Shell.tlTok("min");
+    var hi = Shell.tlTok("max");
+    assert(lo > 0, "the timeline floor is not a height");
+    assert(hi > lo, "the timeline ceiling is not above its floor");
+    assert(lo % u == 0 && hi % u == 0, "a timeline bound is off the lattice");
+    assert(s.tl == lo, "the timeline opens at its token floor");
+    assert(Shell.resizeT(s, lo - u * 10).tl == lo, "the timeline clamps at the floor");
+    assert(Shell.resizeT(s, hi + u * 10).tl == hi, "the timeline clamps at the ceiling");
+    var h = lo - u * 4;
+    while (h < hi + u * 4) {
+      var got = Shell.resizeT(s, h).tl;
+      assert(got % u == 0, 'timeline height $h snapped off the lattice to $got');
+      assert(got >= lo && got <= hi, 'timeline height $h left the token bounds at $got');
+      h++;
+    }
   }
 
   static function modes() {
@@ -361,13 +389,280 @@ class TestShell {
     bar();
   }
 
+  // The registry is the one table every command surface reads. What is proved
+  // here is that it can be one: ids name a single act, they are typeable, the
+  // titles are chrome a person may read, and a page's own verbs stand in that
+  // page's registry alone.
+  static function registry() {
+    for (p in Shell.pages) {
+      var cs = Shell.commands(p);
+      var seen: Array<String> = [];
+      for (c in cs) {
+        assert(seen.indexOf(c.id) < 0, 'command id "${c.id}" is in the registry twice');
+        seen.push(c.id);
+        var seg = c.id.split(".");
+        assert(seg.length <= 2, 'command id "${c.id}" is deeper than two segments');
+        for (g in seg)
+          assert(g != "" && ~/^[a-z]+$/.match(g),
+            'command id "${c.id}" is not bare lowercase');
+        assert(Shell.chrome.indexOf(c.name) >= 0,
+          'command "${c.name}" is not in the chrome string set');
+        law(c.name);
+      }
+      // The page's own panels are its own commands: a toggle for a panel the
+      // page does not carry would be a control that changes nothing.
+      for (s in Shell.panes(p))
+        assert(has(cs, "panel." + s.toLowerCase()),
+          'page "${Shell.pageName(p)}" carries the panel "$s" with no command');
+    }
+    // A page verb stands in one registry. Insert places into the artboard, so
+    // it belongs to the page that draws one; Preview shows the app beside the
+    // logic, so it belongs to the page that draws the logic.
+    var verb = ["insert" => PDesign, "preview" => PLogic];
+    for (id => home in verb)
+      for (p in Shell.pages)
+        assert(has(Shell.commands(p), id) == (p == home),
+          'command "$id" ${p == home ? "is missing from" : "reaches"} the ${Shell.pageName(p)} registry');
+  }
+
+  static function has(cs: Array<Cmd>, id: String): Bool {
+    for (c in cs) if (c.id == id) return true;
+    return false;
+  }
+
+  // Two laws about how a verb is named, both of the shape a second definition
+  // would break. Reset is not a page verb: returning the running app to the
+  // document's initial state means the same thing wherever the app is drawn, so
+  // it stands in every page's registry and Logic only renders it. And the
+  // inspector is one word at one side on every page, so a page inventing an
+  // inspector of its own fails here rather than in the DOM.
+  // The ask, driven end to end against recorded wires. Nothing here opens a
+  // socket: the golem's answers are a tape and the clock is a counter.
+  static var calls = 0;
+
+  static function tape(t: Array<Wired>): kernel.golem.Wire {
+    var i = 0;
+    return function(p, b, back) {
+      calls++;
+      back(i < t.length ? t[i++] : WFault(Net, "tape exhausted"));
+    };
+  }
+
+  static function said(doc: String): String {
+    return haxe.Json.stringify({choices: [{message: {content: doc}}]});
+  }
+
+  // A continuation the wire keeps until it is let go — the shape every browser
+  // client gives, and the only shape a stale answer can be measured in.
+  static var held: Array<Void->Void> = [];
+
+  static function later(r: Wired): kernel.golem.Wire {
+    return function(p, b, back) { calls++; held.push(() -> back(r)); };
+  }
+
+  static function summoned(): Void {
+    var g = Reg.pinned();
+    var doc = haxe.Resource.getString("counter");
+    var ticks = 0.0;
+    Shell.clock = function() return ticks;
+
+    // The bound is the kernel's. A tape that never yields parseable bytes is
+    // driven to exhaustion, the trail's last refusal is what the face is
+    // handed, and the phase returns to idle.
+    calls = 0;
+    Shell.drop();
+    var no: Null<Refusal> = null;
+    var got: Null<App> = null;
+    Shell.fire(g, tape([WBody(said("{")), WBody(said("{"))]), "a counter", doc,
+      r -> no = r, a -> got = a);
+    assert(calls == 2, 'the ask spent $calls provider calls, not the creation plus the kernel\'s repair');
+    assert(no != null && got == null, "an unparseable tape did not refuse");
+    assert(Shell.bid.match(BNone), 'a refused ask did not return to idle: ${Shell.bid}');
+
+    // A provider fault is the refusal it already is, named for the boundary
+    // that gave way rather than for the document.
+    calls = 0;
+    Shell.drop();
+    no = null;
+    Shell.fire(g, tape([WFault(Time, "no answer inside 30000ms")]), "a counter", doc,
+      r -> no = r, a -> got = a);
+    assert(calls == 1, 'a faulting wire was called $calls times');
+    var seam = "golem/" + Reg.name(Reg.pinned().kind);
+    assert(no != null && no.path == seam + "/timeout",
+      'the fault does not name the boundary: ${no == null ? "none" : no.path}');
+
+    // A parsed proposal stands: the phase holds it, and the driver hands it
+    // over rather than committing it.
+    calls = 0;
+    Shell.drop();
+    no = null;
+    got = null;
+    ticks = 1000;
+    Shell.fire(g, tape([WBody(said(doc))]), "a counter", doc, r -> no = r, a -> got = a);
+    assert(no == null && got != null, "a valid tape did not yield a proposal");
+    switch Shell.bid {
+      case BHold(a): assert(Ser.serializeApp(a) == Ser.serializeApp(got), "the held proposal is not the one handed over");
+      case b: assert(false, 'a valid tape left the phase at $b');
+    }
+
+    // What was asked reaches the provider with the document's own bytes, so
+    // one path serves a creation and a change to what is on screen.
+    var sent = "";
+    Shell.drop();
+    Shell.fire(g, function(p, b, back) { sent = b; back(WBody(said(doc))); },
+      "a counter", doc, r -> no = r, a -> got = a);
+    var asked: Dynamic = haxe.Json.parse(sent);
+    var user: String = asked.messages[1].content;
+    assert(user.indexOf("a counter") >= 0 && user.indexOf(doc) >= 0,
+      'the ask carried neither the text nor the document: $user');
+
+    // An answer that outlived its ask is discarded unread. The continuation is
+    // held back, the phase abandoned, and releasing it paints nothing.
+    calls = 0;
+    held = [];
+    Shell.drop();
+    no = null;
+    got = null;
+    Shell.fire(g, later(WBody(said(doc))), "a counter", doc, r -> no = r, a -> got = a);
+    assert(Shell.bid.match(BWait(_)), 'a submitted ask is not waiting: ${Shell.bid}');
+    Shell.drop();
+    for (f in held) f();
+    held = [];
+    assert(no == null && got == null, "a stale answer reached the face");
+    assert(Shell.bid.match(BNone), 'a stale answer moved the phase: ${Shell.bid}');
+
+    // A stale fault is discarded on the same rule: an abandoned ask cannot
+    // paint a refusal over what replaced it.
+    held = [];
+    Shell.drop();
+    no = null;
+    Shell.fire(g, later(WFault(Time, "no answer inside 30000ms")), "a counter", doc,
+      r -> no = r, a -> got = a);
+    Shell.drop();
+    for (f in held) f();
+    held = [];
+    assert(no == null, 'a stale fault reached the face: ${no == null ? "none" : no.path}');
+    Shell.drop();
+  }
+
+  static function verbs() {
+    for (p in Shell.pages) {
+      assert(has(Shell.commands(p), "reset"),
+        'the ${Shell.pageName(p)} registry does not reach Reset');
+      assert(Shell.panes(p)[0] == "Inspector",
+        '${Shell.pageName(p)} names its left panel "${Shell.panes(p)[0]}"');
+    }
+    // A mark is geometry, keyed by the control's own word. It takes stroke,
+    // size and colour from the stylesheet, so a fill or a colour written inside
+    // it would be a second palette standing beside the four crayons.
+    for (w in Shell.chrome) {
+      var g = Shell.glyph(w);
+      if (g == "") continue;
+      assert(g.indexOf('<svg viewBox="0 0 16 16" aria-hidden="true">') == 0,
+        'the $w mark is not one hidden 16-unit svg');
+      for (paint in ["fill=", "stroke=", "#", "rgb", "color"])
+        assert(g.indexOf(paint) < 0, 'the $w mark carries "$paint" of its own');
+    }
+    assert(Shell.glyph("Reset") != "", "the Reset control carries no mark");
+    assert(Shell.glyph("Track") == "", "a word that is not a control carries a mark");
+  }
+
+  // Ranking is a value, so it is checked as one: a whole match beats a
+  // scattered one, an early whole match beats a late one, an empty query
+  // leaves the registry whole, and a query the title cannot hold refuses.
+  static function fuzzy() {
+    assert(Shell.score("re", "Redo") == 0, '"re" does not start "Redo"');
+    assert(Shell.score("re", "Preview") == 1, '"re" does not rank one letter into "Preview"');
+    assert(Shell.score("re", "Preview") > Shell.score("re", "Redo"),
+      '"re" does not rank the tighter whole match first');
+    assert(Shell.score("dsg", "Design") > Shell.score("re", "Preview"),
+      "a scattered match outranks a whole one");
+    assert(Shell.score("zz", "Design") == -1, "a title that cannot hold the query still ranks");
+    // Every row here is a real command, so the sample cannot name a title the
+    // registry has stopped carrying. The looser match is written first, so an
+    // unsorted sift would return it first.
+    var some: Array<Cmd> = [
+      {id: "preview", name: "Preview"}, {id: "edit.redo", name: "Redo"},
+      {id: "insert", name: "Insert"}, {id: "publish", name: "Publish"}
+    ];
+    var rank = Shell.sift("re", some);
+    assert(rank.length == 2, '"re" leaves the wrong rows standing');
+    assert(rank[0].name == "Redo" && rank[1].name == "Preview",
+      '"re" does not rank the tighter whole match first');
+    var even = Shell.sift("p", some);
+    assert(even.length == 2 && even[0].name == "Preview" && even[1].name == "Publish",
+      "rows of equal rank did not keep their registry order");
+    for (p in Shell.pages) {
+      var cs = Shell.commands(p);
+      assert(Shell.sift("", cs).length == cs.length,
+        'an empty query drops rows from the ${Shell.pageName(p)} registry');
+      var hit = Shell.sift("re", cs);
+      for (i in 1...hit.length)
+        assert(Shell.score("re", hit[i - 1].name) <= Shell.score("re", hit[i].name),
+          "the ranked rows are out of order");
+    }
+  }
+
+  // The keymap is data pointing at ids. A row aimed anywhere else is a chord
+  // that does nothing, and a chord bound twice is a keystroke with two answers.
+  static function bindings() {
+    var seen: Array<String> = [];
+    for (b in Shell.binds) {
+      var reach = false;
+      for (p in Shell.pages) if (has(Shell.commands(p), b.cmd)) reach = true;
+      assert(reach, 'chord ${b.chord} aims at "${b.cmd}", which is no registry id');
+      assert(seen.indexOf(b.chord) < 0, 'chord ${b.chord} is bound twice');
+      seen.push(b.chord);
+      assert(~/^cmd\+(shift\+)?[a-z0-9=\-]$/.match(b.chord),
+        'chord ${b.chord} is off the chord grammar');
+    }
+    // The three conventions the face is written to.
+    for (p in Shell.pages)
+      assert(chord("page." + Shell.pageName(p).toLowerCase())
+             == "cmd+" + (Shell.pages.indexOf(p) + 1),
+        'the ${Shell.pageName(p)} page is not on its ⌘ number');
+    assert(chord("palette") == "cmd+k", "the palette is not on ⌘K");
+    assert(chord("edit.undo") == "cmd+z" && chord("edit.redo") == "cmd+shift+z",
+      "undo and redo are not on the macOS pair");
+    // A menu bar draws ⌘ and one key, so a chord carrying more draws none.
+    assert(Shell.chordKey("edit.redo") == "" && Shell.chordKey("edit.undo") == "z",
+      "the menu bar would draw a shortcut that is not the one bound");
+  }
+
+  static function chord(id: String): String {
+    for (b in Shell.binds) if (b.cmd == id) return b.chord;
+    return "";
+  }
+
+  // D40 — the editorial edge. The page margin is three spacing units and the
+  // panel's is one, both read from workbench.margin.* and standing on the
+  // lattice; the page edge equals the stage gutter, and no panel-internal
+  // spacing step reaches past it. Sections and Page stay editorial ranks.
+  static function margins() {
+    var u = Tok.unit();
+    var pg = Tok.margin("page");
+    var pn = Tok.margin("panel");
+    assert(pg == 3 * u, "the page margin is not three spacing units");
+    assert(pn == u, "the panel margin is not one spacing unit");
+    assert(pg % u == 0 && pn % u == 0, "a margin stands off the lattice");
+    assert(pg == Tok.gutter(), "the page margin is not the stage gutter");
+    var steps: Array<SpaceRank> = [Micro, Inline, Within, GroupPad, Between];
+    for (r in steps)
+      assert(Tok.space(r) <= pg,
+        'panel spacing ${Ir.rankName(r)} out-pads the page edge');
+  }
+
   // The native menu bar is the command registry read a second way. What is
   // proved here is that the second reading loses nothing: every command lands
   // in exactly one menu, under a title that is legal chrome.
   static function bar() {
-    var cs = Shell.table();
+    for (p in Shell.pages) barOf(p);
+  }
+
+  static function barOf(p: PageKind) {
+    var cs = Shell.table(p);
     var seen: Array<String> = [];
-    for (g in Shell.menu()) {
+    for (g in Shell.menu(p)) {
       law(g.name);
       assert(Shell.menus.indexOf(g.name) >= 0, 'menu "${g.name}" is off the menu order');
       for (i in g.items) {

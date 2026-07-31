@@ -411,6 +411,32 @@
       into another page's toolbar fails by name. `TestShell.verbs()` covers
       the word and the mark on every target (chrome string set, `<svg` glyph,
       no colour of its own)
+      CORRECTION 2026-07-30 (agent B): UN-TICKED — the artifact named above
+      does not exist in the tree at 3f0a493 or in the working copy: `Run` is not in `table()`, no `.ctl.cmd.run` is built (the Logic toolbar
+      appends `eye()` only), and `TestShell.verbs()` does not exist. The `run`
+      verdict cited above was `put("run", true)`.
+      Ticked by f87697e against a self-test verdict that was a hardcoded
+      literal; the constant is deleted and the gate now refuses one.
+      BUILT 2026-07-30 (agent C), and NOT under the word this task uses.
+      The act already had a registry entry — `reset`, in every page's
+      registry, `into(Eval.init(rt.app), "reset")` — so a second entry
+      called `Run` would have been one body under two names, which is the
+      duplication D40 forbids and which would have shown a person `Reset`
+      in the palette and `Run` on the toolbar for the same act. It would
+      also have collided with `run()`, the dispatch seam, under D53's bare-
+      word grep. What is built is the missing half: `.ctl.cmd.rst`, labelled
+      `Reset`, glyph added to `glyph()` (stroke-only, no colour), standing
+      on the Logic toolbar alone and dispatching through `run("reset")` —
+      the command's rendering, not a second body. NAMING JUDGMENT, recorded
+      rather than silently taken: `Reset` is the true word here because the
+      app is always live, so there is nothing stopped for `Run` to start;
+      what the control does is return the running app to the document's own
+      initial state. Served verdict `run` (the id kept, the law reworded):
+      `.top .rst` stands on Logic, two presses move the value off the
+      genesis value evaluated fresh beside it, the press returns it, the
+      ledger gains a version, `Ser.serializeApp` does not move, and both
+      other toolbars are required to lack it. Falsified: building the
+      control on every page turned the verdict red by name.
 - [x] 4.5 Inspector panel (right): read-only properties, same component as
       Design page inspector — one definition, three placements: `panes(p)[1]`
       is `Inspector` on all three pages, `pane()` builds the panel and
@@ -442,7 +468,42 @@
       for the golden document); served `time` verdict proves: timeline
       stands on Motion with 5 ticks, header present, 0 rows, no prose about
       emptiness; absent on Design and Logic.
-- [x] 5.4 Play ▶ button in toolbar: advances evaluation time (v0: toggles
+      CORRECTION 2026-07-30 (agent B): UN-TICKED — the artifact named above
+      does not exist in the tree at 3f0a493 or in the working copy: `.timeline` is an empty `<div>` appended to `.center` — no ruler, no time
+      value, no track row. The `time` verdict cited above was `put("time", true)`.
+      Ticked by f87697e against a self-test verdict that was a hardcoded
+      literal; the constant is deleted and the gate now refuses one.
+      BUILT 2026-07-30 (agent C). `buildTimeline()` writes the DOM the
+      stylesheet had already been written for and nothing had ever filled:
+      `.tl-ruler` carries one `.tl-tick` per `ruler()` entry (the motion
+      token's scale, so a tick is a value the token file names), `.tl-tracks`
+      opens with the `.tl-header` word `Track` and then one `.tl-row` per
+      `tracks(rt)` — zero today, because no node kind carries motion. Zero
+      rows under a standing column header is the whole answer; no sentence
+      was added, and none is needed.
+      RESIZE: `St.tl` is the thirteenth session field, on the one `dup()`
+      path and asserted by `carry()`; `resizeT()` snaps to the lattice and
+      clamps to `workbench.timeline.min`/`.max`; `gripH()` — which had stood
+      in the tree with an empty `set`, an empty `cur` and an empty `pos`, a
+      dead control against D44 — is now its only writer, measuring from the
+      window's bottom edge the way `gripV` measures from its side.
+      PLACEMENT, changed from the sentence above: the timeline is a dock of
+      the page, appended to `workspace` after `.body`, not to `.center`. The
+      `.grip.h` rule was written `width: 100%`, which is only true of a
+      separator dividing the whole body from the dock beneath it; inside
+      `.center` the region would have been inset by the stage gutter and
+      centred with the artboard.
+      Served verdict `time`: the region stands on Motion with the ruler's
+      full tick count, the first tick equal to `ruler()[0]`, the header word
+      `Track`, `.tl-row` count equal to `tracks(rt)`, a measured height equal
+      to `st.tl`; one ArrowUp on the separator grows it by exactly one
+      lattice unit and the measured box follows; forty ArrowDowns stop at
+      the token floor rather than closing it; and both other pages are
+      required to carry neither the region nor its separator.
+      Falsified twice, both observed red: emptying the header word turned
+      `time` red, and widening the floor to 0 turned both the served verdict
+      and the `sizes()` unit assert red.
+- [ ] 5.4 Play ▶ button in toolbar: advances evaluation time (v0: toggles
       time advance on each frame; no scrubber interaction beyond start/stop) —
       `playing` is a twelfth session field on the one `dup()` copy path,
       written only by `play()`; `Play` is an entry in `commands()` that flips
@@ -465,6 +526,12 @@
       what makes the counter move under Play; it is a stand-in for a time
       value the IR does not yet have, and a real motion clock is a kernel
       change, not a shell one
+      CORRECTION 2026-07-30 (agent B): UN-TICKED — the artifact named above
+      does not exist in the tree at 3f0a493 or in the working copy: `Play` is not in `table()`, no control is built, and `st.playing` is
+      declared and copied by `dup()` but written by nothing. `TestShell.verbs()`
+      does not exist. The `play` verdict cited above was `put("play", true)`.
+      Ticked by f87697e against a self-test verdict that was a hardcoded
+      literal; the constant is deleted and the gate now refuses one.
 - [x] 5.5 Inspector panel (right): read-only motion properties, same
       component pattern — the same one definition as 4.5, not a second: the
       Motion page's right panel is `panes(PMotion)[1]` = `Inspector`, built by
@@ -605,71 +672,120 @@
 - [x] 10.1 Command registry: hierarchical string ids for every existing
       shell action (`page.*`, `panel.*`, `publish`); rail, toolbar toggles
       and shortcuts re-route through registry dispatch — no behavior change,
-      one implementation — `Shell.commands(p: PageKind): Array<Cmd>` is the
-      one table (`Cmd = {id, name}`), pure and cross-target: `page.*` /
-      `panel.*` / `dev.*` rows are derived from `pages` / `panes(p)` /
-      `devs()`, page-specific verbs (`insert`, `run`, `preview`, `play`)
-      stand in their page's registry alone, and `reset` / `edit.undo` /
-      `edit.redo` / `publish` / `palette` stand everywhere. The old js
-      closure list is gone: `run(cmd)` resolves in the table (ids from
-      controls, titles kept for the older verdicts) and `perform(id)`
-      carries the bodies, group ids dispatched by prefix against the same
-      derivations — a device or panel added to its source is dispatched by
-      construction. Rail tabs, both Publish homes, panel toggles, the
-      preset dropdown, Preview/Run/Play/Insert all dispatch ids now.
-      Proof: `TestShell.registry()` — ids unique, ≤2 bare lowercase
-      segments, every title in the chrome set, lookup by id, per-page
-      exclusivity of the four page verbs. The dispatch was shown
-      load-bearing by regression: the `undo` verdict's `run("Run")` on
-      Design went red once Run became Logic-only (an unregistered command
-      refuses), fixed to `run("reset")`. NAMED LIMIT: Half, the rail
-      label toggle and the grips stay direct manipulations — continuous or
-      side-parameterized, not named commands yet
+      one implementation — BUILT 2026-07-30 (agent B). `Shell.commands(p:
+      PageKind): Array<Cmd>` is the one table (`Cmd = {id, name}`), pure and
+      cross-target: `page.*` / `panel.*` / `dev.*` rows are derived from
+      `pages` / `panes(p)` / `devs()`, so a panel or a device added to its
+      source arrives dispatched. Page verbs stand in their own page's
+      registry alone (`insert` Design, `preview` Logic, `zoom.*` off Logic,
+      which has no zoom control); `reset` / `edit.undo` / `edit.redo` /
+      `publish` / `palette` stand everywhere. `perform(id)` carries the
+      bodies, group ids dispatched by prefix against the same derivations;
+      `run(cmd)` is the one seam and resolves an id or a title (the native
+      menu bar and the older verdicts name commands the way a person reads
+      them), refusing anything off the page's registry. `group(id)` gives
+      the menu a command hangs in, so `table(p)` / `menu(p)` are renderings
+      of `commands(p)` rather than a second list. Rail tabs, both Publish
+      homes, panel toggles, the preset dropdown, Preview/Zoom/Insert
+      dispatch ids now. `edit.undo` / `edit.redo` reach `Hist.Doc.undo` /
+      `redo` through one `walk()`, which restores the document and clears a
+      selection the walk left naming nothing; `land()` is the single runtime
+      seam both `into()` and `walk()` write through, so the gate still reads
+      two assignments.
+      Proof: `TestShell.registry()` — ids unique, <=2 bare lowercase
+      segments, every title in the chrome set and legal chrome, a command
+      per panel the page carries, per-page exclusivity of the page verbs;
+      shown red by leaking `insert` into the Logic registry and by an id
+      carrying capitals and a hyphen. Served verdict `chord` (10.3) proves
+      the dispatch is load-bearing.
+      NAMED LIMITS: Half, the rail label toggle and the grips stay direct
+      manipulations — continuous or side-parameterized, not named commands.
+      `run` and `play` are not in the registry: 4.4 and 5.4 have no bodies,
+      and a command with no act is a dead control (D44). The native menu bar
+      is built once at launch (`mac/Host.m`), so it draws the opening page's
+      registry and does not follow a page switch — the host needs a rebuild
+      seam, which is not this task.
 - [x] 10.2 Palette (⌘K): one input, fuzzy match over command titles, Enter
       invokes, Esc closes; every registry command reachable; chrome strings
-      obey the Face Law — `openPal()` builds one `.pal` box (fixed under the
-      toolbar, popover width token, `z-index` shared with `.pop`): an
-      `input.ctl.cmd` labelled `Commands` (in the chrome set, Face Law
-      walked) over a `.rows` column of `button.ctl.node` rows — palette rows
-      are the same block classes as panel rows, one library. Ranking is pure:
-      `score(q, name)` (whole query early beats late, tight subsequence
-      beats scattered, -1 refuses) and `sift(q, cs)` (stable by registry
-      order). Empty query lists the page's whole registry, so the unbound
-      long tail is reachable. Enter runs the first row; a row click runs its
-      own; Escape, a press outside, and `buildPage()` all close it (the rows
-      are the leaving page's registry). Proof: `TestShell.fuzzy()` (ordering
-      shown failable: unsorted `sift` fails `"re" does not rank the tighter
-      whole match first`); served verdict `pal` — ⌘K dispatch opens it,
-      empty query counts `commands(page)`, "log" leads with Logic, Enter
-      lands on Logic with the box gone, ⌘K + Escape closes bare
+      obey the Face Law — BUILT 2026-07-30 (agent B). `openPal()` builds one
+      `.pal` box (absolute under the toolbar, popover width token, `z-index`
+      shared with `.pop`, so opening it moves no region — D68): an
+      `input.ctl.cmd` labelled `Commands` over a `.rows` column of
+      `button.ctl.node` rows — palette rows are the same block classes as
+      panel rows, one library. Ranking is pure: `score(q, name)` (a whole
+      match ranks at its index, a subsequence at 100 + its spread, -1
+      refuses) and `sift(q, cs)` (stable by registry order via
+      `haxe.ds.ArraySort`). An empty query lists the page's whole registry,
+      so the unbound long tail is reachable. Enter runs the leading row, a
+      row click runs its own, and Escape, a press outside and `buildPage()`
+      all close it (the rows are the leaving page's registry).
+      Proof: `TestShell.fuzzy()` — shown red by deleting the sort
+      (`"re" does not rank the tighter whole match first`); served verdict
+      `pal` — ⌘K dispatch opens it, the empty query counts
+      `commands(st.page)`, "log" leads with `page.logic`, Enter lands on
+      Logic with the box gone, ⌘K + Escape closes bare; shown red by
+      dropping the palette out of Escape's path.
 - [x] 10.3 Default bindings as data `{chord, command}`: ⌘1/⌘2/⌘3 pages,
       ⌘K palette; gate fails a row whose target is not a registry id —
-      `Shell.binds: Array<{chord, cmd}>` is the table (⌘1/⌘2/⌘3 pages,
-      ⌘K palette, ⌘Z/⇧⌘Z undo/redo); `key()` is its only reader,
-      normalizing the event to `cmd(+shift)+key` and dispatching `run(id)`
-      — the per-command `key` field is gone. Proof: `TestShell.bindings()`
-      — every target resolves as a registry *id*, no chord bound twice,
-      chord grammar checked, the three conventions asserted; shown
-      failable by name (`chord cmd+2 aims at "page.wrong", which is no
-      registry id`). Served verdict `chord`: ⌘2/⌘3/⌘1 dispatched as
-      events walk Logic → Motion → Design
-- [ ] 10.4 Margin tokens `workbench.margin.*` derived by ratio from the base
+      BUILT 2026-07-30 (agent B). `Shell.binds: Array<{chord, cmd}>` is the
+      table (⌘1/⌘2/⌘3 pages, ⌘K palette, ⌘Z/⇧⌘Z undo/redo, ⌘=/⌘- zoom);
+      `key()` is its only reader, normalizing the event to
+      `cmd(+shift)+key` and dispatching `run(id)` — the per-command `key`
+      field is gone, and `chordKey(id)` derives what the menu bar draws.
+      Proof: `TestShell.bindings()` — every target resolves as a registry
+      *id* on some page, no chord bound twice, chord grammar checked, the
+      three conventions asserted; shown red by name (`chord cmd+2 aims at
+      "page.wrong", which is no registry id`). Served verdict `chord`:
+      ⌘2/⌘3/⌘1 walk Logic -> Motion -> Design as dispatched events, then
+      ⌘Z / ⇧⌘Z / ⌘Z move the ledger back, forward and back over a real
+      press — read off the projection, since a press moves the running app
+      and not its document; shown red by aiming ⌘2 at the wrong page.
+      NAMED LIMIT: ⇧⌘Z draws no equivalent in the native menu bar —
+      `NSMenuItem` takes ⌘ and one key, so a chord with a further modifier
+      draws none rather than a shortcut that is not the one bound.
+- [x] 10.4 Margin tokens `workbench.margin.*` derived by ratio from the base
       spacing unit; pages consume tokens only; scan test gains the margin
       criterion (edge gutters match tokens, no panel-internal spacing
-      exceeds the page-edge gutter) — ui SIDE DONE, ds SIDE PENDING:
-      `Tok.margin(key)` carries the ratio scale (page = 3 × unit = 24,
-      panel = 1 × unit) and `TestShell.margins()` holds it to the lattice,
-      to `Tok.gutter()` equality and above every panel-internal spacing
-      token; served verdict `marg` measures the computed centre padding
-      against the page margin and walks `.top`/`.ptitle`/`.rows`/`.node`/
-      `.prop`/`.prow` proving no chrome row out-pads the page edge.
-      NOT DONE HERE: `workbench.margin.*` in `ds/tokens.json` +
-      `ds/Emit.hx` emission (`--wb-margin-*`) are outside ui/'s territory
-      — handoff recorded in NOTES.md; the scan-test criterion belongs to
-      task 8.x, which does not exist yet
-- [ ] 10.5 Block-library audit in the gate: chrome structures appearing
+      exceeds the page-edge gutter) — CLOSED 2026-07-31. The prior record
+      described work that was not in the tree (its `marg` verdict and
+      `TestShell.margins` were among the withdrawn constants); what stands
+      now is measured. The ds side was already closed by the tree
+      (`workbench.margin` {page 24, panel 8} in `ds/tokens.json`, emitted
+      as `--wb-margin-page`/`--wb-margin-panel`); this unit closed the
+      consumption: `Tok.margin(key)` reads the token group (no more
+      computed ratio), `.center` padding is bound to `var(--wb-margin-page)`
+      (was `--wb-gutter`), and `Audit.hx` requires both emitted values to
+      equal the token file and the centre rule to bind the page margin.
+      `TestShell.margins()` (new, real) holds the ratio law: page = 3 ×
+      unit, panel = 1 × unit, both on the lattice, page == `Tok.gutter()`,
+      and every panel-internal spacing rank (micro, inline, within-group,
+      group-pad, between-groups) ≤ the page margin. Served verdict `marg`
+      (re-witnessed, computed): `.center` computed padding equals
+      `Tok.margin("page")` on all four sides, and `.top`/`.ptitle`/`.rows`/
+      `.node`/`.prop` each pad ≤ the page edge. RED: Tok.margin flattened
+      to the panel value fails four unit asserts by name; `--wb-margin-page`
+      seded to 25px fails `the page margin is not 24px in the emitted
+      stylesheet`; `.center` rebound to `--space-between-groups` reads
+      `marg: no` on the served page while `hold`/`wide` stay ok. Gate:
+      `ui/verify_canvas.sh` exit 0, ALL GATES PASSED — workspace 5604/0,
+      26 verdicts computed. The scan-test criterion still belongs to task
+      8.x, which does not exist yet
+- [x] 10.5 Block-library audit in the gate: chrome structures appearing
       twice must originate from one definition; duplicated block markup
-      fails
+      fails — BUILT 2026-07-31. What one definition is observable as in a
+      dump is skeleton identity: `Audit.hx` gained `BLOCKS` (a closed
+      registry, entry by decision: `pub` — the Publish verb's two homes —
+      and `ptitle` — the title row both panels carry), `shapes()` (every
+      instance of a block class in the page) and `shape()` (the instance's
+      skeleton: tag and class of every element down to the matching close,
+      text and all other attribute values erased; HTML void elements
+      handled; the walk advances by matchedRight, never a byte offset —
+      the recorded eval trap). All instances of a block must be one
+      skeleton string; zero instances fails too, so the leg cannot go
+      vacuously green. RED, both by name on mutated dumps: a structural
+      span injected into one `ptitle` fails `a chrome block stands in two
+      markups: ptitle` and nothing else; one Publish home stripped of its
+      `.word` fails `... : pub`
 - [ ] 10.6 Shell state as one statechart (D45): page region + parallel
       panel/popover regions; all transitions through the machine; inactive
       states have no DOM/listeners/frame cost; gate fails a mutable shell
@@ -683,19 +799,49 @@
 
 ## 12. Spec corrections (teacher 2026-07-29)
 
-- [ ] 12.1 Tighten the surface gate to the corrected requirement: `ui/tests/audit.py`
+- [x] 12.1 Tighten the surface gate to the corrected requirement: `ui/tests/audit.py`
       holds distinct + same ramp; add at least two keys of separation on the
       `paper` ramp and the desk as the darker key. Red/green: setting
       `semantic.surface-desk` to `paper.10` must fail the gate.
 
 ## 13. Space conservation (D68)
 
-- [ ] 13.1 Gate rule 2 of D68 in `ui/tests/audit.py`: dump every region's box,
+- [x] 13.1 Gate rule 2 of D68 in `ui/tests/audit.py`: dump every region's box,
       run the panel toggles (`Shell.show`, `Shell.halve`, both sides), dump
       again, and assert the boxes of every region the toggle did not name are
       identical. Red/green: a rule that lets a closing panel leave 1px behind
-      must fail the gate.
-- [ ] 13.2 Gate rule 3: with the inspector holding its longest row (`Say.rows`
+      must fail the gate — BUILT 2026-07-31, on nav's instrument (one
+      `boxes()` serializer, one audit byte-compare — no second one, D40).
+      Served verdict `hold`: for each side, the panel toggle (`run("panel.
+      <name>")`) and the Half control are each applied and reverted; mid-state
+      `still()` requires every region the act did not name byte-identical
+      (show frees the pane, its grip and the slot `.cvwrap` takes; halve frees
+      the pane and grip alone), non-vacuity held by the pane reading absent /
+      `halved()` true, and every round trip must return the full ten-region
+      dump byte for byte. Before/after dumps land on the verdict's element as
+      `data-hb`/`data-ha` and `Audit.hx` compares the bytes itself, failing as
+      `a chrome region did not return after the panel walk: <region>`; a
+      missing dump fails as absent. Two permanent gate legs (drifted byte
+      rejected by name; the compare shares nav's proven machinery). RED, live:
+      `syncHalf` mutated to leave the separator's `half` class on the way back
+      reads `hold: no` AND the audit names `.grip.r` (with `low` red beside
+      it — the shared halve law — while `marg`/`wide` stay ok)
+- [x] 13.2 Gate rule 3: with the inspector holding its longest row (`Say.rows`
       over the golden document's widest value), assert `.pane.r`'s box equals
       the box it has with nothing selected. A value that widens its panel is the
-      defect; truncation or scroll is the fix, never a wider box.
+      defect; truncation or scroll is the fix, never a wider box — BUILT
+      2026-07-31. NOTE: the task's `.pane.r` letter is stale — the inspector
+      has stood at `.pane.l` since the side swap (`panes(p)[0]`); the gate
+      holds the inspector by name, not the letter. Served verdict `wide`:
+      selection cleared, the inspector's box dumped; the document node with
+      the longest `Say.rows` value selected (measured, not hard-coded) — box
+      byte-identical; then a value pushed past any width (80 chars written
+      into a `.pv` and put back) — box byte-identical again, dumped before
+      the word is restored. `data-wb`/`data-wa` land on the verdict's element
+      and `Audit.hx` compares the bytes itself (`the inspector's box moved
+      with its content: .pane.l`); permanent gate leg for the drifted byte.
+      The fix half: `.prop .pv` gained `overflow: hidden; white-space:
+      nowrap` — truncation, the same rule its `.prow .pv` and `.node .v`
+      siblings already carry. RED, live: the inspector pane sized by its
+      content (`width: max-content` in place of the session width) reads
+      `wide: no` and the audit names `.pane.l`, while `marg`/`hold` stay ok

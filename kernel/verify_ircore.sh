@@ -133,13 +133,39 @@ else
 fi
 echo
 
+# Single write path: every mutation in the golem/repair seam goes through
+# Ops.applyOp. No kernel code calls a Ledger function directly.
+echo "--- single write path ---"
+LEDGER=$(grep -rnE 'Ledger\.' kernel/ --include="*.hx" | grep -vE 'Test|\.ledger\.' | grep -v 'kernel/ledger/' || true)
+if [ -z "$LEDGER" ]; then
+  echo "PASS: no kernel code calls a Ledger function directly"
+else
+  echo "FAIL: a kernel module calls Ledger directly:"
+  echo "$LEDGER"
+  PASS=0
+fi
+# Repair.hx uses no Ledger function (the write path is Ops.applyOp through
+# Ser/Parse, never a direct ledger call).
+LEDGER=$(grep -cE 'Ledger\.' kernel/ir/Repair.hx || true)
+if [ "$LEDGER" -eq 0 ]; then
+  echo "PASS: Repair.hx calls no Ledger function"
+else
+  echo "FAIL: Repair.hx calls a Ledger function"
+  PASS=0
+fi
+echo
+
 echo "=== NOT PROVEN gates ==="
 echo "NOT PROVEN: behavior parity vs reference/ir-experiment — pinned at b42e915, but its"
 echo "            irVersion 0.1 IR is a different, larger algebra (themes, screens, intents,"
 echo "            derived state, floats, hex colours). Byte parity is not defined between the"
 echo "            two schemas; only refusal-category parity is (see kernel NOTES.md N7)."
 echo "NOT PROVEN: full component vocabulary (4 node kinds, 8 lambdas, 2 slots only)"
-echo "NOT PROVEN: golem integration (repair seam exercised by stubs only)"
+echo "NOT PROVEN: the live provider — kernel/golem wires Cerebras and kernel/verify_golem.sh"
+echo "            proves the seam against recorded transcripts. One real request is"
+echo "            kernel/golem/run.sh, opt-in and outside verify.sh, so no gate has ever"
+echo "            spoken to the provider. A client on the face's target is also unwritten:"
+echo "            Wires.live is sys-only and answers js with a Net fault."
 echo "NOT PROVEN: js pulse latency under a real browser event loop"
 echo "NOT PROVEN: exhaustiveness law under future enum growth (human review)"
 echo "NOT PROVEN: structural sharing (snapshots copy their cell and slot maps)"

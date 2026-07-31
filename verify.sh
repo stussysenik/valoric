@@ -44,6 +44,13 @@ if [ -f kernel/verify_ircore.sh ]; then
   echo
 fi
 
+# Data corpus gate (wave 4) — corpus documents round-trip and gate prints N/5
+if [ -f kernel/verify_corpus.sh ]; then
+  echo "=== Corpus Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_corpus.sh) || PASS=0
+  echo
+fi
+
 # Scale subsystem gate (wave 4)
 if [ -f kernel/verify_scale.sh ]; then
   echo "=== Scale Gate ==="
@@ -58,10 +65,44 @@ if [ -f kernel/verify_range.sh ]; then
   echo
 fi
 
+# Golem subsystem gate — the proposer seam. Offline: every leg replays a
+# recorded transcript, so this opens no socket and needs no key. The live
+# provider is kernel/golem/run.sh, opt-in and deliberately not here.
+# A missing gate fails rather than being skipped: the [ -f ] guard above is how
+# the editor gate was nearly stranded silently when its file moved.
+if [ -f kernel/verify_golem.sh ]; then
+  echo "=== Golem Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_golem.sh) || PASS=0
+  echo
+else
+  echo "FAIL: kernel/verify_golem.sh is missing — a gate cannot be skipped by absence"
+  PASS=0
+fi
+
+# Morph subsystem gate — a second generation reshapes a running app and the
+# user's work survives. One survival policy, and the editor's structural move
+# reads the same one. Offline; no window.
+if [ -f kernel/verify_morph.sh ]; then
+  echo "=== Morph Gate ==="
+  (cd "$(dirname "$0")" && bash kernel/verify_morph.sh) || PASS=0
+  echo
+else
+  echo "FAIL: kernel/verify_morph.sh is missing — a gate cannot be skipped by absence"
+  PASS=0
+fi
+
 # Canvas subsystem gate (wave 3)
 if [ -f ui/verify_canvas.sh ]; then
   echo "=== Canvas Gate ==="
   (cd "$(dirname "$0")" && bash ui/verify_canvas.sh) || PASS=0
+  echo
+fi
+
+# Editor subsystem gate (wave 4) — selection, fractional index, inspector
+# edits, gesture undo, corpus event path, morph law, and the golem seam.
+if [ -f ui/verify_editor.sh ]; then
+  echo "=== Editor Gate ==="
+  (cd "$(dirname "$0")" && bash ui/verify_editor.sh) || PASS=0
   echo
 fi
 
@@ -80,7 +121,7 @@ fi
 
 echo "========================================"
 if [ "$PASS" -eq 1 ]; then
-  echo "ALL GATES PASSED (waves 1-3)"
+  echo "ALL GATES PASSED"
 else
   echo "SOME GATES FAILED"
   exit 1

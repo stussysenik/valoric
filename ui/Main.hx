@@ -19,6 +19,11 @@ class Main {
       Browser.document.getElementById("errs").textContent = Std.string(errs);
     });
 
+    #if editharness
+    // The falsifier's session runs instead of the page: it carries its own
+    // document, so nothing here decides what is measured.
+    HarnessEdit.run(t0);
+    #else
     var src = "counter";
     switch Parse.parseApp(haxe.Resource.getString(src)) {
       case PApp(app):
@@ -38,6 +43,7 @@ class Main {
         p.textContent = "This document was refused before it could be drawn — " + r.render();
         box.appendChild(p);
     }
+    #end
   }
 
   // An app has a name before it has anything else. Until documents carry one,
