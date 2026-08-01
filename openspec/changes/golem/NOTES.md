@@ -379,3 +379,62 @@ output belongs pasted into this file — the distribution is print-only today,
 which is exactly why this decision could not be taken from data.
 
 Task 14 is ticked in tasks.md with this text inline.
+
+## 2026-08-01 — the live relay, first real generation
+
+Objective: a real ask through a real provider key, accepted by the grammar,
+across the act-zero corpus (small business sites). Target: >50% accepted.
+
+| Ask | before | after |
+|---|---|---|
+| ramen restaurant landing page | refused | OK 0 repair |
+| comic shop homepage | refused | OK 1 repair |
+| todo list | refused | OK 0 repair |
+| pricing page, three tiers | refused | OK 0 repair |
+| photographer portfolio grid | refused | OK 0 repair |
+| bookstore staff picks | refused | OK 1 repair |
+| contact form | refused | OK 0 repair |
+| dashboard counter + reset | refused | OK 0 repair |
+| **accepted** | **1 / 8** | **8 / 8** |
+
+Gates: `kernel/verify_golem.sh` exit 0 · `sync/verify_ship.sh` exit 0 (36 PASS
+/ 0 FAIL). Both re-run after the change, not before.
+
+### What was actually wrong
+
+1. **The system prompt never named the grammar.** It was one sentence —
+   "Answer with one JSON document and no prose." The provider answered in the
+   vocabulary it was trained on: a full HTML page, refused at gate 1 for
+   `missing key "cells"`. The fix is `Golem.HOW`: the closed lexicon (node
+   kinds, fn words, act words, gap ranks) plus one accepted counter document as
+   a one-shot. This is the whole difference between 1/8 and 8/8.
+2. **A provider fault was invisible.** `Golem.create` collapses a fault to
+   empty bytes, and empty bytes read as a grammar refusal at gate 1 — so six
+   asks reported `$: unexpected end of input` and looked like model truncation.
+   They were **HTTP 429**, rate limiting. `LiveGolem` now drives `spawn` and
+   prints the fault, so the instrument names which boundary gave way. The code
+   comment at `Golem.spawn` had predicted this exact misreading.
+3. **Reasoning budget ate the answer.** `gpt-oss-120b` spends `cap` on
+   reasoning before its first output byte. `Provider.think` (`reasoning_effort`)
+   is now a per-provider field, `low` on Cerebras; empty means the field is not
+   sent, so a provider without the knob carries the body it carried before.
+   `wait` raised 30s → 90s.
+
+### Negative results
+
+- **The rate limit is the real ceiling on stress testing, not the grammar.**
+  Cerebras 429s after ~1 call in quick succession; the suite needs 25s spacing.
+  Any future corpus sweep must pace or it will measure the quota, not the model.
+- **A refusal message is misleading and cost a repair round.** `colsOf` answers
+  an int `cols` with `column count 3 is not a member; grids take 2, 3, 4, 6` —
+  3 *is* a member; the defect is that `cols` must be the string `"3"`. The text
+  names the wrong cause. NOT FIXED in this unit (outside its write set), filed
+  here for the kernel owner.
+- Three of the eight failures were **my prompt teaching a wrong shape**, not the
+  model: `act.path` as an array (it is an object), `cols` as an int, and `set`'s
+  `to` shown only with a str so an int cell got `"0"`. Each was found by reading
+  the gate's own refusal path, which is the loop working as designed.
+
+NOT PROVEN: the relay through a served page under `valoricd` (`POST /v0/golem`
+with `GOLEM_KEY`) — this unit exercised the kernel wire directly via
+`kernel/golem/run.sh`. Q-golem-2 stays open.

@@ -10,8 +10,62 @@ import kernel.golem.Wire;
 // refusal, or make an invalid document valid. It can only propose.
 class Golem {
   // The prompt names the shape and stops. Persuasion buys nothing a gate would
-  // count — the grammar judges the answer either way.
-  static inline var HOW = "Answer with one JSON document and no prose.";
+  // count — the grammar judges the answer either way. What it must carry is the
+  // lexicon: a provider that is not told the closed word set answers in the
+  // vocabulary it was trained on (HTML), and every such answer is refused at
+  // gate 1 for a key it was never told to write. The words below are the ones
+  // Ir.kindName/fnName/actName/spaceName emit, and TestGolem.lexicon asserts
+  // this string names every NodeKind constructor, so a widened algebra fails
+  // the gate here rather than silently going unspoken.
+  static inline var HOW =
+"You write one JSON document in a fixed grammar. No prose, no markdown, no HTML.
+
+Top level: {\"v\":0,\"cells\":[...],\"edges\":[...],\"root\":{...}}
+
+A cell is state: {\"id\":\"count\",\"ty\":\"int\",\"init\":0}
+  ty is one of: int str bool
+  init matches ty: 0 for int, \"\" for str, false for bool.
+
+A node is structure. Every node has \"id\" and \"k\". Kids carry \"pos\", a
+base-64 sort key ascending over 0-9 A-Z a-z, e.g. \"a0\" \"aG\" \"aa\" \"b0\".
+  {\"k\":\"stack\",\"dir\":\"v\",\"gap\":\"within-group\",\"kids\":[...]}
+  {\"k\":\"grid\",\"cols\":\"3\",\"gap\":\"between-groups\",\"kids\":[...]}
+  {\"k\":\"text\",\"content\":\"Hello\"}
+  {\"k\":\"button\",\"label\":\"+1\",\"act\":{\"a\":\"incr\",\"cell\":\"count\"}}
+  Every button carries an act. There is no decorative button: if nothing
+  should change, write a text node instead.
+  {\"k\":\"input\",\"cell\":\"draft\",\"placeholder\":\"Name\"}
+  {\"k\":\"img\",\"src\":\"/logo.png\",\"alt\":\"Logo\"}
+  dir is h or v. cols is the string \"2\" \"3\" \"4\" or \"6\", never a number.
+  Every node inside a kids array carries \"pos\". The root node does not.
+  gap is one of: micro inline within-group group-pad between-groups
+  between-sections page
+
+An act is what a button does:
+  {\"a\":\"incr\",\"cell\":\"count\"}
+  {\"a\":\"set\",\"cell\":\"page\",\"to\":\"menu\"}
+  \"to\" matches the cell's ty exactly: 0 not \"0\" for an int cell,
+  false not \"false\" for a bool cell. A reset button on an int cell is
+  {\"a\":\"set\",\"cell\":\"count\",\"to\":0}
+
+An edge shows a cell inside a node. It is the only way a value reaches a
+node — never write a live value into \"content\":
+  {\"src\":\"count\",\"fn\":\"show-int\",\"dst\":\"cnt\",\"slot\":\"text\"}
+  fn converts src's type to the slot's: show-int (int to str),
+  show-bool (bool to str), upper (str to str), id-str (str to str),
+  read-int (str to int), count (list to int).
+  slot is text (on a text node) or label (on a button).
+  dst is the id of a node that exists in root.
+
+Ids are one short lowercase word: cnt, inc, col, hero, price. Never
+increment-button, never a hyphenated phrase.
+
+Example, a counter:
+{\"v\":0,\"cells\":[{\"id\":\"count\",\"ty\":\"int\",\"init\":0}],\"edges\":[{\"src\":\"count\",\"fn\":\"show-int\",\"dst\":\"cnt\",\"slot\":\"text\"}],\"root\":{\"id\":\"col\",\"k\":\"stack\",\"dir\":\"v\",\"gap\":\"within-group\",\"kids\":[{\"id\":\"cnt\",\"k\":\"text\",\"content\":\"0\",\"pos\":\"a0\"},{\"id\":\"inc\",\"k\":\"button\",\"label\":\"+1\",\"act\":{\"a\":\"incr\",\"cell\":\"count\"},\"pos\":\"aG\"}]}}
+
+For a page with sections, make root a stack with dir v and gap
+between-sections, and give each section its own stack of text and button
+nodes. Answer with the JSON document alone.";
 
   // Text becomes candidate document bytes, answered through a continuation. A
   // fault carries its refusal rather than collapsing to no bytes: empty bytes
@@ -111,11 +165,16 @@ class Golem {
     return why.render() + "\n" + bytes;
   }
 
+  // A provider that states no reasoning budget is sent no such field, so the
+  // request body a provider without the knob carries is the body it carried
+  // before the field existed.
   static function body(g: Provider, how: String, said: String): String {
-    return haxe.Json.stringify({
+    var b: Dynamic = {
       model: g.model,
       max_tokens: g.cap,
       messages: [{role: "system", content: how}, {role: "user", content: said}]
-    });
+    };
+    if (g.think != "") Reflect.setField(b, "reasoning_effort", g.think);
+    return haxe.Json.stringify(b);
   }
 }

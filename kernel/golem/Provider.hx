@@ -14,6 +14,12 @@ enum ProviderKind { Cerebras; Groq; }
   public var model: String;
   public var cap: Int;   // response tokens
   public var wait: Int;  // ms before the request is a timeout
+  // How much of `cap` the model may spend reasoning before its first output
+  // byte. A reasoning model asked for a page-sized document spends the whole
+  // allowance thinking and the answer arrives truncated mid-JSON — measured
+  // 2026-08-01: 6 of 8 business asks refused at gate 1 with "unexpected end of
+  // input" until this was pinned low. Empty means the field is not sent.
+  public var think: String = "";
 }
 
 class Reg {
@@ -28,7 +34,8 @@ class Reg {
         url: "https://api.cerebras.ai/v1/chat/completions",
         model: "gpt-oss-120b",
         cap: 32768,
-        wait: 30000
+        wait: 90000,
+        think: "low"
       };
       case Groq: {
         kind: Groq,

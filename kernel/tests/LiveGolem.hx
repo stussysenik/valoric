@@ -22,7 +22,14 @@ class LiveGolem {
     var w = Wires.live(key);
     Sys.println('${Reg.name(g.kind)} ${g.model}');
 
-    var made = Golem.create(g, w, said);
+    // spawn, not create: create collapses a provider fault to empty bytes, and
+    // empty bytes read as a grammar refusal at gate 1 — which names the wrong
+    // boundary. The live instrument must say which side gave way.
+    var made = "";
+    Golem.spawn(g, w, said, a -> switch a {
+      case ABytes(b): made = b;
+      case ANo(r): Sys.println('provider fault: ${r.render()}'); Sys.exit(1);
+    });
     Sys.println('bytes: ${made.length}');
     Sys.println(made);
 
