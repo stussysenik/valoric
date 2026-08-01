@@ -34,7 +34,7 @@ class TestStack {
   // from the interface, never from a literal: a list written here would be the
   // second copy the task exists to forbid.
   static function order() {
-    var reg = [for (t in kernel.emit.Target.registry()) t.name()];
+    var reg = [for (t in kernel.emit.Registry.registry()) t.name()];
     var offered = Shell.stacks();
     assert(offered.length == reg.length,
       'the picker offers ${offered.length} stacks against ${reg.length} registered');

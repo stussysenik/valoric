@@ -23,9 +23,12 @@ Never commit or stage. If the spec is ambiguous, write the question to
 - [x] 4. `ds/verify_ds.sh` — the tone tables agree with `ds/tokens.json` key for
       key, so adding a ramp key to the design system without widening the enum
       (or the reverse) fails the face gate.
-- [ ] 5. `ui/verify_canvas.sh` — the chrome-neutrality grep: `ui/` source names
+- [x] 5. `ui/verify_canvas.sh` — the chrome-neutrality grep: `ui/` source names
       no non-`PRole` paint. Red/green: painting one chrome panel `PBlue(T40)`
-      must fail the gate.
+      must fail the gate. Leg landed beside the token-law block, re-derived from
+      `ds/lint.sh` leg (d); red proof planted `PBlue(Bl40)` in a scratch copy and
+      watched the leg name the file and line, green proof watched it pass with
+      only a comment naming the tone. Both outputs in NOTES.md.
 - [x] 6. A colourful demo document in `kernel/corpus/` exercising the ramps
       across the existing five node kinds, with its own golden. This is the
       artefact the change exists for — it is what a person looks at to judge

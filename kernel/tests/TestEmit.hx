@@ -27,6 +27,7 @@ class TestEmit {
     counter();
     kitchen();
     every();
+    collections();
     stable();
     neutral();
     Sys.println('TestEmit: $passed passed, $failed failed');
@@ -92,15 +93,64 @@ class TestEmit {
     // name that only appears capitalised in prose is the same collision D53
     // forbids. The two renderings of this law must read identically.
     var src = sys.io.File.getContent("kernel/emit/Emit.hx").toLowerCase();
-    for (t in kernel.emit.Target.registry())
+    for (t in kernel.emit.Registry.registry())
       assert(src.indexOf(t.name().toLowerCase()) < 0, 'Emit.hx names the ${t.name()} target');
     assert(src.indexOf("kernel.emit.targets") < 0, "Emit.hx reaches into targets/");
+  }
+
+  // The three collection λs. A derived cell holding a filter, a sort or a
+  // projection is the most ordinary document a customer writes, and every one
+  // of them used to reach a throw. The walk must render all three, and it must
+  // count the predicate's own reads: a predicate is the one λ payload that is
+  // itself an expression, so a value it names has to be declared above it.
+  static function collections() {
+    var s = new Stub();
+    Emit.app(shop(), s);
+    assert(count(s, "derive:hot") == 1 && count(s, "derive:ord") == 1
+      && count(s, "derive:tags") == 1, "a collection cell was not derived");
+    assert(count(s, "read:pick") == 1, "the predicate's operand never reached the target");
+    assert(s.calls.indexOf("derive:pick") < s.calls.indexOf("derive:hot"),
+      "a filter was declared above the value its predicate reads");
+    for (t in kernel.emit.Registry.registry()) {
+      var out = try Emit.app(shop(), t) catch (e: Dynamic) 'threw: $e';
+      assert(out.indexOf("threw:") < 0, '${t.name()} refused a collection cell — $out');
+    }
   }
 
   static function count(s: Stub, call: String): Int {
     var n = 0;
     for (c in s.calls) if (c == call) n++;
     return n;
+  }
+
+  // A shop's stock list, filtered to one tag, ordered by price, then projected
+  // to the names it shows. `hot` stands above `pick` in the cell list on
+  // purpose: its predicate — not its source — is what reads the derived value,
+  // so a walk that collects only the source's cells emits a use above its
+  // declaration.
+  static function shop(): App {
+    var row: Ty = TRec([{name: "key", ty: TStr}, {name: "tag", ty: TStr},
+                        {name: "name", ty: TStr}, {name: "price", ty: TInt}]);
+    return {
+      v: 0,
+      cells: [
+        {id: "stock", ty: TList(row), init: VList(row, [])},
+        {id: "raw", ty: TStr, init: VStr("hat")},
+        {id: "hot", ty: TList(row),
+         from: XFn(FFilter({field: "tag", to: XCell("pick")}), XCell("stock"))},
+        {id: "pick", ty: TStr, from: XFn(FUpper, XCell("raw"))},
+        {id: "ord", ty: TList(row), from: XFn(FSort("price", Up), XCell("hot"))},
+        {id: "tags", ty: TList(TStr), from: XFn(FProject("name"), XCell("ord"))},
+        {id: "tally", ty: TInt, from: XFn(FCount, XCell("tags"))}
+      ],
+      edges: [],
+      root: {
+        id: "page",
+        k: NStack(DV, Within, [
+          {id: "rep", pos: "a0", k: NEach("tags", [{id: "one", pos: "a0", k: NText("")}])}
+        ])
+      }
+    };
   }
 
   // A document holding what the goldens cannot: a repeater over a list of

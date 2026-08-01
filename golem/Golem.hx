@@ -3,6 +3,7 @@ package golem;
 import kernel.ir.Ir;
 import kernel.ir.Repair;
 import kernel.ir.Ser;
+import kernel.golem.Provider;
 
 // The proposer side of a seam the kernel already proved. `Repair` bounds the
 // loop at two proposer invocations and returns the refusal trail in encounter
@@ -14,22 +15,13 @@ import kernel.ir.Ser;
 // a good proposal is (`grammar`, `content`, `turns`) is pure and total, so the
 // strategy is testable with no key and no network. Only `post` does I/O.
 
-// A provider is a registry entry, not a branch in the call path: adding one is
-// adding a record. The endpoint speaks the OpenAI chat/completions shape, which
-// is the only wire dialect this subsystem knows.
-@:structInit class Prov {
-  public var name: String;
-  public var url: String;
-  public var model: String;
-  // A reasoning model spends part of its budget before the first output byte,
-  // so the ceiling covers reasoning plus the document. Observed in the Nim
-  // predecessor: 8192 truncated larger apps mid-JSON, 16384 truncated a reshape.
-  public var cap: Int = 32768;
-  public var temp: Float = 0.2;
-  // Rate-limit waits, not repair attempts: a 429 must not consume the budget
-  // the grammar's refusals are paid for.
-  public var waits: Int = 6;
-}
+// The provider registry is `kernel.golem.Reg` and there is no second one. It is
+// a closed enum, so adding a provider is adding a constructor and the compiler
+// enumerates every switch that must answer for it; a record keyed by a string
+// would let a name be invented at a call site. Everything a provider carries —
+// endpoint, pinned model, token ceiling, timeout — lives in that one file. What
+// stays here is this subsystem's request policy, which is the same for every
+// row and therefore not a per-provider field.
 
 // One turn of the conversation. Kept as a record so `turns` stays pure and the
 // history is inspectable in a test.
@@ -55,12 +47,21 @@ enum Made {
   MFail(why: String);
 }
 
+// Which provider answers, or why none can. A refusal carries no provider and no
+// key, so the branch that reaches the network is unreachable without one.
+enum Picked {
+  PGot(p: Provider, key: String);
+  PNone(why: String);
+}
+
 class Golem {
-  public static final CEREBRAS: Prov = {
-    name: "cerebras",
-    url: "https://api.cerebras.ai/v1/chat/completions",
-    model: "gpt-oss-120b"
-  };
+  // Low, because the document is judged by a grammar and not by taste; a warmer
+  // sample buys variety the gate then refuses.
+  public static inline var TEMP = 0.2;
+
+  // Rate-limit waits, not repair attempts: a 429 must not consume the budget
+  // the grammar's refusals are paid for.
+  public static inline var WAITS = 6;
 
   // The truncation marker, carried as a refusal-shaped string so one repair
   // path handles both failure kinds.
@@ -80,7 +81,8 @@ class Golem {
     {k: NButton("", AIncr("c")), doc: '{"label":"...","act":Act}'},
     {k: NInput("c", ""),       doc: '{"cell":<a str cell>,"placeholder":"..."}'},
     {k: NEach("c", []),        doc: '{"src":<a list-of-rec cell>,"kids":[Node]}'},
-    {k: NImg("", ""),          doc: '{"src":"...","alt":"..."}'}
+    {k: NImg("", ""),          doc: '{"src":"...","alt":"..."}'},
+    {k: NScreen("s", []),      doc: '{"at":<a str cell naming the shown screen>,"kids":[Node]}'}
   ];
 
   // The action table, on the same terms. A single constructor may have two wire
@@ -92,10 +94,29 @@ class Golem {
     {a: AToggle({root: "c", steps: []}),
      doc: '{"a":"toggle","cell":<a bool cell>}   or   {"a":"toggle","path":Path}'},
     {a: AAppend("l", "s", []),
-     doc: '{"a":"append","list":<a list-of-rec cell>,"seq":<an int cell>,"fields":[{"name":f,"from":Operand}]}'},
-    {a: ADrop("l", XField("key")), doc: '{"a":"drop","list":<a list-of-rec cell>,"key":Operand}'},
+     doc: '{"a":"append","list":<a list-of-rec cell>,"seq":<an int cell>,"fields":[{"name":f,"from":Expr}]}'},
+    {a: ADrop("l", XField("key")), doc: '{"a":"drop","list":<a list-of-rec cell>,"key":Expr}'},
     {a: APatch({root: "c", steps: []}, VInt(0)), doc: '{"a":"patch","path":Path,"to":Val}'},
     {a: AMove("a", "b", "k", null), doc: '{"a":"move","from":c,"to":c,"key":k}'}
+  ];
+
+  // The cell table: one row per origin a cell may state. A derived cell names
+  // an expression instead of an init, so the row teaches the wire key `from`.
+  static final CELLS: Array<{doc: String}> = [
+    {doc: '{"id":"count","ty":Ty,"init":Val}'},
+    {doc: '{"id":"tip","ty":Ty,"from":Expr}'}
+  ];
+
+  // The λ table, on the same terms as the node table. The wire-form λs only:
+  // a collection λ carries a payload that readFn refuses, so teaching one
+  // would invite a document the parser must reject.
+  static final FNS: Array<{f: Fn, sig: String}> = [
+    {f: FIdStr,    sig: "str  -> str"},
+    {f: FUpper,    sig: "str  -> str"},
+    {f: FShowInt,  sig: "int  -> str"},
+    {f: FShowBool, sig: "bool -> str"},
+    {f: FReadInt,  sig: "str  -> int"},
+    {f: FCount,    sig: "list -> int"}
   ];
 
   // Rows rendered with the name derived, padded so the table reads as a table.
@@ -109,6 +130,28 @@ class Golem {
     var out = new StringBuf();
     for (a in ACTS) out.add('  ${a.doc}\n');
     return out.toString();
+  }
+
+  public static function cells(): String {
+    var out = new StringBuf();
+    for (c in CELLS) out.add('  ${c.doc}\n');
+    return out.toString();
+  }
+
+  public static function fns(): String {
+    var out = new StringBuf();
+    for (i in 0...FNS.length) {
+      if (i == 0) out.add('  Fn  '); else out.add('      ');
+      out.add(pad('"${Ir.fnName(FNS[i].f)}"', 12));
+      out.add(FNS[i].sig);
+      out.add("\n");
+    }
+    return out.toString();
+  }
+
+  // The operator row, derived from the closed set Ir.bins holds.
+  public static function ops(): String {
+    return alt([for (b in Ir.bins) Ir.binName(b)]);
   }
 
   static function pad(s: String, w: Int): String {
@@ -137,7 +180,7 @@ invented key is refused, and the refusal names its path.
 DOCUMENT  {"v":0,"cells":[Cell],"edges":[Edge],"root":Node}
 
 CELL — named state. An id matches [a-z][a-z0-9-]{0,63} and is unique.
-  {"id":"count","ty":Ty,"init":Val}
+${cells()}
 
   Ty   "int" | "str" | "bool"
        | {"t":"list","of":Ty}
@@ -146,7 +189,8 @@ CELL — named state. An id matches [a-z][a-z0-9-]{0,63} and is unique.
        | {"t":"list","of":Ty,"items":[Val]}
        | {"t":"rec","fields":[{"k":"txt","v":Val}]}
 
-  init must hold exactly the cell\'s ty. Composite nesting is at most ${Ir.MAX_DEPTH} deep.
+  A cell states init or from, never both. init must hold exactly the cell\'s ty,
+  and from must yield exactly the cell\'s ty. Composite nesting is at most ${Ir.MAX_DEPTH} deep.
   Numbers are integers only — there is no float.
 
 NODE — the view tree. Every node carries {"id":..,"k":..} plus its kind\'s keys.
@@ -162,15 +206,14 @@ owns "label". No other kind owns a slot, so no other kind may be an edge\'s dst.
   {"src":<a cell id> | ".<field>","fn":Fn,"dst":<a node id>,"slot":"text"|"label"}
 
   ".field" reads the current row, and is legal only inside an each.
-  Fn  "id-str"    str  -> str
-      "upper"     str  -> str
-      "show-int"  int  -> str
-      "show-bool" bool -> str
-  The fn\'s input type must equal the source\'s type, and a slot accepts str.
+${fns()}  The fn\'s input type must equal the source\'s type, and a slot accepts str.
 
 ACT — what a button does.
 ${acts()}
-  Operand  {"lit":Val} | {"cell":c} | {"field":f}
+  Expr  {"lit":Val} | {"cell":c} | {"field":f}
+        {"op":Op,"l":Expr,"r":Expr}    two ints; "+" also joins two strs
+        {"fn":Fn,"of":Expr}            a λ applied to one value
+  Op    ${ops()}
   Path     {"root":<a cell>,"steps":[Step]}
   Step     {"k":"row","v":""}          the row the press came from
            {"k":"key","v":"i0"}        a named row
@@ -204,6 +247,41 @@ state, every control wired to an act. Emit the document and nothing else.';
       out.add("\n");
     }
     return out.toString();
+  }
+
+  // The prefix a part-sized document carries in the one corpus list. The list
+  // itself is `tests.Parity.corpus()`, which is the only home the corpus has;
+  // filtering it is what keeps a fifth section file a fifth shot with no edit
+  // to this file. A literal path written here would be a second list, and the
+  // gate greps for one.
+  public static inline var SECT = "sect/";
+
+  // The section shots, derived. Both the names and the directory are injectable
+  // for the same reason `pick` injects its reader: the derivation is then
+  // measurable without writing into the corpus a gate is reading.
+  public static function sectPaths(?names: Array<String>, ?dir: String): Array<String> {
+    var ns = names == null ? tests.Parity.corpus() : names;
+    var d = dir == null ? tests.Parity.DIR : dir;
+    return [for (n in ns) if (StringTools.startsWith(n, SECT)) '$d/$n.json'];
+  }
+
+  // The section ask. The standing document travels with the request, so the
+  // proposal is a part measured against what is already there, and the answer is
+  // one section welded onto that root — never a document that replaces it. The
+  // shots are parts rather than whole applications, so the smallest unit the
+  // proposer has ever seen is the unit it is being asked for.
+  public static function sectAsk(host: String, want: String, ?paths: Array<String>): Array<Msg> {
+    var ps = paths == null ? sectPaths() : paths;
+    return [
+      ({role: "system", content: grammar() + "\n\n" + shots(ps)} : Msg),
+      ({role: "user", content:
+        "This document already stands:\n\n" + StringTools.trim(host)
+        + "\n\nEmit ONE section to be ADDED to it: a document whose root is a "
+        + "single stack holding the part described below. It is appended to the "
+        + "standing root as one more kid. It never replaces the document above, "
+        + "never restates any part of it, and repeats none of its cell or node "
+        + "ids.\n\nThe section: " + want} : Msg)
+    ];
   }
 
   // Strips a markdown fence the response format is supposed to prevent and
@@ -257,21 +335,27 @@ state, every control wired to an act. Emit the document and nothing else.';
 
   // The request body. Pure, so a test can assert the ceiling and the JSON mode
   // without a key.
-  public static function ask(p: Prov, msgs: Array<Msg>): String {
+  public static function ask(p: Provider, msgs: Array<Msg>): String {
     return haxe.Json.stringify({
       model: p.model,
       messages: [for (m in msgs) {role: m.role, content: m.content}],
       response_format: {type: "json_object"},
-      temperature: p.temp,
+      temperature: TEMP,
       max_tokens: p.cap
     });
   }
+
+  // Round trips this process has opened, counted at the one place that opens
+  // them. An instrument rather than state: a test asserts it is still zero
+  // after a keyless refusal, so "no network call was made" is a number instead
+  // of a claim.
+  public static var trips(default, null) = 0;
 
   // ---- imperative shell ----------------------------------------------------
 
   // The key, from the environment or the gitignored env file beside the tree.
   // Empty when absent, so a caller can skip rather than fail.
-  public static function key(name: String = "CEREBRAS_API_KEY"): String {
+  public static function key(name: String): String {
     var e = Sys.getEnv(name);
     if (e != null && StringTools.trim(e) != "") return StringTools.trim(e);
     if (!sys.FileSystem.exists(".env.local")) return "";
@@ -282,13 +366,45 @@ state, every control wired to an act. Emit the document and nothing else.';
     return "";
   }
 
+  // The provider that answers, chosen by walking the registry's own order and
+  // taking the first row whose key is present. The reader is injected so the
+  // choice is testable without an environment; the default reads one.
+  //
+  // With no key anywhere the result is a refusal naming every variable that was
+  // looked for, in the order they were looked for. It carries no provider, so
+  // there is nothing for a caller to send to — the network is unreachable from
+  // this branch by construction, not by discipline.
+  public static function pick(?read: String->String): Picked {
+    var get = read == null ? key : read;
+    var looked: Array<String> = [];
+    for (k in Reg.order()) {
+      var e = Reg.env(k);
+      looked.push(e);
+      var v = get(e);
+      if (v != null && StringTools.trim(v) != "") return PGot(Reg.of(k), StringTools.trim(v));
+    }
+    return PNone("no provider key is set: looked for " + looked.join(", "));
+  }
+
+  // Prompt to bytes with the provider chosen from the environment. The only
+  // entry a caller needs: the keyless case returns before a provider exists.
+  public static function made(prompt: String, shot: String, ?read: String->String, ?say: String->Void): Made {
+    return switch pick(read) {
+      case PNone(why): MFail(why);
+      case PGot(p, k):
+        if (say != null) say('provider ${Reg.name(p.kind)}  model ${p.model}');
+        make(p, k, prompt, shot, say);
+    };
+  }
+
   // One round trip, waiting out rate limits rather than spending an attempt on
   // them. Blocking by construction: `Proposer` is synchronous, and this runs on
   // sys targets where haxe.Http blocks. The js target has no blocking HTTP, so
   // the face drives the same pure core through its own async loop.
-  public static function post(p: Prov, k: String, msgs: Array<Msg>, ?say: String->Void): Said {
+  public static function post(p: Provider, k: String, msgs: Array<Msg>, ?say: String->Void): Said {
     var waited = 0;
     while (true) {
+      trips++;
       var h = new haxe.Http(p.url);
       h.addHeader("Authorization", "Bearer " + k);
       h.addHeader("Content-Type", "application/json");
@@ -302,11 +418,11 @@ state, every control wired to an act. Emit the document and nothing else.';
       h.onError = e -> err = e;
       h.request(true);
 
-      if (code == 429 && waited < p.waits) {
+      if (code == 429 && waited < WAITS) {
         waited++;
         // Announced, because an unannounced multi-minute sleep is
         // indistinguishable from a hang.
-        if (say != null) say('rate limited, waiting 15s (${waited}/${p.waits})');
+        if (say != null) say('rate limited, waiting 15s (${waited}/${WAITS})');
         Sys.sleep(15);
         continue;
       }
@@ -318,7 +434,7 @@ state, every control wired to an act. Emit the document and nothing else.';
   // Prompt to bytes, through the kernel's own bound. One create call, then at
   // most two repairs driven by `Repair.parseWithRepair` — the budget lives in
   // the kernel, and this function cannot widen it.
-  public static function make(p: Prov, k: String, prompt: String, shot: String, ?say: String->Void): Made {
+  public static function make(p: Provider, k: String, prompt: String, shot: String, ?say: String->Void): Made {
     var msgs: Array<Msg> = [
       {role: "system", content: grammar() + "\n\n" + shot},
       {role: "user", content: 'Build an app for this request:\n\n$prompt'}

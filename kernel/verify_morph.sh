@@ -28,7 +28,7 @@ else
 fi
 
 BODY=$(grep -A3 "function morph(rt: Rt, doc: App)" ui/Hist.hx 2>/dev/null)
-if echo "$BODY" | grep -q "Morph.remount" && ! echo "$BODY" | grep -q "Eval.init"; then
+if echo "$BODY" | grep -qE "Morph\.(morph|remount)" && ! echo "$BODY" | grep -q "Eval.init"; then
   echo "PASS: the editor's morph delegates rather than re-implements"
 else
   fail "ui/Hist.hx morph carries a body of its own again"

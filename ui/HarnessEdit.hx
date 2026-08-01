@@ -132,33 +132,38 @@ class HarnessEdit {
     return function() send("pointerup", b.x, b.y);
   }
 
-  // A field commits the next word on its own scale. The part is picked first —
-  // an act of its own, and not the one being timed.
+  // A pick commits the next word on its own scale. It is a drawn control, not
+  // a native widget, so it is driven the one way a hand can drive it: pressed.
+  // The part is picked first — an act of its own, and not the one being timed.
   static function tell(names: Array<String>): Null<Void -> Void> {
     var f = pick(names);
     if (f == null) return null;
-    var opts = words(f);
-    if (opts.length < 2) return null;
-    var to = opts[(rank(opts, f.value) + 1) % opts.length];
-    return function() { f.value = to; f.dispatchEvent(new js.html.Event("change")); };
+    var b: js.html.ButtonElement = cast f;
+    return function() b.click();
   }
 
-  // A word the scale does not carry, put on the field by hand the way the
-  // served `told` verdict does. The commit writes nothing; the refusal
-  // reaching the strip is the feedback being timed.
+  // A word the scale does not carry can no longer be put on a pick by hand: a
+  // drawn control over a closed scale has no gesture that reaches an illegal
+  // value, which is the whole point of it. The refusal a hand can still make
+  // is a drop nothing can hold: a part let go over open frame has no receiving
+  // stack, so the gesture is refused and the kernel's own sentence lands in
+  // the strip — the feedback this step times.
   static function refuse(): Null<Void -> Void> {
-    var f = pick(["Measure", "Axis", "Gap", "Size"]);
-    if (f == null) return null;
-    var o = Browser.document.createOptionElement();
-    o.value = "sideways";
-    o.textContent = "sideways";
-    f.appendChild(o);
-    return function() { f.value = "sideways"; f.dispatchEvent(new js.html.Event("change")); };
+    var p = Shell.probe();
+    var leaves = [for (h in p.hits) if (leaf(p.app, h.id)) h];
+    if (leaves.length == 0) return null;
+    var a = mid(leaves[rnd(leaves.length)]);
+    var fs = Shell.frameSize(p.frame);
+    var b = {x: fs.w - 2, y: fs.h - 2};
+    if (a.x == b.x && a.y == b.y) return null;
+    send("pointerdown", a.x, a.y);
+    send("pointermove", b.x, b.y);
+    return function() send("pointerup", b.x, b.y);
   }
 
-  // The first field among the named ones that some part offers. Parts are tried
+  // The first pick among the named ones that some part offers. Parts are tried
   // in the seeded order, so which part answers is fixed for the seed.
-  static function pick(names: Array<String>): js.html.SelectElement {
+  static function pick(names: Array<String>): Element {
     var rows = Browser.document.querySelectorAll(".pane.r .node");
     if (rows.length == 0) return null;
     for (_ in 0...8) {
@@ -172,26 +177,20 @@ class HarnessEdit {
     return null;
   }
 
-  static function field(name: String): js.html.SelectElement {
+  // The pick standing in the row a name titles, found the way a hand finds it —
+  // by the word in its title row. A native `select` is not one: the box would
+  // be the host's rather than the slot's (D68 rule 1), so the tag is asserted
+  // and a row wearing any other control answers nothing.
+  static function field(name: String): Element {
     var rs = Browser.document.querySelectorAll(".pane.l .rows .prop");
     for (i in 0...rs.length) {
       var r: Element = cast rs.item(i);
       var k = r.querySelector(".pk");
       var v = r.querySelector(".pv");
       if (k != null && k.textContent == name && v != null
-          && v.tagName.toLowerCase() == "select") return cast v;
+          && v.tagName.toLowerCase() == "button") return v;
     }
     return null;
-  }
-
-  static function words(f: js.html.SelectElement): Array<String> {
-    var os = f.querySelectorAll("option");
-    return [for (i in 0...os.length) (cast os.item(i) : js.html.OptionElement).value];
-  }
-
-  static function rank(xs: Array<String>, x: String): Int {
-    for (i in 0...xs.length) if (xs[i] == x) return i;
-    return 0;
   }
 
   static function leaf(app: App, id: NodeId): Bool {
@@ -210,7 +209,7 @@ class HarnessEdit {
   // the artboard is laid out at the device, so an input aimed in scene space is
   // the same input a hand makes over that part.
   static function send(type: String, x: Int, y: Int): Void {
-    var r = cv.getBoundingClientRect();
+    var r = Cam.box(cv);
     var fs = Shell.frameSize(Shell.probe().frame);
     cv.dispatchEvent(new js.html.PointerEvent(type, cast {
       pointerId: 1, isPrimary: true, bubbles: true,
@@ -256,6 +255,16 @@ class HarnessEdit {
   // ---- the number ------------------------------------------------------
 
   static function report(): Void {
+    // A kind the session planned and never measured is a hand act the page no
+    // longer answers. Reported before the number, because a p95 taken over the
+    // kinds that still fire is a p95 of a smaller session wearing the whole
+    // one's name.
+    var mute = [for (m in MIX) if (only(m.k).length == 0) m.k];
+    if (mute.length > 0) {
+      out(dist(), 'FALSIFIER HARNESS MUTE: ${mute.join(", ")} measured 0 steps — '
+        + 'the page offers no gesture that fires them');
+      return;
+    }
     var p95 = pct(lat, 0.95);
     var line = p95 >= BOUND
       ? 'FALSIFIER #5 TRIGGERED: input→feedback p95=${ms(p95)}ms ≥ 100ms — workbench thesis rework required'

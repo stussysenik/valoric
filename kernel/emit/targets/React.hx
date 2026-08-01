@@ -149,8 +149,8 @@ class React implements Target {
     var own = Scale.cssOf(st);
     var all = lead == null || lead == "" ? own : (own == "" ? lead : '$lead;$own');
     // A measure is a column, and a column sits in its page: max-width alone
-    // flushes it to the start. Site.style holds the same line; task 8 folds the
-    // served page onto this registry and the two become one.
+    // flushes it to the start. Web.css holds the same line, and folding React
+    // onto that pack is where the two become one (NOTES, task 5).
     switch st.measure {
       case Some(MeFull) | None:
       case Some(_): all = all == "" ? "margin-inline:auto" : '$all;margin-inline:auto';
@@ -174,7 +174,7 @@ class React implements Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
     // A row wraps: side by side is the author's intent while the width holds,
     // and past it the alternative is a page that scrolls sideways.
     var d = dir == DH ? "row;flex-wrap:wrap" : "column";
@@ -183,9 +183,10 @@ class React implements Target {
 
   // The column count is inline, so an emitted grid holds its shape at every
   // width. The served page carries media queries on a class instead; a
-  // stylesheet beside the component needs the token pack no target is handed,
-  // so it arrives when the served page joins the registry (task 8).
-  public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  // stylesheet beside the component needs the token pack no target is handed.
+  // The served page answers it from its own envelope, which is why `html` can be
+  // a registry entry without `Target` ever growing a token seat.
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
     var t = 'repeat(${Ir.colsCount(cols)},minmax(0,1fr))';
     return box('display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st);
   }
@@ -200,11 +201,11 @@ class React implements Target {
     return '$open\n' + [for (k in kids) pad(k, 1)].join("\n") + "\n</div>";
   }
 
-  public function text(content: String, bound: Null<String>, st: Style): String {
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String {
     return '<span${paint(st)}>${slot(content, bound)}</span>';
   }
 
-  public function button(label: String, bound: Null<String>, on: String, row: Bool,
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
                          st: Style): String {
     var press = row ? '() => $on($ROW)' : on;
     return '<button type="button" onClick={$press}${paint(st)}>${slot(label, bound)}</button>';
@@ -226,14 +227,14 @@ class React implements Target {
 
   // Controlled, because the cell is the value: the field shows what the cell
   // holds and every keystroke is a write, so no second copy of the text exists.
-  public function input(cell: CellId, placeholder: String, st: Style): String {
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String {
     return '<input value={${ident(cell)}} placeholder={${str(placeholder)}} '
       + 'onChange={(e) => ${setter(cell)}(e.target.value)}${paint(st)} />';
   }
 
   // The row's key is the kernel's, so React's identity and the document's are
   // the same value — a reorder moves an element, it does not rebuild one.
-  public function each(src: String, kids: Array<String>, st: Style): String {
+  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String {
     var rows = [for (k in kids) pad(k, 3)].join("\n");
     return '<div${paint(st)}>\n'
       + '  {$src.map(($ROW) => (\n'
@@ -247,7 +248,7 @@ class React implements Target {
   // A screen that does not stand renders nothing at all: `&&` on a false test
   // is `false`, which React drops from the tree. The screen that stands is the
   // only subtree mounted, so its inputs keep no state from the one before it.
-  public function screen(at: CellId, kids: Array<Screen>, st: Style): String {
+  public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     var arms = [
       for (k in kids)
         '{${read(at)} === ${str(k.name)} && (\n' + pad(k.body, 1) + '\n)}'
@@ -255,7 +256,7 @@ class React implements Target {
     return box('', arms, st);
   }
 
-  public function img(src: String, alt: String, st: Style): String {
+  public function img(id: NodeId, src: String, alt: String, st: Style): String {
     return '<img src={${str(src)}} alt={${str(alt)}}${paint(st)} />';
   }
 

@@ -1,12 +1,12 @@
 # Spec: body
 
-The factory's memory as one body with four registers, linted like code and
+The factory's memory as one body with five registers, linted like code and
 rendered three ways. Inherits the tooling law (sh orchestrates, Haxe computes),
 the string law (neutral voice), and D44 (displayed means ready).
 
 ## ADDED Requirements
 
-### Requirement: Four registers, one home each
+### Requirement: Five registers, one home each
 
 Every fact the factory keeps SHALL belong to exactly one register. The
 register fixes the fact's lifetime and who may write it.
@@ -17,6 +17,7 @@ register fixes the fact's lifetime and who may write it.
 | `record` | what was decided or learned, dated | any session, append-only | immutable once written |
 | `state` | what is true right now | `tasks/Body.hx` | derived every run |
 | `demo` | what can be shown, with a URL and a build date | the gate | valid while the artifact is fresh |
+| `sales` | what a buyer needs to know — the problem and the offering | teacher, on decision | durable; changes by decision |
 
 #### Scenario: A fact lives in exactly one register
 - **GIVEN** a claim appearing in two registers
@@ -158,7 +159,8 @@ and the date its artifact was last built.
 ### Requirement: Three renderings, one body
 
 `status.sh`'s board, `README.md`'s live regions, and `DOCS/SALES.md` SHALL be
-renderings of the one body. No list may be authored twice.
+renderings of the one body. `DOCS/SALES.md` renders the `sales` register's
+prose over the direction and demo tables; no list may be authored twice.
 
 #### Scenario: A new change updates every rendering with no second edit
 - **GIVEN** a change folder added with its direction line and record entry

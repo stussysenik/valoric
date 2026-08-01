@@ -45,6 +45,14 @@ package ui;
     100, 125, 167, 250, 333, 500, 667, 1000, 1500, 2000, 3000, 4000, 6400
   ];
 
+  // The known place: 1:1 with the scene origin at the region's top-left. This
+  // is what `100%` sets and what a surface drawn in device pixels already has,
+  // so a canvas with no camera of its own passes this rather than a second
+  // convention.
+  public static function one(): Cam {
+    return {x: 0, y: 0, z: Z_ONE};
+  }
+
   // Scene point -> device pixels inside the region. The offset is added after
   // the scale and outside the rounding, so it stays exact however far the camera
   // travels: a pan accumulates no error at all, and only the scale rounds.
@@ -60,6 +68,33 @@ package ui;
   public static function scene(c: Cam, x: Int, y: Int): {x: Int, y: Int} {
     var s = Z_ONE / c.z;
     return {x: rnd((x - c.x) * s), y: rnd((y - c.y) * s)};
+  }
+
+  // The camera that frames `box` inside a region of `vw` x `vh`, with `pad`
+  // device pixels of margin on every side, centred. The largest legal `z` that
+  // achieves it, so `Fit` is the answer to a question with one answer rather
+  // than a heuristic that lands somewhere near it.
+  //
+  // The zoom is chosen first and the pan is derived from the zoom actually
+  // adopted, so at the ends of the range the scene is still centred rather than
+  // centred for a zoom that was refused.
+  public static function fit(box: {x: Int, y: Int, w: Int, h: Int}, vw: Int, vh: Int, pad: Int): Cam {
+    var aw = vw - pad * 2, ah = vh - pad * 2;
+    if (aw < 1) aw = 1;
+    if (ah < 1) ah = 1;
+    var zw = box.w > 0 ? Std.int(aw * Z_ONE / box.w) : Z_MAX;
+    var zh = box.h > 0 ? Std.int(ah * Z_ONE / box.h) : Z_MAX;
+    var z = zw < zh ? zw : zh;
+    if (z < Z_MIN) z = Z_MIN;
+    if (z > Z_MAX) z = Z_MAX;
+    // The box's centre, in device pixels at the adopted zoom, placed at the
+    // region's centre. The offset is where the SCENE origin lands, so the
+    // box's own origin is subtracted rather than added.
+    var cx = box.x + Std.int(box.w / 2);
+    var cy = box.y + Std.int(box.h / 2);
+    return {x: Std.int(vw / 2) - rnd(cx * z / Z_ONE),
+            y: Std.int(vh / 2) - rnd(cy * z / Z_ONE),
+            z: z};
   }
 
   // The zoom that holds its point: after it, the scene point under the device
@@ -100,6 +135,27 @@ package ui;
     var z = c.z < Z_MIN ? Z_MIN : (c.z > Z_MAX ? Z_MAX : c.z);
     return {x: c.x, y: c.y, z: z};
   }
+
+  // The one place the surface asks the browser where a box is. Every hit,
+  // overlay, ruler and geometry dump reads the region through this call, so a
+  // second mapping between client pixels and the scene cannot exist: the moment
+  // two readers disagree about where the region starts, the pointer and the
+  // drawing disagree too, and the camera's pan term is what makes that
+  // disagreement visible rather than latent.
+  #if js
+  public static function box(e: js.html.Element): js.html.DOMRect {
+    return e.getBoundingClientRect();
+  }
+
+  // Client pixels -> the scene, through the region the scene is drawn in. This
+  // is `scene` with the region origin subtracted first; the region is the
+  // untransformed box, so the camera's translate and scale are divided out by
+  // the mapping rather than read back off the layout.
+  public static function hit(c: Cam, region: js.html.Element, cx: Float, cy: Float): {x: Int, y: Int} {
+    var r = box(region);
+    return scene(c, Math.round(cx - r.left), Math.round(cy - r.top));
+  }
+  #end
 
   // The single rounding point of the camera. `floor(v + 0.5)` rather than
   // `Math.round` so the halfway case is defined here instead of inherited from

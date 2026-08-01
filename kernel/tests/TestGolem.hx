@@ -39,6 +39,26 @@ class TestGolem {
     return (p, body, back) -> { calls++; inner(p, body, back); };
   }
 
+  // A wire that keeps its continuation until it is let go. Every browser client
+  // answers on a later turn, so a driver measured only against a tape that
+  // answers inside the call has not been measured asynchronously at all.
+  static var held: Array<Void->Void> = [];
+
+  static function slow(names: Array<String>, ?faults: Array<Wired>): Wire {
+    var inner = wire(names, faults);
+    return (p, body, back) -> inner(p, body, r -> held.push(() -> back(r)));
+  }
+
+  // Draining is a loop, not a pass: each answer the driver receives may open the
+  // next request, and a single pass would leave that one standing.
+  static function flush() {
+    while (held.length > 0) {
+      var q = held;
+      held = [];
+      for (f in q) f();
+    }
+  }
+
   static function broken(): String {
     return StringTools.replace(base, '{"cells":', '{"colour":"red","cells":');
   }
@@ -48,6 +68,8 @@ class TestGolem {
     pinned();
     sameSig();
     bound();
+    awaited();
+    awaitedStop();
     stop();
     timeout();
     netless();
@@ -114,6 +136,39 @@ class TestGolem {
     assert(syncTrail.length == 3, 'the trail holds 3 refusals, got ${syncTrail.length}');
     assert(syncTrail.join("\n") == asyncTrail.join("\n"),
       'the two trails are byte-identical\n  sync:  ${syncTrail.join(" | ")}\n  async: ${asyncTrail.join(" | ")}');
+  }
+
+  // `bound` reads its async result inside the call, so it measures the policy
+  // under a driver that never actually deferred. This is the only leg where the
+  // answers arrive later, which is the shape the face's target gives: the bound,
+  // the call count and the trail must all survive the deferral unchanged.
+  static function awaited() {
+    calls = 0;
+    var direct = trailOf(Repair.parseWithRepair(broken(), Golem.repair(g, wire(["no1", "no2"]))));
+
+    calls = 0;
+    var out: Array<String> = null;
+    Repair.parseAsync(broken(), Golem.ask(g, slow(["no1", "no2"])), r -> out = trailOf(r));
+    assert(out == null, "the deferred driver finished before the wire answered");
+    assert(calls == 1, 'one request stands open before the first answer, got $calls');
+
+    flush();
+    assert(out != null, "the deferred driver never reached its continuation");
+    assert(calls == 2, 'deferral spends the same 2 provider calls, got $calls');
+    assert(out != null && out.join("\n") == direct.join("\n"),
+      'deferral changed the trail\n  direct:   ${direct.join(" | ")}\n  deferred: ${out == null ? "nothing" : out.join(" | ")}');
+  }
+
+  // The identical-bytes stop belongs to the policy, not to a driver: an answer
+  // that arrives later must not buy an attempt the sync driver would not spend.
+  static function awaitedStop() {
+    calls = 0;
+    var out: Array<String> = null;
+    Repair.parseAsync(broken(), Golem.ask(g, slow(["same"])), r -> out = trailOf(r));
+    flush();
+    assert(out != null && out.length == 1,
+      'the deferred early stop keeps one refusal, got ${out == null ? "nothing" : Std.string(out.length)}');
+    assert(calls == 1, 'a deferred identical proposal spends one call, got $calls');
   }
 
   // An identical proposal is a dead end, not a spent budget: the transcript

@@ -5,6 +5,7 @@ import kernel.canonical.*;
 import kernel.events.Events;
 import kernel.ledger.Ledger;
 import sync.Http.Res;
+import sync.Store.Proj;
 import sync.Wire;
 
 // valoric — the sync client. Two commands over the endpoints valoricd serves:
@@ -56,7 +57,7 @@ class Client {
     var got = Store.append(store, c, packs);
     if (got.refused.length > 0)
       throw 'clone refused: ' + [for (r in got.refused) '${r.h}: ${r.reason}'].join("; ");
-    if (ack.head != null) Ledger.saveHead(Store.dir(store, c) + "/HEAD", ack.head);
+    if (ack.head != null) Store.setHead(store, c, ack.head);
     return Store.dir(store, c);
   }
 
@@ -66,6 +67,13 @@ class Client {
     var out: Array<Pack> = [];
     for (i => line in body.split("\n")) if (line != "") out.push(Pack.of(Canonical.parse(line), 'packs[$i]'));
     return out;
+  }
+
+  // The index, over the same seam. The protocol returns the records; the CLI
+  // shell below does the printing, so this is provable without capturing
+  // stdout. An empty store is a valid store, not an error.
+  public static function list(call: Call): Array<Proj> {
+    return Proj.list(Canonical.parse(call("GET", "/v0/projects", "")), "");
   }
 
   public static function url(host: String, port: Int, c: String): String {
@@ -104,8 +112,9 @@ class Client {
       if (a[i] == "--c" && i + 1 < a.length) c = a[i + 1];
       if ((a[i] == "--to" || a[i] == "--from") && i + 1 < a.length) to = a[i + 1];
     }
-    if ((cmd != "push" && cmd != "clone") || c == "") {
+    if ((cmd != "push" && cmd != "clone" && cmd != "list") || (cmd != "list" && c == "")) {
       Sys.println("valoric push|clone --c <creation> --store <dir> [--to host:port]");
+      Sys.println("valoric list [--to host:port]");
       Sys.exit(2);
     }
     var k = to.lastIndexOf(":");
@@ -114,6 +123,7 @@ class Client {
     var call = net(host, port);
     try {
       if (cmd == "push") { push(store, c, call); Sys.println(url(host, port, c)); }
+      else if (cmd == "list") for (p in list(call)) Sys.println('${p.c} ${p.head} ${p.n}');
       else Sys.println(clone(store, c, call));
     } catch (e: Dynamic) {
       Sys.println(Std.string(e));

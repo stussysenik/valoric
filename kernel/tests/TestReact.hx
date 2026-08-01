@@ -37,6 +37,8 @@ class TestReact {
     stable();
     shape();
     rows();
+    tally();
+    collections();
     registered();
     Sys.println('TestReact: $passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);
@@ -132,10 +134,72 @@ class TestReact {
     assert(src.indexOf("r.key === item.key") >= 0, "a row path was not bound to its row");
   }
 
+  // count is wire-form and Eval computes it, so the walk must render it rather
+  // than throw: a document that pulses in the editor and crashes on export is
+  // the same document. stock.json carries the item tally beside its listing.
+  static function tally() {
+    var src = switch Parse.parseApp(sys.io.File.getContent("kernel/corpus/stock.json")) {
+      case PApp(a): Emit.app(a, new React());
+      case PRefusal(r): throw 'stock refused: ${r.render()}';
+    };
+    assert(src.indexOf("const n = items.length;") >= 0, "count did not render as the source length");
+    assert(src.indexOf("{String(n)}") >= 0, "the tally reaches no slot");
+  }
+
+  // The three collection λs, in the source that comes out. The walk composes
+  // them from the three seats a target owns, so this is the one place their JS
+  // is read: an order that is a function of the data rather than of Array.sort,
+  // a field name written as a subscript so a document string needs no identifier
+  // rule, and a predicate operand evaluated once at the call.
+  static function collections() {
+    var src = Emit.app(shop(), new React());
+    assert(src.indexOf("_x[0] - _y[0]") >= 0, "the sort breaks no tie by authored index");
+    assert(src.indexOf(": _d; }") >= 0 && src.indexOf(": -_d; }") >= 0,
+      "up and down emitted the same comparator");
+    assert(src.indexOf('_x[1]["unit price"]') >= 0 && src.indexOf(".unit") < 0,
+      "a field name that is no identifier was written as a member");
+    assert(src.indexOf("})(stock, pick)") >= 0,
+      "the predicate operand is not passed once at the call");
+    assert(line(src, "hot").indexOf("item") < 0, 'a filter names the row binding — ${line(src, "hot")}');
+    assert(line(src, "names").indexOf(".sort(") < 0, "a projection reordered its source");
+  }
+
+  static function line(src: String, id: String): String {
+    for (l in src.split("\n")) if (l.indexOf('const $id = ') >= 0) return l;
+    return "";
+  }
+
+  // A stock list ordered both ways, filtered against a state cell, and projected
+  // to one field. The price is spelled with a space on purpose: a field name is
+  // a document string, not an identifier.
+  static function shop(): App {
+    var row: Ty = TRec([{name: "key", ty: TStr}, {name: "tag", ty: TStr},
+                        {name: "unit price", ty: TInt}]);
+    return {
+      v: 0,
+      cells: [
+        {id: "stock", ty: TList(row), init: VList(row, [])},
+        {id: "pick", ty: TStr, init: VStr("hat")},
+        {id: "up", ty: TList(row), from: XFn(FSort("unit price", Up), XCell("stock"))},
+        {id: "dn", ty: TList(row), from: XFn(FSort("unit price", Down), XCell("stock"))},
+        {id: "hot", ty: TList(row),
+         from: XFn(FFilter({field: "tag", to: XCell("pick")}), XCell("stock"))},
+        {id: "names", ty: TList(TStr), from: XFn(FProject("tag"), XCell("hot"))}
+      ],
+      edges: [],
+      root: {
+        id: "page",
+        k: NStack(DV, Within, [
+          {id: "rep", pos: "a0", k: NEach("names", [{id: "one", pos: "a0", k: NText("")}])}
+        ])
+      }
+    };
+  }
+
   // A target is an entry: the registry answers for it by name, and the walk that
   // produced the source above holds no branch on which target it was.
   static function registered() {
-    var t = kernel.emit.Target.find("react");
+    var t = kernel.emit.Registry.find("react");
     assert(t != null, "the registry does not hold react");
     assert(t != null && t.ext() == ".jsx", "react emits the wrong extension");
   }

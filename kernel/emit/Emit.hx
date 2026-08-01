@@ -70,11 +70,15 @@ class Emit {
     return true;
   }
 
+  // Ir.exprCells, which is the same read: a predicate is the one λ payload that
+  // is itself an expression, so the value it names is a dependency of the cell
+  // holding the filter. Missing it emits a use above its declaration.
   static function reads(x: Expr): Array<CellId> {
     return switch x {
       case XLit(_) | XField(_): [];
       case XCell(c): [c];
       case XBin(_, l, r): reads(l).concat(reads(r));
+      case XFn(FFilter(p), of): reads(of).concat(reads(p.to));
       case XFn(_, of): reads(of);
     }
   }
@@ -106,27 +110,27 @@ class Emit {
                        t: Target): String {
     return switch k {
       case NText(content):
-        t.text(content, bound.get(seat(id, SText)), st);
+        t.text(id, content, bound.get(seat(id, SText)), st);
       case NStack(dir, gap, kids):
-        t.stack(dir, gap, walk(kids, bound, handlers, tys, row, t), st);
+        t.stack(id, dir, gap, walk(kids, bound, handlers, tys, row, t), st);
       case NGrid(cols, gap, kids):
-        t.grid(cols, gap, walk(kids, bound, handlers, tys, row, t), st);
+        t.grid(id, cols, gap, walk(kids, bound, handlers, tys, row, t), st);
       case NEach(src, kids):
-        t.each(t.read(src), walk(kids, bound, handlers, tys, true, t), st);
+        t.each(id, t.read(src), walk(kids, bound, handlers, tys, true, t), st);
       case NScreen(at, kids):
-        t.screen(at, [
+        t.screen(id, at, [
           for (kid in ordered(kids))
             {name: (kid.id : String),
              body: node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)}
         ], st);
       case NImg(src, alt):
-        t.img(src, alt, st);
+        t.img(id, src, alt, st);
       case NInput(cell, placeholder):
-        t.input(cell, placeholder, st);
+        t.input(id, cell, placeholder, st);
       case NButton(label, act):
         var on = handlerName(id);
         handlers.push(t.handler(on, action(act, tys, t), row));
-        t.button(label, bound.get(seat(id, SLabel)), on, row, st);
+        t.button(id, label, bound.get(seat(id, SLabel)), on, row, st);
     }
   }
 
@@ -206,6 +210,10 @@ class Emit {
       case XCell(c): t.read(c);
       case XField(name): t.field(name);
       case XBin(op, l, r): bin(op, expr(l, t), expr(r, t), divisor(r));
+      // Ir.eval's own division: a filter is the one λ whose payload is an
+      // expression, so it is rendered in the caller's environment rather than
+      // handed to lam, which sees a single operand. Every other λ composes.
+      case XFn(FFilter(p), of): keep(p, expr(of, t), expr(p.to, t));
       case XFn(f, of): lam(f, expr(of, t));
     }
   }
@@ -246,18 +254,85 @@ class Emit {
   // accepted forms are wider than the kernel's — one optional sign, digits,
   // nothing else, every other string zero.
   //
-  // The collection λs carry payloads, have no wire spelling, and gate 2 refuses
-  // every edge that could reach one, so no parsed document holds one. Rendering
-  // them would be output no test can produce. The throw is Ir.apply's own line,
-  // one layer out.
+  // count is wire-form (Ir.fns, readFn, the golem grammar) and Ir.apply computes
+  // it, so a document can and does hold one: it renders as the source's length,
+  // which is the item tally on every JS target because a list is an array in all
+  // of them.
+  //
+  // The collection λs carry a payload and reach a derived cell from a built
+  // document, so they render here too. A filter never arrives: its payload is an
+  // expression, so expr() renders it one branch above, and the only path left to
+  // this seat is an edge — where a list cannot stand, which is Ir.apply's own
+  // refusal one layer out.
   static function lam(f: Fn, of: String): String {
     return switch f {
       case FIdStr: of;
       case FUpper: '$of.toUpperCase()';
       case FShowInt | FShowBool: 'String($of)';
       case FReadInt: '(/^-?[0-9]+$/.test($of) ? parseInt($of, 10) : 0)';
-      case FCount | FProject(_) | FSort(_, _) | FFilter(_):
-        throw 'gate 2 admitted ${Ir.fnName(f)} into an emitted expression';
+      case FCount: '$of.length';
+      // One output per input, source order kept — Ir.apply's line. Ir reads an
+      // absent field as the field type's zero; an emitted record carries every
+      // declared field, because a row is written whole in the element type's
+      // field order and a literal writes every key, so the access is total
+      // without the type the walk does not carry here (NOTES, task 9).
+      case FProject(field): '$of.map(function (_v) { return ${at("_v", field)}; })';
+      case FSort(field, dir): order(of, field, dir);
+      case FFilter(_):
+        throw 'gate 2 admitted ${Ir.fnName(f)} into a slot';
     }
+  }
+
+  // A field of a record, addressed the way every JS target spells one: the name
+  // is a document string, so it is written as a subscript rather than as a
+  // member, and no identifier rule enters. haxe.Json.stringify is the escape
+  // the targets already use, and JSON string syntax is a subset of JS.
+  static inline function at(v: String, field: String): String {
+    return v + "[" + haxe.Json.stringify(field) + "]";
+  }
+
+  // Ir.sortItems projected into JS, comparator included. The order must be a
+  // function of the data and not of the host's Array.sort: the seats carry their
+  // authored index, cmpVal's constructor rank orders values whose shapes differ,
+  // and the index breaks every tie — so no two seats ever compare 0 and the
+  // permutation is the same whichever algorithm the runtime is on.
+  //
+  // The rank is read off the JS value because the type is erased in the output:
+  // absent 0, bool 1, int 2, str 3, list 4, record 5, which is Ir.valRank. A JS
+  // string comparison is code-unit lexicographic with the shorter prefix first,
+  // which is Canonical.compareUtf8's own loop.
+  static function order(of: String, field: String, dir: Ord): String {
+    var rank = 'function _k(_v) { return _v === undefined ? 0 : typeof _v === "boolean" ? 1'
+      + ' : typeof _v === "number" ? 2 : typeof _v === "string" ? 3 : Array.isArray(_v) ? 4 : 5; }';
+    var cmp = 'function _c(_x, _y) { var _a = _k(_x), _b = _k(_y);'
+      + ' if (_a !== _b) return _a < _b ? -1 : 1;'
+      + ' if (_a === 1) return _x === _y ? 0 : (_x ? 1 : -1);'
+      + ' if (_a === 2 || _a === 3) return _x < _y ? -1 : (_x > _y ? 1 : 0);'
+      + ' return 0; }';
+    var by = 'function (_x, _y) { var _d = _c(' + at("_x[1]", field) + ', ' + at("_y[1]", field) + ');'
+      + ' return _d === 0 ? _x[0] - _y[0] : ' + (dir == Up ? "_d" : "-_d") + '; }';
+    return '(function (_l) { $rank $cmp'
+      + ' return _l.map(function (_v, _i) { return [_i, _v]; }).sort($by)'
+      + '.map(function (_s) { return _s[1]; }); })($of)';
+  }
+
+  // Ir.keepItems, with the predicate's operand evaluated once at the call and
+  // an absent field never matching. Equality is Ir.eqVal: identity for a scalar,
+  // structure for a composite — a record is an object in every JS target, and
+  // `===` on two objects is reference identity, which would answer an empty
+  // list for every composite field rather than refusing.
+  static function keep(p: Pred, of: String, to: String): String {
+    var eq = 'function _e(_x, _y) { if (_x === _y) return true;'
+      + ' if (Array.isArray(_x)) { if (!Array.isArray(_y) || _x.length !== _y.length) return false;'
+      + ' for (var _i = 0; _i < _x.length; _i++) if (!_e(_x[_i], _y[_i])) return false; return true; }'
+      + ' if (_x !== null && typeof _x === "object") {'
+      + ' if (_y === null || typeof _y !== "object" || Array.isArray(_y)) return false;'
+      + ' var _n = Object.keys(_x); if (_n.length !== Object.keys(_y).length) return false;'
+      + ' for (var _j = 0; _j < _n.length; _j++) if (!_e(_x[_n[_j]], _y[_n[_j]])) return false;'
+      + ' return true; } return false; }';
+    var got = at("_v", p.field);
+    return '(function (_l, _t) { $eq'
+      + ' return _l.filter(function (_v) { return $got !== undefined && _e($got, _t); });'
+      + ' })($of, $to)';
   }
 }

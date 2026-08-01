@@ -10,7 +10,12 @@ PASS=1
 
 echo "--- kernel tests ---"
 for t in TestScale TestParse TestSer TestIr; do
-  if haxe -cp kernel --main tests.$t --interp 2>&1 | tail -1; then
+  # The exit code is the test binary's, never the pipe's: a piped `tail`
+  # returns 0 over a crashed run, which read as PASS over a throw.
+  out=$(haxe -cp kernel --main tests.$t --interp 2>&1) && rc=0 || rc=1
+  echo "$out" | tail -1
+  if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qE '(^| )0 failed'; then rc=1; fi
+  if [ "$rc" -eq 0 ]; then
     echo "PASS: $t"
   else
     echo "FAIL: $t"
@@ -86,7 +91,7 @@ for f in ds/modes/*.json; do
   name=$(basename "$f" .json)
   content=$(cat "$f")
   nc=false
-  for g in type stroke radius elevation measure track weight align family; do
+  for g in type stroke radius elevation measure track weight align family space motion; do
     if echo "$content" | grep -q "\"$g\""; then nc=true; break; fi
   done
   if $nc; then
@@ -96,6 +101,43 @@ for f in ds/modes/*.json; do
     PASS=0
   fi
 done
+echo
+
+echo "--- the display register stays out of chrome ---"
+# Ts5..Ts7 are editorial sizes. Chrome is 11/12/14, so a chrome source naming
+# a display step is the Face Law split failing as a compile-time fact.
+CHROME_DIR=${CHROME_DIR:-ui}
+if hits=$(grep -rn -E '\bTs[567]\b' "$CHROME_DIR" --include='*.hx' 2>/dev/null); then
+  echo "FAIL: a display step is set in $CHROME_DIR; the chrome register is _2 _1 0 1 2 mono_2 mono_1 mono0"
+  echo "$hits" | head -5
+  PASS=0
+else
+  echo "PASS: no display step in $CHROME_DIR"
+fi
+echo
+
+echo "--- ds/themes/ retirement ---"
+# Derived, never asserted in prose: the leg greps for what still reads the
+# directory, so it flips to PASS the session the last reader goes — nobody has
+# to remember to edit a sentence here.
+if [ ! -d ds/themes ]; then
+  echo "PASS: ds/themes/ retired"
+else
+  READERS=$(grep -rl "ds/themes" --include='*.hx' --include='*.sh' \
+    ds golem kernel mac sync tasks ui 2>/dev/null | grep -v '^kernel/verify_range.sh$' || true)
+  if [ -n "$READERS" ]; then
+    echo "NOT PROVEN: ds/themes/ retired — still read by (range task 6, second clause):"
+    echo "$READERS" | sed 's/^/            /'
+  else
+    echo "NOT PROVEN: ds/themes/ retired — no source reads it; the directory is removable"
+  fi
+fi
+echo
+
+echo "=== NOT PROVEN gates ==="
+echo "NOT PROVEN: a mode pack's look — the gate reads that a pack is total over the"
+echo "            base groups and varies a non-colour one; whether the four modes read"
+echo "            as four designs is an owner review verdict on a served page."
 echo
 
 if [ "$PASS" -eq 1 ]; then

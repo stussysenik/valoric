@@ -83,3 +83,95 @@ root gate once at the end. Recorded in `CLAUDE.md` under "Testing Cadence".
   gate 2 like any other bytes. Recommend splitting the park: `studio` stays
   gated, `golem` does not. The GLM key is already in `.env.local`. Claude's
   confidence the split is correct: 0.85. User's call — it is a park the user set.
+
+## Task 5 — chrome-neutrality leg landed (batch 9, seat C, 2026-08-01)
+
+`ui/verify_canvas.sh` now carries a `chrome neutrality` leg, placed with the
+token-law block because it is the same class of check: a grep over source for a
+vocabulary that does not belong there. Re-derived from `ds/lint.sh` leg (d)
+(`colour groups in a mode pack`), which refuses a colour group name in
+`ds/modes/*.json` for the same reason at the file grain — one mechanism, two
+renderings, not a second invention.
+
+```
+TONED=$(grep -rnE '\bP(Ink|Paper|Blue|Amber|Green|Red)\b' ui --include='*.hx' | grep -vE '^[^:]+:[0-9]+: *//' || true)
+```
+
+The six toned constructors of `Scale.Paint` are the whole non-`PRole` surface,
+so the enum's own member list is the leg's list. Scoped to `*.hx` — the gate
+script lives in `ui/` and names all six itself. Comments may name a tone; the
+exclusion is the one the no-stack leg already uses.
+
+**State of the tree it was written against:** `ui/` names no `Paint` at all
+today — chrome reaches colour through `ColorRole` in `ui/Backend.hx` (7
+references). So the leg is green by construction and its job is to keep it
+that way, which is why the red proof below matters more than the green one.
+
+**Red/green, both watched print.** Violation planted in a scratch copy at
+`/private/tmp/.../scratchpad/t2/ui/`, never in a tracked file — six seats share
+this working tree.
+
+Red — one chrome panel painted `PBlue(Bl40)` (the task's own scenario):
+
+```
+--- chrome neutrality (ui/ names no toned paint) ---
+FAIL: ui/ names a toned paint; chrome marks state with a role, a creation wears a tone
+.../t2/ui/Backend.hx:356:  static var panelFill = PBlue(Bl40);
+```
+
+Green — violation removed, a comment naming `PBlue(Bl40)` left behind, proving
+the comment exclusion does not swallow real code and does not fire on prose:
+
+```
+--- chrome neutrality (ui/ names no toned paint) ---
+PASS: every paint named in ui/ is a PRole — the chrome is achromatic
+```
+
+Green on the live tree, run verbatim as extracted from the gate file:
+
+```
+--- chrome neutrality (ui/ names no toned paint) ---
+PASS: every paint named in ui/ is a PRole — the chrome is achromatic
+```
+
+**Task 5 ticked. Task 7 (the root gate) is not, and was not attempted** — see
+the blocker below.
+
+## Task 7 — still NOT ticked, and this time the reason is the gate itself (batch 14, seat C, 2026-08-01)
+
+Task 7's Gate line names root `verify.sh`. This seat's contract forbids
+running it — it launches `Valoric.app` on the owner's screen and is the
+user's instrument — so the task stays unticked and the tick is not
+mine to make. What was run instead, as the palette's subsystem evidence:
+
+- `bash ds/verify_ds.sh` → **exit 0, ALL GATES PASSED** (token-law, tone
+  tables, lint) — the palette change's design-system half.
+- `bash tasks/verify_layout.sh` → exit 1, but every FAIL names paths outside
+  this change (`backend/`, `run/`, `MUST.md`, `exe.sh` at the root, plus a
+  stray untracked `--class-path/` directory created 2026-08-01 01:32 by a
+  stray haxe output — proven pre-existing: the same 4 FAILs at HEAD in a
+  throwaway worktree). Not palette's red; reported, not debugged.
+- `bash sync/verify_ship.sh` → **exit 0, 36 PASS / 0 FAIL** (the steel
+  thread the demo's "the URL serves" runs on).
+
+The `NOT PROVEN:` line for visual judgment still stands — whether
+`kernel/corpus/tracker.json` reads as an app a person would want is the
+user's live review, and no gate may take it. Remaining for whoever holds
+the root gate: run `verify.sh`, paste the output here, tick 7.
+
+
+**Blocker, and it is the gate's own correct refusal.** `ui/verify_canvas.sh`
+exits 1 at line 11 for the whole of this session:
+
+```
+REFUSED: the review port 8011 is bound — the gate waits for the review to end
+```
+
+The user's review server (`python3`, PID 70590) is live on 8011 and `bin/canvas.js`
+is the artifact under their eyes. Overriding `REVIEW_PORT` would rebuild it
+mid-review, which is the exact thing that refusal exists to prevent, so the full
+gate was never run and its baseline is `exit 1, 0 PASS, 0 FAIL` — identical
+before and after this change. The new legs were proven by extracting the two
+sections verbatim from the gate file and sourcing them with the gate's own `RES`
+and `PASS` variables. Whoever runs the full gate next runs it after the review
+ends; nothing here is waiting on code.

@@ -1,14 +1,59 @@
 package ui;
 
-import js.Browser;
+import kernel.canonical.JsonValue;
 import kernel.ir.Ir;
 import kernel.ir.Parse;
+import kernel.ir.Ser;
 
-// Entry point. The golden document ships inside the bundle as compile-time
-// resource bytes and still runs through the kernel's own two gates — the
-// workbench trusts nothing it did not parse. No fetch sits inside the
-// measured first-render window: load start is the resource read.
+#if js
+import js.Browser;
+#end
+
+// Entry point. The document is the ledger's, never a fixture: what the last
+// session left is what opens, and a ledger holding none opens the empty
+// document. Every path runs through the kernel's own two gates — the workbench
+// trusts nothing it did not parse — and no fetch sits inside the measured
+// first-render window, since the bytes are already on the machine.
+//
+// Everything a window is not needed for stands above the `#if js` boundary, so
+// the document source is provable under `--interp`.
 class Main {
+  // The ledger's slot on this machine. One key: the document at the head.
+  public static inline var KEY = "vlr.doc";
+
+  // A document has a name before it has anything else, and nothing carries one
+  // yet — naming and switching documents is `studio`. One noun until then.
+  public static inline var UNTITLED = "Untitled";
+
+  // The document the ledger holds. Absent bytes open the empty document; bytes
+  // the grammar refuses come back as the refusal, so a ledger that disagrees
+  // with the kernel reaches the surface instead of drawing.
+  public static function open(bytes: Null<String>): Parsed {
+    return Parse.parseApp(bytes == null || bytes == "" ? Ser.serializeApp(empty()) : bytes);
+  }
+
+  // Nothing placed: one root frame, no cells, no edges. It is serialized and
+  // read back by `open` rather than handed over as a value, so the document the
+  // page starts from has been through the same gates as one off the ledger.
+  public static function empty(): App {
+    return ({v: 0, cells: [], edges: [],
+             root: ({id: "root", k: NStack(DV, Within, [])} : Node)} : App);
+  }
+
+  // The bytes to store, read off the ledger's folded state — the same string
+  // the ledger already holds, so storage is a rendering of it and not a second
+  // copy of the document.
+  public static function head(state: Null<JsonValue>): Null<String> {
+    if (state == null || state.kind != JObject) return null;
+    var a = state.oval.get("app");
+    return (a != null && a.kind == JString) ? a.sval : null;
+  }
+
+  public static function name(): String {
+    return UNTITLED;
+  }
+
+  #if js
   static function main() {
     var t0 = Browser.window.performance.now();
 
@@ -19,14 +64,24 @@ class Main {
       Browser.document.getElementById("errs").textContent = Std.string(errs);
     });
 
-    var params = new Map<String, String>();
-    var q = Browser.window.location.search;
-    if (q.length > 1) for (p in q.substr(1).split("&")) {
-      var kv = p.split("=");
-      if (kv.length == 2) params.set(kv[0], kv[1]);
+    #if editharness
+    // The falsifier's session runs instead of the page: it carries its own
+    // document, so nothing here decides what is measured.
+    HarnessEdit.run(t0);
+    #else
+    // A corpus document can be opened by name for a review; the ledger is the
+    // default and the only thing a person's own work is ever read from.
+    var src = pick("doc");
+    var name = UNTITLED;
+    var bytes = null;
+    if (src != null) {
+      bytes = haxe.Resource.getString(src);
+      name = cap(src);
+    } else {
+      bytes = load();
     }
-    var src = params.exists("doc") && params.get("doc") == "clock" ? "clock" : "counter";
-    switch Parse.parseApp(haxe.Resource.getString(src)) {
+
+    switch open(bytes) {
       case PApp(app):
         #if slowrender
         // Gate instrumentation: a build that deliberately blows the 100ms
@@ -34,7 +89,8 @@ class Main {
         // having accepted one.
         while (Browser.window.performance.now() - t0 < 150) {}
         #end
-        Shell.mount(app, title(src), t0);
+        keep();
+        Shell.mount(app, name, t0);
       case PRefusal(r):
         // refusal surface: inline, plain language, never the word "error"
         var box = Browser.document.getElementById("wb");
@@ -44,13 +100,55 @@ class Main {
         p.textContent = "This document was refused before it could be drawn — " + r.render();
         box.appendChild(p);
     }
+    #end
   }
 
-  // An app has a name before it has anything else. Until documents carry one,
-  // the resource it came from is its name — derived, never invented.
-  static function title(path: String): String {
-    var file = path.split("/").pop();
-    var stem = file.split(".")[0];
-    return stem.charAt(0).toUpperCase() + stem.substr(1);
+  // The corpus documents this page may be pointed at by hand. A closed list:
+  // a query string cannot name a resource that is not on it.
+  static function pick(key: String): Null<String> {
+    var q = Browser.window.location.search;
+    if (q.length <= 1) return null;
+    for (p in q.substr(1).split("&")) {
+      var kv = p.split("=");
+      if (kv.length == 2 && kv[0] == key && kv[1] == "clock") return kv[1];
+    }
+    return null;
   }
+
+  static function cap(s: String): String {
+    return s.charAt(0).toUpperCase() + s.substr(1);
+  }
+
+  // Storage is a machine the page does not own: a browser with it turned off
+  // is a session that starts empty, not a page that throws.
+  static function load(): Null<String> {
+    try {
+      return Browser.window.localStorage.getItem(KEY);
+    } catch (e: Dynamic) return null;
+  }
+
+  // The ledger is written when the page goes away, which is the reload the
+  // work has to survive. It reads the head the ledger folded rather than the
+  // document on screen, so what is stored is what was committed.
+  //
+  // The read reaches into the shell because the shell holds the ledger and has
+  // no seam that offers it. Reading is not a second source — the bytes are the
+  // fold's own — but the write belongs beside `Doc.step`, and moves there the
+  // moment that file is free to take one line.
+  @:access(ui.Shell)
+  static function keep(): Void {
+    var write = function(_) {
+      var h = Shell.hist;
+      var b = h == null ? null : head(h.cur);
+      if (b == null) return;
+      try {
+        Browser.window.localStorage.setItem(KEY, b);
+      } catch (e: Dynamic) {}
+    };
+    Browser.window.addEventListener("pagehide", write);
+    Browser.window.addEventListener("visibilitychange", function(e) {
+      if (Browser.document.visibilityState == HIDDEN) write(e);
+    });
+  }
+  #end
 }

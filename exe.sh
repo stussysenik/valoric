@@ -23,6 +23,7 @@ echo -n "◆ building workbench... "
 haxe --resource "$ROOT/ds/tokens.json@tokens" \
      --resource "$ROOT/kernel/tests/golden/counter.json@counter" \
      --resource "$ROOT/kernel/corpus/clock.json@clock" \
+     --resource "$ROOT/kernel/corpus/menu.json@menu" \
      --main ui.Main --js "$ROOT/bin/canvas.js" -cp "$ROOT/ui" -cp "$ROOT/kernel" -cp "$ROOT/ds" 2>&1
 echo "done"
 

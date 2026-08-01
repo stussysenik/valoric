@@ -93,8 +93,8 @@ class Web {
     var own = Scale.cssOf(st);
     var all = lead == null || lead == "" ? own : (own == "" ? lead : '$lead;$own');
     // A measure is a column, and a column sits in its page: max-width alone
-    // flushes it to the start. Site.style holds the same line; task 8 folds the
-    // served page onto this registry and the two become one.
+    // flushes it to the start. React.paint still holds its own copy; folding it
+    // onto this pack is where the two become one (NOTES, task 5).
     switch st.measure {
       case Some(MeFull) | None:
       case Some(_): all = all == "" ? "margin-inline:auto" : '$all;margin-inline:auto';

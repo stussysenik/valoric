@@ -9,6 +9,17 @@ echo "=== ds/lint.sh ==="
 DIRS="${LINT_DIRS:-src web ui}"
 SKIP="${LINT_SKIP-*/tests/fixtures/*}"
 
+# Where the mode packs live. MODE_DIR overrides so this check can be shown to
+# fail against a doctored copy without editing a shipped pack.
+MODE_DIR="${MODE_DIR:-ds/modes}"
+
+# The colour groups of ds/tokens.json. A mode is a token pack that varies the
+# non-colour axes — type, stroke, radius, elevation, space, motion, measure,
+# track, weight — so naming one of these is the Palette law failing at the
+# grain of one file: surfaces stay achromatic and the four crayons only mark
+# state, which a pack that remaps a ramp overrides wholesale.
+COLOUR_GROUPS="amber blue green ink paper red semantic focus-ring grid-dot"
+
 FILES() {
   if [ -n "$SKIP" ]; then
     find "$1" -type f -not -path "$SKIP"
@@ -39,6 +50,19 @@ PREPARE() {
       done || true
     done
   done
+
+  echo
+  echo "--- (d) colour groups in a mode pack ---"
+  if [ -d "$MODE_DIR" ]; then
+    for f in "$MODE_DIR"/*.json; do
+      [ -f "$f" ] || continue
+      for g in $COLOUR_GROUPS; do
+        if grep -q "\"$g\"[[:space:]]*:" "$f"; then
+          echo "$f:1: colour group \"$g\" in a mode pack"
+        fi
+      done
+    done
+  fi
 
   echo
   echo "--- (b) px value check ---"

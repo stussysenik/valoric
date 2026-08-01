@@ -68,8 +68,10 @@ class TestHttp {
     assert(Http.route("POST", "/v0/golem").match(Golem(false)), "the relay");
     assert(Http.route("OPTIONS", "/v0/golem").match(Golem(true)), "the relay preflight");
     assert(Http.route("OPTIONS", "/v0/send") == null, "preflight outside the relay route");
-    assert(Http.notFound().body.toString() == "POST /v0/offer\nPOST /v0/send\nGET /v0/pull/<c>\nGET /v0/boundary\nGET /c/<c>\nPOST /v0/golem",
-           "404 body is exactly the six pairs");
+    assert(Http.route("GET", "/v0/projects").match(Projects), "the project index");
+    assert(Http.route("POST", "/v0/projects") == null, "the index is read-only");
+    assert(Http.notFound().body.toString() == "POST /v0/offer\nPOST /v0/send\nGET /v0/pull/<c>\nGET /v0/boundary\nGET /v0/projects\nGET /c/<c>\nPOST /v0/golem",
+           "404 body is exactly the seven pairs");
 
     trace("=== response bytes are exact ===");
     assert(new Res(200, Bytes.ofString("hello"), "text/html; charset=utf-8").bytes().toString()

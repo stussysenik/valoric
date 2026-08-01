@@ -1,10 +1,10 @@
 package kernel.eval;
 
+import kernel.emit.Emit;
+import kernel.emit.targets.Html;
 import kernel.eval.Eval.Rt;
 import kernel.ir.Ir;
 import kernel.ir.Ser;
-import kernel.scale.Scale;
-import kernel.scale.Scale.Style;
 
 // Language pack: the code and writing direction the document is served in, and
 // the strings that stand in for its authored text, keyed by node id. A node the
@@ -114,6 +114,12 @@ class Site {
     }
   }
 
+  static function ordered(kids: Array<ChildEntry>): Array<ChildEntry> {
+    var sorted = kids.copy();
+    sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+    return sorted;
+  }
+
   // The screen a button navigates to, or null when it is not navigation.
   static function navTo(act: ActionData, nav: Map<String, Bool>): Null<String> {
     return switch act {
@@ -131,6 +137,11 @@ class Site {
     // asks; the resource decides — so `runtime` never draws a control the
     // page cannot animate.
     var run = runtime && live();
+    // One walk, not two: the runtime folds back into a document and the same
+    // Emit walk every stack goes through renders it. What stays here is the
+    // envelope — the sheet needs the token pack, which no target is handed.
+    var folded = Eval.fold(rt, lang.txt);
+    var page = Emit.app(folded, new Html(run, strs(rt)));
     var b = new StringBuf();
     b.add('<!doctype html>\n<html lang="');
     b.add(esc(lang.code));
@@ -141,14 +152,13 @@ class Site {
     b.add('">\n<meta charset="utf-8">\n');
     b.add(VIEWPORT);
     b.add('<title>');
-    b.add(esc(title(rt, lang)));
+    b.add(esc(title(folded)));
     b.add('</title>\n<style>\n');
     b.add(css(look));
     b.add(frame());
     if (run) b.add(runtimeCss());
     b.add('</style>\n<body>\n');
-    b.add(node(rt, rt.app.root.k, rt.app.root.id, rt.app.root.style, lang, null, 0,
-               routers(rt.app), run));
+    b.add(page);
     if (run) {
       b.add(STATUS);
       b.add('<script>\n');
@@ -185,185 +195,23 @@ class Site {
   }
 
   // A document is named by the string its first text node carries: the page
-  // takes its title from the page, never from a field the IR does not have.
-  static function title(rt: Rt, lang: Lang): String {
-    var found = firstText(rt, rt.app.root.k, rt.app.root.id, lang);
+  // takes its title from the page, never from a field the IR does not have. The
+  // read is over the folded document, so a repeater's title is its first row's
+  // resolved text rather than the template's authored string.
+  static function title(folded: App): String {
+    var found = Ir.firstText(folded.root.k);
     return found == null ? "" : found;
   }
 
-  static function firstText(rt: Rt, k: NodeKind, id: NodeId, lang: Lang): Null<String> {
-    return switch k {
-      case NText(_): text(rt, id, lang, null);
-      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids): {
-        var sorted = kids.copy();
-        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
-        for (kid in sorted) {
-          var t = firstText(rt, kid.k, kid.id, lang);
-          if (t != null && t != "") return t;
-        }
-        null;
-      }
-      case NScreen(at, kids): {
-        var only = Eval.shownKid(rt, at, kids);
-        only == null ? null : firstText(rt, only.k, only.id, lang);
-      }
-      case NButton(_, _) | NInput(_, _) | NImg(_, _): null;
+  // The strings the runtime holds, for the inputs a live page draws. A cell that
+  // is not a string has no value attribute, which is Eval's own answer.
+  static function strs(rt: Rt): Map<String, String> {
+    var out = new Map<String, String>();
+    for (c in rt.cells.keys()) switch rt.cells.get(c) {
+      case VStr(s): out.set(c, s);
+      case _:
     }
-  }
-
-  // One element per node. Indentation is the tree's depth so a served page
-  // reads as the document it came from. When `runtime` is true the controls
-  // are drawn too; the element id is the node id the evaluator addresses, so
-  // identity has one home on the page rather than an attribute beside it.
-  static function node(rt: Rt, k: NodeKind, id: NodeId, st: Style, lang: Lang,
-                       item: Null<Val>, d: Int, nav: Map<String, Bool>,
-                       runtime: Bool = false): String {
-    var pad = ind(d);
-    // An id is unique in the document, so a repeated row scopes every node it
-    // renders — not only the one the repeater names. The authored id still
-    // addresses the edge and the language pack; only the element carries the
-    // scoped one.
-    var eid = esc(item == null ? id : scoped(id, item));
-    return switch k {
-      case NText(_): {
-        var body = esc(text(rt, id, lang, item));
-        '$pad<p id="$eid"${style(st)}>$body</p>\n';
-      }
-      case NStack(dir, gap, kids): {
-        var b = new StringBuf();
-        b.add('$pad<div id="$eid"${style(st, flex(dir, gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, nav, runtime));
-        b.add('$pad</div>\n');
-        b.toString();
-      }
-      case NEach(src, kids): {
-        var b = new StringBuf();
-        b.add('$pad<div id="$eid"${style(st, flex(DV, Within))}>\n');
-        for (row in items(rt, src)) {
-          for (kid in ordered(kids))
-            b.add(node(rt, kid.k, kid.id, kid.style, lang, row, d + 1, nav, runtime));
-        }
-        b.add('$pad</div>\n');
-        b.toString();
-      }
-      case NGrid(cols, gap, kids): {
-        var b = new StringBuf();
-        b.add('$pad<div id="$eid" class="g${Ir.colsName(cols)}"${style(st, grid(gap))}>\n');
-        for (kid in ordered(kids)) b.add(node(rt, kid.k, kid.id, kid.style, lang, item, d + 1, nav, runtime));
-        b.add('$pad</div>\n');
-        b.toString();
-      }
-      case NImg(src, alt): {
-        var a = lang.txt.exists(id) ? lang.txt.get(id) : alt;
-        '$pad<img id="$eid" src="${esc(src)}" alt="${esc(a)}"${style(st)}>\n';
-      }
-      case NScreen(_, kids) if (Eval.shownKid(rt, atOf(k), kids) != null): {
-        var only = Eval.shownKid(rt, atOf(k), kids);
-        var b = new StringBuf();
-        b.add('$pad<div id="$eid"${style(st, flex(DV, Within))}>\n');
-        b.add(node(rt, only.k, only.id, only.style, lang, item, d + 1, nav, runtime));
-        b.add('$pad</div>\n');
-        b.toString();
-      }
-      // A navigation is a link between the pages the screens were emitted as,
-      // so a served multi-screen app navigates with no script. A runtime page
-      // switches the screen in place, so it keeps the button.
-      case NButton(_, act) if (!runtime && navTo(act, nav) != null): {
-        var body = esc(label(rt, id, lang, item));
-        '$pad<a id="$eid" href="${esc(navTo(act, nav))}.html"${style(st)}>$body</a>\n';
-      }
-      case NButton(_, _): {
-        if (!runtime) return "";
-        var body = esc(label(rt, id, lang, item));
-        '$pad<button id="$eid"${style(st)}>$body</button>\n';
-      }
-      case NInput(cell, placeholder): {
-        if (!runtime) return "";
-        var v = Eval.cellVal(rt, cell);
-        var val = v != null ? switch v { case VStr(s): esc(s); case _: ""; } : "";
-        '$pad<input id="$eid" placeholder="${esc(placeholder)}" value="$val"${style(st)}>\n';
-      }
-      // check() refuses a screen with no opened kid before html() is reached.
-      case NScreen(_, _): "";
-    }
-  }
-
-  static function atOf(k: NodeKind): CellId {
-    return switch k { case NScreen(at, _): at; case _: ""; };
-  }
-
-  static function scoped(id: NodeId, item: Val): NodeId {
-    return switch Ir.resolve(item, [PField("key")]) {
-      case VStr(k): Ir.scopeId(id, k);
-      case _: id;
-    }
-  }
-
-  static function items(rt: Rt, src: CellId): Array<Val> {
-    return switch rt.cells.get(src) { case VList(_, its): its; case _: []; };
-  }
-
-  static function ordered(kids: Array<ChildEntry>): Array<ChildEntry> {
-    var sorted = kids.copy();
-    sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
-    return sorted;
-  }
-
-  // The string a text node shows: the language pack's, or the one the
-  // evaluated document holds. A repeated row reads its field first — the
-  // pack keys the authored node, and a row's text is data, not chrome.
-  static function text(rt: Rt, id: NodeId, lang: Lang, item: Null<Val>): String {
-    var live = Eval.fieldSlot(rt, id, SText, item);
-    if (live != null) return live;
-    if (lang.txt.exists(id)) return lang.txt.get(id);
-    var held = rt.slots.get(Eval.seat(id, SText));
-    return held == null ? "" : held;
-  }
-
-
-  // A link carries the button's label, which sits in its own slot.
-  static function label(rt: Rt, id: NodeId, lang: Lang, item: Null<Val>): String {
-    var live = Eval.fieldSlot(rt, id, SLabel, item);
-    if (live != null) return live;
-    if (lang.txt.exists(id)) return lang.txt.get(id);
-    var held = rt.slots.get(Eval.seat(id, SLabel));
-    return held == null ? "" : held;
-  }
-
-  // A row wraps. Side by side is the author's intent while the width holds;
-  // past it the alternative is a page that scrolls sideways, which no
-  // document intends. A pair that fits never reaches the second line.
-  static function flex(dir: Dir, gap: SpaceRank): String {
-    var d = dir == DH ? "row;flex-wrap:wrap" : "column";
-    return 'display:flex;flex-direction:$d;gap:var(--space-${Ir.rankName(gap)})';
-  }
-
-  // The column count rides on the class, not on the declaration: an inline
-  // grid-template-columns outranks every rule, so a page carrying one could
-  // not narrow. Gap stays inline — it is spacing, and spacing does not
-  // collapse.
-  static function grid(gap: SpaceRank): String {
-    return 'gap:var(--space-${Ir.rankName(gap)})';
-  }
-
-  static function style(st: Style, ?lead: String): String {
-    var own = Scale.cssOf(st);
-    var all = lead == null ? own : (own == "" ? lead : '$lead;$own');
-    // A measure is a column, and a column sits in its page. `max-width` on
-    // its own flushes the box to the start, which reads as a centred
-    // paragraph pinned to the left edge — the defect the Align enum's own
-    // comment names, in the other axis.
-    switch st.measure {
-      case Some(MeFull) | None:
-      case Some(_): all = all == "" ? "margin-inline:auto" : '$all;margin-inline:auto';
-    }
-    return all == "" ? "" : ' style="${esc(all)}"';
-  }
-
-  static function ind(d: Int): String {
-    var b = new StringBuf();
-    for (_ in 0...d) b.add("  ");
-    return b.toString();
+    return out;
   }
 
   // Text and attribute values go through one escape. The page never

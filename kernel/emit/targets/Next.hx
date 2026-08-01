@@ -99,21 +99,21 @@ class Next implements Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String
-    return r.stack(dir, gap, kids, st);
-  public function text(content: String, bound: Null<String>, st: Style): String
-    return r.text(content, bound, st);
-  public function button(label: String, bound: Null<String>, on: String, row: Bool, st: Style): String
-    return r.button(label, bound, on, row, st);
-  public function input(cell: CellId, placeholder: String, st: Style): String
-    return r.input(cell, placeholder, st);
-  public function each(src: String, kids: Array<String>, st: Style): String
-    return r.each(src, kids, st);
-  public function img(src: String, alt: String, st: Style): String return r.img(src, alt, st);
-  public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String
-    return r.grid(cols, gap, kids, st);
-  public function screen(at: CellId, kids: Array<Screen>, st: Style): String
-    return r.screen(at, kids, st);
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String
+    return r.stack(id, dir, gap, kids, st);
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String
+    return r.text(id, content, bound, st);
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String
+    return r.button(id, label, bound, on, row, st);
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String
+    return r.input(id, cell, placeholder, st);
+  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String
+    return r.each(id, src, kids, st);
+  public function img(id: NodeId, src: String, alt: String, st: Style): String return r.img(id, src, alt, st);
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String
+    return r.grid(id, cols, gap, kids, st);
+  public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String
+    return r.screen(id, at, kids, st);
 
   // --- actions ----------------------------------------------------------
 

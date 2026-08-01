@@ -8,7 +8,10 @@ RES="--resource ds/tokens.json@tokens"
 GOLDEN="kernel/tests/golden/emit"
 A="bin/emit/a"
 B="bin/emit/b"
-BAK="bin/emit/Target.bak"
+# The module that holds the registry array, and the throwaway classpath the
+# mutation leg builds a doctored copy of it on.
+REG="kernel/emit/Registry.hx"
+SHADOW="bin/emit/cp"
 
 echo "========================================"
 echo " emit: Target Registry Gate"
@@ -57,6 +60,29 @@ if haxe $CLASSPATH --main tests.neg.NegTarget --interp >/dev/null 2>&1; then
 else
   echo "PASS: a target missing one rendering is refused by the type checker"
   haxe $CLASSPATH --main tests.neg.NegTarget --interp 2>&1 | head -1
+fi
+echo
+
+# A derived cell holding a filter, a sort or a projection is the most ordinary
+# document a customer writes, and each of the three used to reach a throw one
+# layer above Ir.apply. The branch that renders a filter is stripped on a COPY of
+# the walk and the emission must then throw: the claim is that the rendering is
+# load-bearing, and a claim with no red is unfalsifiable. The tracked file is
+# never written, the same way the registry leg proves its own claim.
+echo "--- a collection cell reaches no throw ---"
+LAM="bin/emit/lam"
+rm -rf "$LAM"
+mkdir -p "$LAM/kernel/emit"
+perl -0pe 's/      case XFn\(FFilter\(p\), of\): keep\(p, expr\(of, t\), expr\(p\.to, t\)\);\n//' \
+  kernel/emit/Emit.hx > "$LAM/kernel/emit/Emit.hx"
+if diff -q kernel/emit/Emit.hx "$LAM/kernel/emit/Emit.hx" >/dev/null 2>&1; then
+  echo "FAIL: the filter rendering was not found in kernel/emit/Emit.hx"
+  PASS=0
+elif haxe --class-path "$LAM" $CLASSPATH --main tests.TestEmit --interp >/dev/null 2>&1; then
+  echo "FAIL: the walk emitted a filter with its rendering removed"
+  PASS=0
+else
+  echo "PASS: removing the filter rendering makes the walk throw"
 fi
 echo
 
@@ -125,20 +151,40 @@ if [ "$DUP" -eq 0 ]; then
 fi
 echo
 
+# The served page is a registry entry too, so the tree holds one walk and not
+# two. A node traversal needs three things a document read does not: the layout
+# declaration it writes, the paint it reads off the style, and the id it scopes a
+# repeated row by. None of the three may stand in the envelope.
+echo "--- the served page holds no second walk ---"
+WALK=0
+for s in 'flex-direction' 'cssOf' 'scopeId'; do
+  if grep -qF -- "$s" kernel/eval/Site.hx; then
+    echo "FAIL: kernel/eval/Site.hx walks nodes itself — it writes '$s'"
+    grep -nF -- "$s" kernel/eval/Site.hx | head -3
+    WALK=1
+    PASS=0
+  fi
+done
+if [ "$WALK" -eq 0 ]; then
+  echo "PASS: the envelope holds no node traversal; Emit.app renders the body"
+fi
+echo
+
 # A stack is a registry entry, never a code change in ui/. Dropping the last
 # entry must drop exactly that option with the surface file byte-unchanged —
-# proven by mutating the registry on the tree and undoing it before the verdict,
-# so a failure anywhere in here still leaves the registry whole (the trap).
+# proven against a mutated COPY of the registry module on a classpath searched
+# before kernel/, so the tracked file is never written. A gate that edits a
+# tracked file is repo-global the same way `git stash` is: no trap makes it safe
+# against a concurrent session, and this leg once left Target.hx on disk missing
+# a registry row when the trap lost that race.
 echo "--- removing a target removes its option ---"
 LAST=$(haxe -cp kernel --run tests.Emitted names | tail -1)
 CAP=$(echo "$LAST" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
 SUM=$(shasum ui/Shell.hx | cut -d' ' -f1)
-cp kernel/emit/Target.hx "$BAK"
-trap 'cp "$BAK" kernel/emit/Target.hx' EXIT
-perl -0pi -e "s/,\n  new kernel\\.emit\\.targets\\.$CAP\\(\\)//" kernel/emit/Target.hx
-CUT=$(haxe $RES $CLASSPATH --main ui.tests.TestStack --interp 2>&1 | grep '^stacks:' || true)
-cp "$BAK" kernel/emit/Target.hx
-trap - EXIT
+rm -rf "$SHADOW"
+mkdir -p "$SHADOW/kernel/emit"
+perl -0pe "s/,\n  new kernel\\.emit\\.targets\\.$CAP\\(\\)//" "$REG" > "$SHADOW/$REG"
+CUT=$(haxe $RES --class-path "$SHADOW" $CLASSPATH --main ui.tests.TestStack --interp 2>&1 | grep '^stacks:' || true)
 if [ -z "$CUT" ]; then
   echo "FAIL: with '$LAST' dropped the picker printed no option list at all"
   PASS=0
@@ -161,8 +207,9 @@ echo "NOT PROVEN: arithmetic past 2^31 — Ir.clamp saturates and JS carries dou
 echo "            a sum past the int bounds differs. Named divergence, not an oversight."
 echo "NOT PROVEN: an emitted component's paint outside Valoric — the style object holds"
 echo "            var() token references and no target writes the sheet. Site.css is the"
-echo "            one derivation and it needs the token pack, which no target is handed;"
-echo "            it lands when the served page joins this registry (task 8)."
+echo "            one derivation and it needs the token pack, which no target is handed."
+echo "            The 'html' entry answers this for itself from Site's own envelope; a"
+echo "            component target still needs the sheet placed beside it by its owner."
 echo
 
 if [ "$PASS" -eq 1 ]; then

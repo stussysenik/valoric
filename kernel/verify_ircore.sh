@@ -43,6 +43,7 @@ run_test "ir types"      "tests.TestIr"
 run_test "serialize"     "tests.TestSer"
 run_test "parse"         "tests.TestParse"
 run_test "repair"        "tests.TestRepair"
+run_test "weld"          "tests.TestSect"
 run_test "eval"          "tests.TestEval"
 run_test "interactions"  "tests.TestAct"
 run_test "todos"         "tests.TestTodos"
@@ -168,6 +169,24 @@ else
 fi
 echo
 
+# The App rebuild is one sanctioned shape: a module outside kernel/ir/ must
+# rebuild through Ir.withRoot (or a sibling Ir constructor), never by
+# enumerating App fields in a structInit literal — a defaulted field (App.clock,
+# Cell.from) raises no compile error, so a forgotten field vanishes silently.
+# The rebuild marker is a `v:` field read off another app's `.v`; a from-scratch
+# construction spells `v: 0`, where every field is the intended value. Tests are
+# excluded: fixtures construct documents from nothing by definition.
+echo "--- no App literal is rebuilt by field enumeration outside kernel/ir/ ---"
+APP_LIT=$(grep -rnE 'v:[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*\.v\b' kernel ui --include='*.hx' --exclude-dir=tests --exclude='Test*.hx' | grep -v 'kernel/ir/' || true)
+if [ -z "$APP_LIT" ]; then
+  echo "PASS: no App rebuild literal survives outside kernel/ir/ (construction lives in Ir)"
+else
+  echo "FAIL: an App rebuild literal survives outside kernel/ir/:"
+  echo "$APP_LIT"
+  PASS=0
+fi
+echo
+
 echo "=== NOT PROVEN gates ==="
 echo "NOT PROVEN: behavior parity vs reference/ir-experiment — pinned at b42e915, but its"
 echo "            irVersion 0.1 IR is a different, larger algebra (themes, screens, intents,"
@@ -187,11 +206,16 @@ echo
 echo "NOT PROVEN: full component vocabulary (4 node kinds, 8 lambdas, 2 slots only)"
 # Closed 2026-07-30: golem/verify_golem.sh drives the seam with a live provider
 # (scorecard 10/10 valid, 0 copied). What is still not proven is whether an
-# accepted document is USEFUL — the algebra has no arithmetic, so a tip
-# calculator parses green with its tip set to the literal "15%" (D73).
-echo "NOT PROVEN: a generated document computes anything — both gates judge shape"
-echo "            and graph; no Fn or ActionData derives a value from another value,"
-echo "            so a valid document can be a dead app (D73, golem NOTES N1)"
+# accepted document is USEFUL. Closed 2026-08-01: Cell.from carries an Expr and
+# XBin composes two XCells, so a derivation reads two sources. Fix.tip() is the
+# archetype and tests.TestEval.tipCalculator drives it — one write to bill moves
+# both derived cells and both slots. What remains open is authorship, not the
+# algebra: no Fn or ActionData a user can press builds a new derivation, so a
+# document computes only what the document already said (D73 residue).
+echo "NOT PROVEN: a document authoring its own derivation — Cell.from computes"
+echo "            (tests.TestEval.tipCalculator: bill 100 at rate 15 tips 15),"
+echo "            but no ActionData writes a from, so derivations are authored"
+echo "            upstream of the runtime and never by a press (D73 residue)"
 echo "NOT PROVEN: the live provider — kernel/golem wires Cerebras and kernel/verify_golem.sh"
 echo "            proves the seam against recorded transcripts. One real request is"
 echo "            kernel/golem/run.sh, opt-in and outside verify.sh, so no gate has ever"
@@ -200,11 +224,21 @@ echo "            Wires.live is sys-only and answers js with a Net fault."
 echo "NOT PROVEN: js pulse latency under a real browser event loop"
 echo "NOT PROVEN: exhaustiveness law under future enum growth (human review)"
 echo "NOT PROVEN: structural sharing (snapshots copy their cell and slot maps)"
-echo "NOT PROVEN: a collection λ evaluating — count yields int and project/sort/filter yield"
-echo "            lists, so gate 2 refuses every edge carrying one and none reaches eval;"
-echo "            project/sort/filter also carry payloads and have no wire form yet. Both"
-echo "            wait on the repeater (data 5). The output-vs-slot check itself is now"
-echo "            non-vacuous and proven in tests.TestParse."
+echo "NOT PROVEN: the emitted collection JS has never been executed. Emit.lam renders"
+echo "            FProject, FSort and FFilter on every registered target (2026-08-01,"
+echo "            Q27 residue closed, kernel/verify_emit.sh leg 15), but every assertion"
+echo "            behind that is over source TEXT — and the comparator and the structural"
+echo "            equality are the two things a text assertion covers least. A projection"
+echo "            also cannot answer a field type's zero: the walk does not carry the"
+echo "            operand's type at lam, so the access is a bare subscript. Total in"
+echo "            practice, not proven. The eval half is closed —"
+echo "            count, filter, sort and project all evaluate (tests.TestEval, TestIr,"
+echo "            and the parity sort/project goldens). Project's element type is read"
+echo "            from the source's element record, so an empty list keeps its type."
+echo "            Every λ still yields int or list,"
+echo "            so gate 2 refuses every edge carrying one and no slot ever reads a"
+echo "            collection. The output-vs-slot check is non-vacuous and proven in"
+echo "            tests.TestParse."
 echo
 
 if [ "$PASS" -eq 1 ]; then

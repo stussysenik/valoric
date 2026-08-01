@@ -41,7 +41,7 @@ class TestGolem {
   static function req(body: String, ?origin: String): Req {
     var h = new Map<String, String>();
     if (origin != null) h.set("origin", origin);
-    return new Req("POST", "/v0/golem", h, Bytes.ofString(body));
+    return new Req("POST", "/v0/golem", new Map(), h, Bytes.ofString(body));
   }
 
   static function reset() {

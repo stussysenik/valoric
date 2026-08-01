@@ -30,6 +30,20 @@ class TestShell {
     slots();
     inserts();
     vocab();
+    surfaces();
+    fuzzy();
+    bindings();
+    viewport();
+    rulers();
+    time();
+    guides();
+    alignment();
+    verbs();
+    bar();
+    conserved();
+    picks();
+    hostless();
+    sections();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -303,12 +317,13 @@ class TestShell {
 
     assert(Shell.tracks(rt).length == 0,
       "no node kind carries motion, so the golden document has zero tracks");
-    var ticks = Shell.ruler();
+    // The golden document names no clock, so the ruler keeps its marks and
+    // carries no value: a time reading with no clock behind it would be a
+    // number that is not true of anything.
+    var ticks = Shell.ruler(rt);
     assert(ticks.length == 5, "the ruler carries five ticks");
-    assert(ticks[0] == "0 ms", 'the ruler starts at zero, got "${ticks[0]}"');
     for (t in ticks)
-      assert(t.split(" ")[1] == "ms" && Std.parseInt(t) != null,
-        'ruler tick "$t" is a real time value');
+      assert(t == "", 'the ruler read "$t" from a document naming no clock');
   }
 
   // The insert list is the grammar spoken by Say, not a list beside it: one
@@ -339,6 +354,107 @@ class TestShell {
     assert(Shell.chrome.indexOf("Insert") >= 0, "Insert is not in the chrome string set");
   }
 
+  // The clock corpus document: two cells, one of them named as the clock, and
+  // one edge sourcing the text part from it. The one fixture in the tree that
+  // carries motion, so it is what proves the Timeline reads a document at all.
+  static function clockRt(): Rt {
+    return Eval.init(switch Parse.parseApp(haxe.Resource.getString("clock")) {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the clock document refused: ${r.render()}';
+    });
+  }
+
+  // The Timeline is a rendering of the document, never a scale drawn beside
+  // it: its rows are the parts the clock feeds and its leading mark is the
+  // clock cell's value now. Two surfaces, one derivation — the chrome read
+  // here and the panel read in Project must agree part for part.
+  static function time() {
+    var rt = clockRt();
+    var rows = Shell.tracks(rt);
+    assert(rows.length == 1,
+      'the clock document feeds one part, the Timeline drew ${rows.length} rows');
+    assert(rows[0] == "Label", 'the moving part reads "${rows[0]}", not its kind');
+    var mirror = [for (t in Project.tracks(rt)) t.name];
+    assert(Std.string(rows) == Std.string(mirror),
+      "the Timeline and the motion panel disagree over the same document");
+
+    var ticks = Shell.ruler(rt);
+    assert(ticks.length == 5, "the ruler carries five ticks");
+    // Read off the document rather than typed here: the leading mark is the
+    // clock cell's value now, so a fixture whose start value changes moves
+    // the ruler with it instead of turning this assert into a literal.
+    var now = switch Eval.cellVal(rt, rt.app.clock) { case VInt(i): i; case _: -1; };
+    assert(ticks[0] == '$now ms',
+      'the ruler leads with "${ticks[0]}", not the clock cell\'s value "$now ms"');
+    assert(Std.string(ticks) == Std.string(Project.ruler(rt)),
+      "the ruler and the motion panel disagree over the same clock");
+
+    // The dock the rows stand in. Its height is a session value on the one
+    // copy path, bounded by the token pair, so a drag can shrink the region
+    // and can never close it — a dock nobody can reopen is a lost surface.
+    var u = Tok.unit();
+    assert(Shell.tlTok("min") > 0, "the timeline floor is not a height");
+    assert(Shell.tlTok("max") > Shell.tlTok("min"), "the timeline ceiling is under its floor");
+    assert(Shell.tlTok("min") % u == 0 && Shell.tlTok("max") % u == 0,
+      "the timeline bounds are off the lattice");
+    var s = Shell.start();
+    assert(s.tl == Shell.tlTok("min"), "the timeline dock opens off its token floor");
+    assert(Shell.resizeT(s, 0).tl == Shell.tlTok("min"),
+      "a drag past the floor closed the timeline dock");
+    assert(Shell.resizeT(s, 9000).tl == Shell.tlTok("max"),
+      "a drag past the ceiling grew the timeline dock without bound");
+    assert(s.tl == Shell.tlTok("min"), "resizing wrote back into the previous state");
+    var grown = Shell.resizeT(s, Shell.tlTok("min") + u);
+    assert(Shell.go(grown, PDesign).tl == grown.tl,
+      "the timeline height did not survive a page switch");
+    assert(Shell.chrome.indexOf("Track") >= 0, "Track is not in the chrome string set");
+    verbs();
+
+    // A document naming no clock keeps the ruler and the column and carries
+    // no rows: the empty region is the structure, not a sentence about it.
+    var still = Eval.init(Golden.doc());
+    assert(Shell.tracks(still).length == 0,
+      "a document with no clock drew a Timeline row");
+    assert(Shell.ruler(still).length == 5,
+      "a document with no clock lost the ruler's marks");
+  }
+
+  // Playback read as a value. The toolbar control is one rendering of it, so
+  // what a press does is provable with no browser: the session opens stopped,
+  // a press starts it, a second press stops it, and neither press writes back
+  // into the state it was read from or moves the page.
+  static function verbs() {
+    var s = Shell.start();
+    assert(!s.playing, "the workspace opens with time already running");
+
+    var on = Shell.play(s);
+    assert(on.playing, "the play verb did not start time");
+    assert(!s.playing, "starting time wrote back into the previous state");
+    assert(on.page == s.page, "the play verb switched the page");
+
+    var off = Shell.play(on);
+    assert(!off.playing, "a second press did not stop time");
+    assert(on.playing, "stopping time wrote back into the previous state");
+
+    // The field is on the one copy path, so it survives a page switch. A
+    // literal that dropped it would leave Motion stopped on every visit.
+    assert(Shell.go(on, PDesign).playing, "playback did not survive a page switch");
+    assert(Shell.go(Shell.go(on, PDesign), PMotion).playing,
+      "playback did not survive the round trip");
+
+    // The command exists only where a clock does: the registry is derived
+    // from the document, so a document with no time to run loses the toolbar
+    // control, the menu row and the palette entry in one act.
+    var was = Shell.hasClock;
+    Shell.hasClock = false;
+    for (c in Shell.table()) assert(c.name != "Play", "Play stands with no clock to run");
+    Shell.hasClock = true;
+    var n = 0;
+    for (c in Shell.table()) if (c.name == "Play") n++;
+    assert(n == 1, 'the clock document puts Play on the table $n times');
+    Shell.hasClock = was;
+  }
+
   static function law(s: String) {
     assert(s.length > 0, "a chrome string is never empty");
     assert(s.length <= 32, 'chrome string "$s" is over the 32-character ceiling');
@@ -366,6 +482,73 @@ class TestShell {
     bar();
   }
 
+  // One command, one home per surface. A name the toolbar or the rail draws
+  // twice is two controls carrying one act — the interface saying the same
+  // thing in two places on one bar, and the second one is the control that
+  // stands over whatever it lands on. Read off the declaration the page is
+  // built from, so a duplicate is refused before a browser draws it.
+  //
+  // Two surfaces are two homes and legal: `Publish` stands in the toolbar and
+  // in the rail by the workspace spec, which is why this counts per surface
+  // rather than over the whole face.
+  static function surfaces() {
+    var seen: Array<String> = [];
+    for (p in Shell.pages) {
+      for (peek in [true, false]) {
+        for (b in [BNone, BWait(0), BHold(Golden.doc())]) {
+          var bar = Shell.toolbar(p, peek, b);
+          var d = Shell.dupes(bar);
+          assert(d.length == 0,
+            '${Shell.pageName(p)} draws ${d.join(", ")} twice on one bar');
+          for (n in bar) {
+            law(n);
+            if (seen.indexOf(n) < 0) seen.push(n);
+          }
+        }
+      }
+    }
+    assert(Shell.dupes(Shell.railbar()).length == 0, "the rail draws one command twice");
+    for (n in Shell.railbar()) law(n);
+
+    // Every control on the bar is a command the registry holds, or one of the
+    // two values it carries. A control off the registry is a control the
+    // palette, the menu and the chord cannot reach.
+    var vals = ["Device", "Zoom"];
+    for (n in seen) {
+      if (vals.indexOf(n) >= 0) continue;
+      var known = false;
+      for (c in Shell.table(BNone)) if (c.name == n) known = true;
+      for (c in Shell.table(BHold(Golden.doc()))) if (c.name == n) known = true;
+      for (p in Shell.pages) for (q in Shell.panes(p)) if (q == n) known = true;
+      assert(known, 'the toolbar draws "$n", which no registry row names');
+    }
+
+    // The screen is a surface too. The toolbar and the rail stand in front of
+    // a person at the same moment, so a command with a home in each is one act
+    // offered twice in one field. `Publish` is the single pair the workspace
+    // spec names, so it is the one word this count allows — a third rendering
+    // of it, or any other doubled name, still fails here.
+    for (p in Shell.pages) {
+      for (peek in [true, false]) {
+        for (b in [BNone, BWait(0), BHold(Golden.doc())]) {
+          var face = Shell.face(p, peek, b);
+          var d = Shell.dupes(face);
+          assert(d.length == 1 && d[0] == Shell.PUB,
+            '${Shell.pageName(p)} puts ${d.join(", ")} on screen twice');
+          var pubs = 0;
+          for (n in face) if (n == Shell.PUB) pubs++;
+          assert(pubs == 2, '${Shell.pageName(p)} gives Publish $pubs homes, not two');
+        }
+      }
+    }
+
+    // The check is real: a bar with a name in it twice is named as such.
+    assert(Shell.dupes(["Publish", "Rulers", "Publish"]).join(",") == "Publish",
+      "a bar holding one command twice passed the count");
+    assert(Shell.dupes(["Publish", "Rulers"]).length == 0,
+      "a bar with no repeat was counted as one");
+  }
+
   // The native menu bar is the command registry read a second way. What is
   // proved here is that the second reading loses nothing: every command lands
   // in exactly one menu, under a title that is legal chrome.
@@ -391,5 +574,496 @@ class TestShell {
     for (c in cs)
       assert(Shell.menus.indexOf(c.menu) >= 0,
         'command "${c.name}" names the menu "${c.menu}", which the bar does not draw');
+  }
+
+  // Ranking is a value, so it is checked as one: a whole match beats a
+  // scattered one, an early whole match beats a late one, an empty query
+  // leaves the registry whole, and a query the title cannot hold refuses.
+  static function fuzzy() {
+    assert(Shell.score("re", "Redo") == 0, '"re" does not start "Redo"');
+    assert(Shell.score("re", "Preview") == 1, '"re" does not rank one letter into "Preview"');
+    assert(Shell.score("re", "Preview") > Shell.score("re", "Redo"),
+      '"re" does not rank the tighter whole match first');
+    assert(Shell.score("dsg", "Design") > Shell.score("re", "Preview"),
+      "a scattered match outranks a whole one");
+    assert(Shell.score("zz", "Design") == -1, "a title that cannot hold the query still ranks");
+    assert(Shell.score("", "Design") == 0, "an empty query refuses a row");
+    // Every row here is a real command, so the sample cannot name a title the
+    // registry has stopped carrying. The looser match is written first, so an
+    // unsorted sift would return it first.
+    var some = [
+      {name: "Preview", key: "", menu: "View"}, {name: "Redo", key: "⌘⇧z", menu: "Edit"},
+      {name: "Insert", key: "", menu: "Edit"}, {name: "Publish", key: "", menu: "File"}
+    ];
+    for (r in some) assert(named(r.name), 'the sample names "${r.name}", which is off the table');
+    var rank = Shell.sift("re", some);
+    assert(rank.length == 2, '"re" leaves ${rank.length} rows standing, not 2');
+    assert(rank[0].name == "Redo" && rank[1].name == "Preview",
+      '"re" does not rank the tighter whole match first');
+    var even = Shell.sift("p", some);
+    assert(even.length == 2 && even[0].name == "Preview" && even[1].name == "Publish",
+      "rows of equal rank did not keep their registry order");
+    // The palette reads the phase's own table, so what it can reach is what the
+    // page can do — checked in every phase rather than in the resting one only.
+    for (b in [BNone, BWait(0), BHold(Golden.doc())]) {
+      var cs = Shell.table(b);
+      assert(Shell.sift("", cs).length == cs.length, "an empty query drops rows from the table");
+      var hit = Shell.sift("re", cs);
+      for (i in 1...hit.length)
+        assert(Shell.score("re", hit[i - 1].name) <= Shell.score("re", hit[i].name),
+          "the ranked rows are out of order");
+      for (c in hit) assert(Shell.score("re", c.name) >= 0, 'sift kept "${c.name}", which "re" refuses');
+      for (c in cs) if (Shell.score("re", c.name) >= 0) {
+        var stood = false;
+        for (h in hit) if (h.name == c.name) stood = true;
+        assert(stood, 'sift dropped "${c.name}", which "re" ranks');
+      }
+    }
+  }
+
+  // The keymap is the table's own `key` column, not a second list beside it —
+  // so what is gated here is that the one column is a legal chord grammar, that
+  // no keystroke has two answers, and that the three conventions the face is
+  // written to actually hold.
+  static function bindings() {
+    var grammar = ~/^([a-z0-9=\-%]|⇧[a-z0-9]|⌘⇧[a-z0-9])$/;
+    for (b in [BNone, BWait(0), BHold(Golden.doc())]) {
+      var cs = Shell.table(b);
+      var seen: Array<String> = [];
+      for (c in cs) {
+        if (c.key == "") continue;
+        assert(grammar.match(c.key), 'the chord "${c.key}" on "${c.name}" is off the chord grammar');
+        assert(seen.indexOf(c.key) < 0, 'the chord "${c.key}" is claimed twice, second by "${c.name}"');
+        seen.push(c.key);
+        var n = 0;
+        for (d in cs) if (d.name == c.name) n++;
+        assert(n == 1, 'the chord "${c.key}" aims at "${c.name}", which the table holds $n times');
+      }
+    }
+    // The three conventions. Read off the table so a rebind moves the face and
+    // this assertion together rather than leaving one behind.
+    var key = function(n: String) { for (c in Shell.table()) if (c.name == n) return c.key; return "?"; };
+    for (p in Shell.pages)
+      assert(key(Shell.pageName(p)) == Std.string(Shell.pages.indexOf(p) + 1),
+        'the ${Shell.pageName(p)} page is not on its ⌘ number, got "${key(Shell.pageName(p))}"');
+    assert(key("Commands") == "k", 'the palette is not on ⌘K, got "${key("Commands")}"');
+    assert(key("Undo") == "z" && key("Redo") == "⌘⇧z",
+      "undo and redo are not on the macOS pair");
+    // The palette is the one command that must survive every phase: it is how a
+    // person reaches the acts the toolbar dropped, so a phase that loses it is
+    // a keystroke that dies exactly when the registry got smaller.
+    for (b in [BNone, BWait(0), BHold(Golden.doc())]) {
+      var n = 0;
+      for (c in Shell.table(b)) if (c.name == "Commands") n++;
+      assert(n == 1, 'the phase carries the palette $n times');
+    }
+  }
+
+  // Every viewport act is one registry entry, so its chord, its menu item and
+  // its palette row are three renderings of one command rather than three
+  // lists that can disagree. A canvas that grows a second `Fit` for the
+  // toolbar is the defect this counts.
+  static function viewport() {
+    var cs = Shell.table();
+    for (n in ["Pan", "Zoom In", "Zoom Out", "Fit", "100%", "Zoom Selection"]) {
+      var seen = 0;
+      for (c in cs) if (c.name == n) seen++;
+      assert(seen == 1, 'the viewport act "$n" appears $seen times in the registry');
+      assert(Shell.chrome.indexOf(n) >= 0, 'the viewport act "$n" is not in the chrome set');
+      assert(n.length <= 32, 'the chrome string "$n" is over 32 characters');
+    }
+    // The chords the platform puts these on, read off the one table.
+    var key = function(n: String) { for (c in cs) if (c.name == n) return c.key; return "?"; };
+    assert(key("100%") == "0", '100% is on ⌘0, got "${key("100%")}"');
+    assert(key("Fit") == "⇧1", 'Fit is on ⇧1, got "${key("Fit")}"');
+    assert(key("Zoom Selection") == "⇧2", 'Zoom Selection is on ⇧2, got "${key("Zoom Selection")}"');
+    assert(key("Zoom In") == "=" && key("Zoom Out") == "-", "the two zooms keep their chords");
+    // No two commands answer the same chord: a duplicate makes one of them
+    // unreachable from the keyboard, silently.
+    var taken: Array<String> = [];
+    for (c in cs) if (c.key != "") {
+      assert(taken.indexOf(c.key) < 0, 'the chord "${c.key}" is claimed twice, second by "${c.name}"');
+      taken.push(c.key);
+    }
+
+    // 100% is the known place, computed rather than remembered.
+    var o = Cam.one();
+    assert(o.x == 0 && o.y == 0 && o.z == Cam.Z_ONE, '100% is 1:1 at the region origin, got $o');
+
+    // Fit on an empty document is inert: there is nothing to frame, so the
+    // camera does not move and nothing is refused.
+    assert(Project.extent([], 0, 0) == null, "an empty document has no extent to fit");
+  }
+
+  // The bands read the scene. Every number they carry is an absolute multiple
+  // of the step, so a pan slides the numbers past the edge rather than
+  // renumbering them — which is what makes a ruler a value display.
+  static function rulers() {
+    var u = Backend.Tok.unit();
+    assert(Shell.labStep(Cam.Z_ONE) == u * 10, "at 1:1 a number stands at every tenth cell");
+    assert(Shell.labStep(500) == u * 10, "half scale is still the tenth cell");
+    assert(Shell.labStep(499) == u * 50, "below half scale the number falls back to the fiftieth");
+    assert(Shell.labStep(Cam.Z_MIN) == u * 50, "the bottom of the range keeps the fiftieth");
+    assert(Shell.band() == 24, 'the band is one chrome row, got ${Shell.band()}');
+
+    // The scenario's own case: the camera panned so a labelled multiple sits
+    // at the region's edge, and the leftmost number reads it.
+    var s10 = Shell.labStep(Cam.Z_ONE);
+    var edge = s10 * 2;
+    var c: Cam = {x: -edge, y: 0, z: Cam.Z_ONE};
+    var ls = Shell.labels(c, 800, false);
+    assert(ls.length > 0, "a band 800 wide at 1:1 carries numbers");
+    assert(ls[0].at == edge, 'the leftmost number reads the scene at the edge, got ${ls[0].at}');
+    assert(ls[0].px == 0, 'the leftmost number stands at the edge, got ${ls[0].px}');
+
+    // The general law, over every rung and several pans: the first number is
+    // the first multiple of the step at or after the edge, every number is a
+    // multiple, they ascend, they stand inside the band, and each one's offset
+    // is exactly where the camera puts its own value.
+    for (z in Cam.LADDER) for (p in [-1000, -137, 0, 91, 640]) {
+      var cc: Cam = {x: p, y: p, z: z};
+      for (vert in [false, true]) {
+        var st = Shell.labStep(z);
+        var ed = vert ? Cam.scene(cc, 0, 0).y : Cam.scene(cc, 0, 0).x;
+        var out = Shell.labels(cc, 800, vert);
+        assert(out.length > 0, 'z=$z pan=$p vert=$vert: the band carries no number');
+        if (out.length > 0) {
+          assert(out[0].at % st == 0, 'z=$z: the first number ${out[0].at} is off the step $st');
+          assert(out[0].at >= ed && out[0].at - st < ed,
+            'z=$z pan=$p: ${out[0].at} is not the first multiple at or after the edge $ed');
+        }
+        var prev = -1;
+        for (i in 0...out.length) {
+          var l = out[i];
+          assert(l.at % st == 0, 'z=$z: the number ${l.at} is off the step $st');
+          assert(i == 0 || l.at == prev + st, 'z=$z: the numbers skip a step at ${l.at}');
+          assert(l.px >= 0 && l.px <= 800, 'z=$z: the number ${l.at} stands outside the band at ${l.px}');
+          var put = vert ? Cam.screen(cc, 0, l.at).y : Cam.screen(cc, l.at, 0).x;
+          assert(l.px == put, 'z=$z: the number ${l.at} is drawn at ${l.px}, the camera puts it at $put');
+          prev = l.at;
+        }
+      }
+    }
+    // A band with no length carries nothing, rather than one number at zero.
+    assert(Shell.labels(Cam.one(), 0, false).length == 0, "a band of no length carries no number");
+  }
+
+  // A guide is session state in scene units: the camera moves over it, and its
+  // stored value never moves.
+  static function guides() {
+    var s = Shell.start();
+    for (g in s.guides) assert(g.length == 0, "a new session carries no guide");
+    assert(s.rules, "the bands stand on a new session");
+
+    var one = Shell.guide(s, PDesign, {vert: true, at: 64});
+    assert(one.guides[0].length == 1 && one.guides[0][0].at == 64,
+      "a guide is placed at the scene value it was dragged to");
+    assert(s.guides[0].length == 0, "placing a guide leaves the prior state alone");
+    assert(one.guides[1].length == 0, "a guide stands on the page it was placed on");
+
+    // The value survives every camera the range can hold; only its drawn place
+    // moves, which is the whole point of storing the scene coordinate.
+    var moved = false;
+    for (z in Cam.LADDER) {
+      var c: Cam = {x: -300, y: 17, z: z};
+      assert(one.guides[0][0].at == 64, "a guide's stored value moves with the camera");
+      if (Cam.screen(c, 64, 0).x != 64) moved = true;
+    }
+    assert(moved, "the guide is drawn where the camera puts it");
+
+    var back = Shell.unguide(one, PDesign, 0);
+    assert(back.guides[0].length == 0, "a guide dropped on its band is gone");
+    assert(one.guides[0].length == 1, "removing a guide leaves the prior state alone");
+    assert(Shell.unguide(back, PDesign, 0).guides[0].length == 0,
+      "removing a guide that is not there removes nothing");
+
+    var off = Shell.ruled(one, false);
+    assert(!off.rules && Shell.ruled(off, true).rules, "the bands toggle and come back");
+    assert(off.guides[0].length == 1, "hiding the bands keeps the guides");
+    assert(Std.string(Shell.ruled(Shell.ruled(one, false), true).guides)
+      == Std.string(one.guides), "the band round trip returns the same guides");
+  }
+
+  // Align is a computed command over a parameter the document already carries,
+  // so the registry row, the word and the value are one list.
+  static function alignment() {
+    var cs = Shell.table();
+    var words = ["Align Left", "Align Center", "Align Right",
+                 "Align Top", "Align Middle", "Align Bottom"];
+    assert(Shell.aligns().length == 6, "there are six align acts");
+    for (n in words.concat(["Rulers"])) {
+      var seen = 0;
+      for (c in cs) if (c.name == n) seen++;
+      assert(seen == 1, 'the act "$n" appears $seen times in the registry');
+      assert(Shell.chrome.indexOf(n) >= 0, 'the act "$n" is not in the chrome set');
+      assert(n.length <= 32, 'the chrome string "$n" is over 32 characters');
+      assert(n.split(" ").length <= 2, 'the command "$n" is over two words');
+    }
+    for (a in Shell.aligns())
+      assert(words.indexOf(a.w) >= 0, 'the act list carries "${a.w}", which the registry does not');
+    // The value each act writes is a value the document's own scale holds: a
+    // word this list invented would be refused at the commit seam.
+    for (a in Shell.aligns()) {
+      var v = kernel.scale.Scale.readAlign(a.v);
+      assert(v != null && kernel.scale.Scale.alignName(v) == a.v,
+        'the align act "${a.w}" writes "${a.v}", which is not on the scale');
+    }
+    // Three acts cross a column and three cross a row, so every container
+    // shape has a full set.
+    var col = 0;
+    for (a in Shell.aligns()) if (a.col) col++;
+    assert(col == 3, 'three acts cross a column, got $col');
+
+    // The container a part stands in is what an align act writes.
+    var app = Golden.doc();
+    var kid = null;
+    switch app.root.k {
+      case NStack(_, _, ks): kid = ks[0].id;
+      case _: {}
+    }
+    assert(kid != null, "the golden document's root holds a part");
+    if (kid != null) {
+      var o = Shell.owner(app, kid);
+      assert(o != null && (o.id : String) == (app.root.id : String),
+        "a part's container is the stack that holds it");
+    }
+    assert(Shell.owner(app, app.root.id) == null, "the root stands in no container");
+    assert(Shell.owner(app, (("nope" : NodeId))) == null, "a part the document has not got has no container");
+  }
+
+  // Every declared box on every page's screen, as one string. The dump is what
+  // D68 is asserted on: take it, move the state, take it again.
+  static function dump(s: St): String {
+    var out: Array<String> = [];
+    for (p in Shell.pages)
+      for (n in Shell.face(p, s.peek, s.bid))
+        out.push(Shell.pageName(p) + "/" + n + "=" + Shell.slot(n));
+    return out.join("|");
+  }
+
+  // D68 — space is conserved. The device preset is the one control on the bar
+  // whose word changes with the state, so it is the only place the bar can
+  // re-lay itself out. Dump every box, walk the preset through its whole
+  // scale, dump again: the word moved and not one box did. The third leg is
+  // the defect the owner photographed — a box that does not clear the word it
+  // holds shows that word from its tail, which is `esktop`.
+  static function conserved() {
+    var s = Shell.start();
+    var before = dump(s);
+    for (d in Shell.devs()) {
+      var t = Shell.dev(s, d);
+      assert(Shell.says("Device", t) == Shell.cap(d),
+        'the preset\'s label does not carry its value at ${Shell.cap(d)}');
+      assert(dump(t) == before,
+        'D68: the screen re-laid out when the preset became ${Shell.cap(d)}');
+      assert(Shell.slot("Device") >= Shell.pickWidth([d]),
+        'D68.1: "${Shell.cap(d)}" does not fit the box the bar gives the preset');
+    }
+    // A command's word is its own name, and its box is the token control box —
+    // neither reads the state, which is the same law from the other side.
+    for (n in ["Rulers", "Publish", "Insert"]) {
+      assert(Shell.says(n, s) == n, '"$n" draws a word that is not its name');
+      assert(Shell.slot(n) == Tok.wb("ctl"), '"$n" takes a box off the control scale');
+    }
+    var u = Tok.unit();
+    assert(Shell.slot("Device") % u == 0 && Shell.slot("Zoom") % u == 0,
+      "a pick's box is off the lattice");
+  }
+
+  // A pick commits in one gesture over a closed scale, and every value it can
+  // land on is a command the registry holds — a control that renders and
+  // dispatches nothing is the thing D44 refuses.
+  static function named(cmd: String): Bool {
+    for (c in Shell.table(BNone)) if (c.name == cmd) return true;
+    return false;
+  }
+
+  static function picks() {
+    var ds = Shell.devs();
+    for (d in ds) {
+      var n = Shell.next(ds, d);
+      assert(ds.indexOf(n) >= 0, 'the preset stepped off its own scale at $d');
+      assert(n != d, 'the preset did not move at $d');
+      assert(named(Shell.cap(n)), 'the preset can land on $n, which no command names');
+      var back = d;
+      for (_ in 0...ds.length) back = Shell.next(ds, back);
+      assert(back == d, 'walking the scale once did not come back to $d');
+    }
+    for (t in Shell.stacks())
+      assert(named(Shell.cap(Shell.next(Shell.stacks(), t))),
+        'the target pick can land past $t, where no command stands');
+    // Totality: a value the scale has not got is a valid input, not an error.
+    assert(Shell.next(ds, "nope") == ds[0], "an off-scale value did not land on the scale");
+    assert(Shell.next([], "nope") == "nope", "an empty scale moved");
+    // The box is the scale's, never the value's: the whole scale takes exactly
+    // the box its widest word alone would take.
+    var wide = ds[0];
+    for (d in ds) if (d.length > wide.length) wide = d;
+    assert(Shell.pickWidth(ds) == Shell.pickWidth([wide]),
+      "the pick's box is not sized by the widest word its scale can hold");
+    assert(Shell.pickWidth(ds) > Shell.pickWidth(["a"]),
+      "the pick's box ignored the words on its scale");
+  }
+
+  // No host widget draws chrome. A native `select` brings the platform's own
+  // type, pad and arrow and takes no floor on a flex row, so it is the one
+  // element that cannot be held to the density scale — the source is read and
+  // refused rather than the rendering inspected.
+  static function hostless() {
+    assert(sys.FileSystem.exists("ui"), "the gate is not standing at the tree root");
+    // One deferral, named rather than hidden: `HarnessEdit` is the editor
+    // gate's driver, it still reaches for a native select, and it is outside
+    // the write set of the seat that drew the picks (tandem batch 12). A
+    // deferral that is not printed is a weakened gate, so it is printed.
+    var defer = ["HarnessEdit.hx"];
+    var bad = 0;
+    var held = 0;
+    for (f in sys.FileSystem.readDirectory("ui")) {
+      if (f.substr(-3) != ".hx") continue;
+      var src = sys.io.File.getContent("ui/" + f);
+      for (lit in ["\"select\"", "createSelectElement", "createOptionElement"]) {
+        if (src.indexOf(lit) < 0) continue;
+        if (defer.indexOf(f) >= 0) { held++; continue; }
+        bad++;
+        assert(false, 'ui/$f creates a host widget with $lit');
+      }
+    }
+    assert(bad == 0, "the chrome draws a native select");
+    if (held > 0)
+      Sys.println("NOT PROVEN: ui/HarnessEdit.hx still creates a native select");
+    for (f in defer)
+      assert(sys.FileSystem.exists("ui/" + f), 'the deferral names ui/$f, which is not there');
+    // The check is real: the literal it looks for is one the tree could carry.
+    assert("var s = el(\"select\", \"ctl\");".indexOf("\"select\"") >= 0,
+      "the host-widget scan cannot see a select it is given");
+  }
+
+  // One section, the shape the golem answers with: a root stack and one text.
+  // Bytes rather than a built value, so the candidate reaches the weld the way
+  // a real answer does — through both gates, never handed in as a struct.
+  static function sect(id: String, kid: String): App {
+    return switch Parse.parseApp(
+      '{"cells":[],"edges":[],"root":{"dir":"v","gap":"within-group","id":"$id",'
+      + '"k":"stack","kids":[{"content":"Studio","id":"$kid","k":"text","pos":"a0"}]},"v":0}') {
+      case PApp(a): a;
+      case PRefusal(_): null;
+    };
+  }
+
+  // The ids of the root's kids, in the order the document holds them.
+  static function kidIds(app: App): Array<String> {
+    return switch app.root.k {
+      case NStack(_, _, ks) | NEach(_, ks) | NGrid(_, _, ks) | NScreen(_, ks):
+        [for (e in ks) (e.id : String)];
+      case _: [];
+    }
+  }
+
+  // The accept as the strip runs it, with the page taken out: weld, remount,
+  // one step. `keep` adds only the record and the redraw around this, so a
+  // refusal here is the refusal the status strip shows and the phase it leaves
+  // holding is the phase the page leaves holding.
+  static function accept(h: ui.Hist.Hist, rt: Rt, guest: App)
+      : {h: ui.Hist.Hist, rt: Rt, no: Null<Refusal>} {
+    return switch Shell.join(rt.app, guest) {
+      case PRefusal(r): {h: h, rt: rt, no: r};
+      case PApp(doc): switch ui.Hist.Doc.morph(rt, doc) {
+        case SOk(next): {h: ui.Hist.Doc.step(h, next, "golem"), rt: next, no: null};
+        case SRefusal(r): {h: h, rt: rt, no: r};
+      }
+    };
+  }
+
+  // Accept joins the golem's section to the standing document instead of
+  // replacing it. What is proven here is the shell's use of the weld — where
+  // the section lands, what the ledger records for it, and what a collision
+  // leaves behind.
+  static function sections() {
+    var rt = Eval.init(Golden.doc());
+    var before = Ser.serializeApp(rt.app);
+    var was = kidIds(rt.app);
+    var foot = sect("foot", "mark");
+    assert(foot != null, "the section fixture does not parse");
+
+    // (a) The weld is the two gates' own verdict, and the section lands last
+    // among the root's kids with the document it landed on still standing.
+    switch Shell.join(rt.app, foot) {
+      case PRefusal(r): assert(false, 'a clean section is refused: ${r.render()}');
+      case PApp(doc):
+        assert(doc.root.id == rt.app.root.id, "the weld replaced the host root");
+        assert(kidIds(doc).length == was.length + 1, "the weld did not add one kid");
+        assert(kidIds(doc)[kidIds(doc).length - 1] == "foot",
+          "the section did not land last among the root's kids");
+        for (k in was) assert(kidIds(doc).indexOf(k) >= 0, 'the weld dropped the kid "$k"');
+        assert(Parse.parseApp(Ser.serializeApp(doc)).match(PApp(_)),
+          "the welded document does not pass the two gates");
+    }
+    assert(Ser.serializeApp(rt.app) == before, "the weld mutated the standing document");
+
+    // (b) Exactly one op reaches the ledger, and the undo of that one op
+    // returns the document byte-for-byte to what it was before the accept.
+    var h = ui.Hist.Doc.start(rt);
+    var v1 = h.versions.length;
+    var o1 = h.ops.length;
+    var a = accept(h, rt, foot);
+    assert(a.no == null, "the accept refused a clean section");
+    assert(a.h.versions.length == v1 + 1, "the accept did not commit one version");
+    assert(a.h.ops.length == o1 + 1, "the accept did not commit exactly one op");
+    assert(kidIds(a.rt.app)[kidIds(a.rt.app).length - 1] == "foot",
+      "the accepted section is not last among the root's kids");
+    var back = ui.Hist.Doc.undo(a.h);
+    switch ui.Hist.Doc.restore(a.rt, back.cur) {
+      case SRefusal(r): assert(false, 'the undo of an accept is refused: ${r.render()}');
+      case SOk(pre):
+        assert(Ser.serializeApp(pre.app) == before,
+          "undo did not return the document to its pre-weld bytes");
+    }
+
+    // Four accepts in ask order: four kids in that order and four versions,
+    // one per section and never two.
+    var many = ui.Hist.Doc.start(rt);
+    var art = rt;
+    var ask = ["hero", "feat", "price", "foot"];
+    for (i in 0...ask.length) {
+      var step = accept(many, art, sect(ask[i], "m" + i));
+      assert(step.no == null, 'the accept refused the section "${ask[i]}"');
+      many = step.h;
+      art = step.rt;
+    }
+    assert(many.versions.length == 4, 'four accepts left ${many.versions.length} versions');
+    assert(many.ops.length == 4, 'four accepts left ${many.ops.length} ops');
+    assert(kidIds(art.app).join(",") == was.concat(ask).join(","),
+      'four accepts left the kids ${kidIds(art.app)}, not the ask order');
+
+    // (c) A colliding section is refused in the kernel's own words, and the
+    // refusal leaves the document and the ledger exactly as they were: no
+    // partial application, no second op, and the proposal still standing.
+    var stood = Ser.serializeApp(a.rt.app);
+    var again = accept(a.h, a.rt, sect("foot", "again"));
+    assert(again.no != null, "a section colliding on its root id is accepted");
+    var word = again.no == null ? "" : again.no.render();
+    assert(word.indexOf('node "foot" exists in both') >= 0,
+      'the refusal is a paraphrase, not the kernel\'s: $word');
+    assert(again.no != null && again.no.gate == G2Graph,
+      "the weld refusal does not carry the graph gate");
+    assert(again.h.versions.length == a.h.versions.length
+      && again.h.ops.length == a.h.ops.length, "a refused weld reached the ledger");
+    assert(Ser.serializeApp(again.rt.app) == stood, "a refused weld moved the document");
+
+    // The collision is named by the kernel's own walk, so a cell it names is
+    // reported as a cell rather than folded into one sentence for everything.
+    var cell = switch Parse.parseApp(
+      '{"cells":[{"id":"count","init":0,"ty":"int"}],"edges":[],"root":{"dir":"v",'
+      + '"gap":"within-group","id":"side","k":"stack","kids":[{"content":"Studio",'
+      + '"id":"note","k":"text","pos":"a0"}]},"v":0}') {
+      case PApp(x): x;
+      case PRefusal(_): null;
+    };
+    assert(cell != null, "the colliding-cell fixture does not parse");
+    switch Shell.join(rt.app, cell) {
+      case PApp(_): assert(false, "a section redeclaring a cell is accepted");
+      case PRefusal(r): assert(r.render().indexOf('cell "count" exists in both') >= 0,
+        'the cell collision is not named by the kernel: ${r.render()}');
+    }
   }
 }

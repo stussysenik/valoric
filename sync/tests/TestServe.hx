@@ -9,6 +9,7 @@ import kernel.ledger.Ledger;
 import kernel.ops.Ops;
 import sync.Http.Res;
 import sync.Store;
+import sync.Store.Proj;
 import sync.Valoricd;
 import sync.Wire;
 
@@ -80,6 +81,7 @@ class TestServe {
       {m: "POST", p: "/v0/send", b: '{"c":"none","packs":[]}'},
       {m: "GET", p: "/v0/pull/none", b: null},
       {m: "GET", p: "/v0/boundary", b: null},
+      {m: "GET", p: "/v0/projects", b: null},
       {m: "GET", p: "/c/none", b: null},
       {m: "GET", p: "/admin", b: null},
     ];
@@ -91,8 +93,10 @@ class TestServe {
     trace("=== an unknown route names the closed set and nothing else ===");
     var nf = hit(root, "GET", "/admin");
     assert(nf.code == 404, 'GET /admin is 404');
-    assert(text(nf) == Http.ROUTES.join("\n"), 'the body is exactly the five method/path pairs');
-    assert(text(nf).split("\n").length == 5, 'five lines, nothing else');
+    assert(text(nf) == Http.ROUTES.join("\n"), 'the body is exactly the served method/path pairs');
+    // Derived, never retyped: a route added to the closed set moves this count
+    // with it, so the 404 body cannot drift from what the server actually serves.
+    assert(text(nf).split("\n").length == Http.ROUTES.length, 'one line per served route');
 
     trace("=== the boundary is byte-stable, integer-priced, float-free ===");
     var b1 = text(hit(root, "GET", "/v0/boundary"));
@@ -102,6 +106,21 @@ class TestServe {
     assert(b1.indexOf(".") < 0, 'no float anywhere in the record');
     assert(b1 == Canonical.serialize(Canonical.parse(b1)), 'the bytes are canonical');
     trace('  boundary: $b1');
+
+    trace("=== the project index is served, ascending and canonical ===");
+    var e1 = text(hit(root, "GET", "/v0/projects"));
+    assert(e1 == Canonical.serialize(Canonical.parse(e1)), 'the index bytes are canonical');
+    assert(e1 == text(hit(root, "GET", "/v0/projects")), 'two reads are byte-identical');
+    var listed = Proj.list(Canonical.parse(e1), "");
+    var stored = Store.list(root);
+    assert(listed.length == stored.length, 'the served index holds what the store holds');
+    var asc = true;
+    for (i in 1...listed.length) if (Store.bytewise(listed[i - 1].c, listed[i].c) > 0) asc = false;
+    assert(asc, 'the served index is ascending by c');
+    assert(e1.indexOf('"head":""') < 0, 'no entry carries an empty-head sentinel');
+    assert(text(hit("bin/sync/emptyroot", "GET", "/v0/projects")) == "[]",
+           'an empty store serves the canonical empty list');
+    trace('  index: $e1');
 
     trace("=== an unknown creation needs everything and has nothing ===");
     var offered = ["aa", "bb"];

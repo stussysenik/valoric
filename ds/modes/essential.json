@@ -1,1 +1,1 @@
-{"radius":{"s":1,"m":3,"l":5},"stroke":{"thick":"5px"},"measure":{"text":"40rem"}}
+{"measure":{"narrow":"28rem","text":"36rem","wide":"52rem"},"motion":{"base":"100ms","fast":"60ms","slow":"160ms"},"space":{"between-groups":12,"between-sections":24,"group-pad":8,"page":48,"within-group":6}}

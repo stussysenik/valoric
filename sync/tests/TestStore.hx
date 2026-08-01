@@ -244,6 +244,66 @@ class TestStore {
     // A push that re-offers everything after the fork must travel nothing.
     assert(Store.need(ls, ls, kvs).length == 0, 're-pushing a forked store sends zero versions');
 
+    trace("=== the index names every stored project once, ascending ===");
+    // Seeded out of alphabetical order on purpose: directory enumeration
+    // order is not a contract, and two reads must serve identical bytes.
+    var iroot = root + "/index";
+    wipe(iroot);
+    // Each project is a real ledger under its own id: the same packed ledger
+    // written under three names, so the ids are the only difference.
+    var ids = ["cc", "aa", "bb"];
+    for (id in ids) {
+      var led = iroot + "/" + id + "/ledger";
+      sys.FileSystem.createDirectory(iroot + "/" + id);
+      sys.FileSystem.createDirectory(led);
+      for (f in ["events.jsonl", "versions.jsonl"])
+        sys.io.File.saveContent(led + "/" + f, sys.io.File.getContent(Store.dir(kroot, kc) + "/" + f));
+    }
+    var idx = Store.list(iroot);
+    assert(idx.length == 3, 'three projects listed (got ${idx.length})');
+    assert(idx[0].c == "aa" && idx[1].c == "bb" && idx[2].c == "cc",
+           'the index is ascending by c (got ${[for (p in idx) p.c]})');
+    assert(idx[0].n == 6, 'each entry carries its version count (got ${idx[0].n})');
+    assert(idx[0].head == "", 'a creation with no HEAD lists with an empty head');
+
+    trace("=== an omitted head is an absent key, never a sentinel ===");
+    assert(Canonical.serialize(new Proj("aa", "", 2).toJson()) == '{"c":"aa","n":2}',
+           'an empty head is an omitted key');
+    assert(Canonical.serialize(new Proj("aa", "zz", 2).toJson()) == '{"c":"aa","head":"zz","n":2}',
+           'a present head is a key');
+    var back = Proj.list(Canonical.parse(Canonical.serialize(Proj.json(idx))), "");
+    assert(back.length == 3 && back[0].c == "aa" && back[2].n == 6, 'the index round-trips through canonical bytes');
+    refuses(() -> Proj.of(Canonical.parse('{"c":"a","n":1,"owner":"me"}'), ""), "unknown key",
+            'an owner field with no auth behind it is not representable');
+
+    trace("=== a non-project directory is omitted, not invented ===");
+    sys.FileSystem.createDirectory(iroot + "/notaproject");
+    assert(Store.list(iroot).length == 3, 'a stray directory is omitted');
+    assert(Store.list("bin/sync/nosuchroot").length == 0, 'a missing root is an empty index, not a throw');
+
+    trace("=== the index is a derivation, not a file ===");
+    var kinds = sys.FileSystem.readDirectory(iroot + "/aa");
+    assert(kinds.length == 1 && kinds[0] == "ledger", 'the store still holds ledgers only (got ${kinds})');
+    var one = Canonical.serialize(Proj.json(Store.list(iroot)));
+    var two = Canonical.serialize(Proj.json(Store.list(iroot)));
+    assert(one == two, 'two reads of an unchanged root are byte-identical');
+
+    trace("=== a stored project answers what is unfinished ===");
+    var groot = root + "/gen";
+    wipe(groot);
+    var gled = groot + "/g/ledger";
+    sys.FileSystem.createDirectory(groot + "/g");
+    sys.FileSystem.createDirectory(gled);
+    var empty = JsonValue.objectV(new Map<String, JsonValue>());
+    function golemEv(i: Int, k: EventKind) return new Event(i, i, Writer.Golem, k, empty);
+    for (e in [ev(0, 0, "a", "", "1"), golemEv(1, EventKind.Struct), golemEv(2, EventKind.Accept)])
+      kernel.events.Events.append(gled + "/events.jsonl", e);
+    assert(Store.steps(groot, "g").length == 1, 'the settled attempt is in the trail');
+    assert(Store.openStep(groot, "g") == -1, 'a settled project has nothing to resume');
+    kernel.events.Events.append(gled + "/events.jsonl", golemEv(3, EventKind.Struct));
+    assert(Store.openStep(groot, "g") == 3, 'an interrupted generation is named by its opening index');
+    assert(Store.steps(groot, "g").length == 2, 'the dead attempt is in the trail');
+
     trace('');
     trace('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';

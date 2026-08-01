@@ -25,7 +25,11 @@ rm -rf "$APP"
 mkdir -p "$C/MacOS" "$R/ui" "$R/ds" "$R/bin"
 
 # The face is compiled fresh — a stale bundle would ship a face nobody reviewed.
+# All four resources: Shell.selfTest opens the menu document, so a short set
+# leaves Resource.getString("menu") null and every verdict blank. bin/ is shared,
+# so a short build here poisons the canvas gate for whoever runs it next.
 haxe --resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter \
+  --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu \
   --main ui.Main --js bin/canvas.js
 
 # The three files the face is made of, in the same relative shape, so the

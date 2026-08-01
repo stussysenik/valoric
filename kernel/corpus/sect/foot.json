@@ -1,0 +1,1 @@
+{"cells":[],"edges":[],"root":{"dir":"v","gap":"within-group","id":"foot","k":"stack","kids":[{"content":"hello@studio","id":"mail","k":"text","pos":"20","style":{"fg":"ink-70","step":"mono0"}},{"content":"Made in Valoric","id":"copy","k":"text","pos":"40","style":{"fg":"ink-50","step":"mono0"}}],"style":{"bg":"paper-20","measure":"full","pad":"between-sections"}},"v":0}

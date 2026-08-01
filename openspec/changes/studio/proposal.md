@@ -122,9 +122,21 @@ replaced by the grammar, per the finding above.
 
 ## Gates
 
-- `openspec validate studio --strict` currently **fails** — proposal-only, no
-  delta spec, the same state as `golem` and `data`. It passes when its first
-  spec lands after the scholar pass. Recorded so the failure is expected rather
-  than discovered.
-- No task list is authored here. No student session may pick work from a change
-  with no `tasks.md`.
+- `openspec validate studio --strict` **passes** as of 2026-07-31: the first
+  spec landed as `specs/project-store/spec.md`, the sync-owned half of items 1
+  and 3. Items 2 (`preview`) and 4 (`span`) remain unspecced and are argued out
+  of that spec by name rather than dropped.
+- `sync/verify_ship.sh` is the gate for the specced half. It is **extended**,
+  never replaced — `ship`'s 25 PASS legs and its seven `NOT PROVEN:` lines
+  stand unchanged, and `studio` closes none of them.
+
+## Correction 2026-07-31 — the load-bearing finding was half wrong, in the cheap direction
+
+The finding above estimated "one event family (step proposed / accepted /
+refused) plus one replay rule". Reading `kernel/events/Event.hx` before writing
+the type: the algebra **already** carries `Writer.Golem` with `EventKind.Accept`
+and `EventKind.Reject`, and `kernel/tests/TestGolem.hx:185` already constructs
+one. The family exists; adding a second would put a kernel type beside the thing
+that wanted it (D108) and make two representations of one fact. **Only the
+replay rule was missing, and a replay rule is a fold.** The estimate was named
+in the proposal as the claim most likely to be wrong. It was.

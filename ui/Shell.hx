@@ -1,9 +1,15 @@
 package ui;
 
 import kernel.ir.Ir;
+import kernel.ir.Repair;
+import kernel.ir.Parse;
 import kernel.ir.Ser;
 import kernel.eval.Eval;
 import kernel.events.EventKind;
+import kernel.events.Writer;
+import kernel.golem.Provider;
+import kernel.golem.Provider.Reg;
+import kernel.golem.Wire.Wires;
 import ui.Backend;
 import ui.Cam;
 import ui.Tools;
@@ -22,16 +28,45 @@ import js.html.CanvasElement;
 // to on it — so one gesture implementation serves every canvas on the page.
 // `settle` null is a surface with no move: the press still takes a part and
 // the release is a press.
+// `region` is the untransformed box the scene is drawn inside; `cam` is the
+// view applied to it. The graph draws at 1:1 and hands back the identity
+// camera, so both canvases are picked by the same arithmetic rather than by
+// two conventions that happen to agree today.
 typedef Pick = {
   c: CanvasElement,
-  space: Void -> {w: Int, h: Int},
+  region: Void -> Element,
+  cam: Void -> Cam,
   list: Void -> Array<Hit>,
-  settle: Null<(App, NodeId, Int, Int, Array<Hit>) -> Null<App>>
+  settle: Null<(App, NodeId, Int, Int, Array<Hit>) -> Null<App>>,
+  // What a drag released on a second part means here. Null is a surface where
+  // two parts have nothing to say to each other, so every moved gesture is a
+  // move; the graph's is the edge between them. Like `settle`, it is a value
+  // rather than a branch — the release reads the same two lines on both
+  // canvases and only the functions differ.
+  wire: Null<(App, NodeId, NodeId) -> Null<App>>
 };
 #end
 
 // One workspace, switched by the bottom rail.
 enum PageKind { PDesign; PLogic; PMotion; }
+
+// Where a proposal stands. Three states and no fourth: nothing asked, a round
+// trip in flight since `at`, or a candidate document waiting on the person's
+// verdict. The document is not in this value — a proposal that has not been
+// accepted has not moved the ledger, so `BHold` carries the candidate beside
+// the runtime rather than inside it.
+enum Bid { BNone; BWait(at: Int); BHold(app: App); }
+
+// What an answer left behind: the state it lands the page in, and the refusal
+// the strip speaks if the boundary gave way. Two values rather than a mutated
+// state, so the transition is a pure function a test drives with no page under
+// it.
+typedef Bade = { s: St, why: Null<Refusal> };
+
+// A line a person dragged off a ruler, held in scene coordinates so the camera
+// moves over it rather than with it. `vert` is the axis it divides: a vertical
+// guide stands at scene x, a horizontal one at scene y.
+typedef Guide = { vert: Bool, at: Int };
 
 @:structInit class St {
   public var page: PageKind;
@@ -46,9 +81,13 @@ enum PageKind { PDesign; PLogic; PMotion; }
   public var words: Bool;   // rail labels beside the icons, off = icons alone
   public var peek: Bool;    // the device preview stands on the Logic page
   public var playing: Bool; // playback state
+  public var tl: Int;       // timeline dock height on the page that draws time
   public var cam: Array<Cam>; // one camera per page
   public var tool: ToolState; // active drawing tool and its state
   public var stack: String;   // the stack Publish emits into, a registry name
+  public var bid: Bid;        // where a golem proposal stands
+  public var rules: Bool;     // the ruler bands stand on the artboard
+  public var guides: Array<Array<Guide>>; // one array per page, scene units
 }
 
 class Shell {
@@ -56,12 +95,28 @@ class Shell {
   // they are the emitter's registry read at load, so a target added under
   // kernel/emit/targets speaks its own name here with no line changing.
   public static final chrome: Array<String> = [
-    "Design", "Logic", "Motion", "Publish", "Reset", "Layers",
-    "View", "Remix", "App", "Copy link", "Copy", "Target", "Generate", "Fit",
+    "Design", "Logic", "Motion", "Publish", "Reset", "Undo", "Redo", "Layers",
+    "View", "Remix", "App", "Copy link", "Copy", "Target", "Golem", "Fit",
+    "Accept", "Reject",
     "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
-    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out"
-  ].concat([for (s in stacks()) cap(s)]);
+    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out",
+    "Pan", "100%", "Zoom Selection", "Rulers", "Guides"
+  ].concat([for (a in aligns()) a.w]).concat([for (s in stacks()) cap(s)]);
+
+  // The six align acts as data: the word, the container shape whose cross axis
+  // the word names, and the value written. One list — the registry row, the
+  // handler and the test are three readings of it, never three lists.
+  public static function aligns(): Array<{w: String, col: Bool, v: String}> {
+    return [
+      {w: "Align Left",   col: true,  v: "start"},
+      {w: "Align Center", col: true,  v: "center"},
+      {w: "Align Right",  col: true,  v: "end"},
+      {w: "Align Top",    col: false, v: "start"},
+      {w: "Align Middle", col: false, v: "center"},
+      {w: "Align Bottom", col: false, v: "end"}
+    ];
+  }
 
   static final MAX = 32;
 
@@ -72,9 +127,13 @@ class Shell {
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
       frame: "desktop", words: true, peek: true, playing: false,
+      tl: tlTok("min"),
       cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}],
       tool: Tools.init(),
-      stack: stacks()[0]
+      stack: stacks()[0],
+      bid: BNone,
+      rules: true,
+      guides: [for (p in pages) []]
     };
   }
 
@@ -88,8 +147,33 @@ class Shell {
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
-      cam: s.cam.copy(), tool: s.tool, stack: s.stack
+      tl: s.tl,
+      cam: s.cam.copy(), tool: s.tool, stack: s.stack, bid: s.bid,
+      rules: s.rules, guides: [for (g in s.guides) g.copy()]
     };
+  }
+
+  // The bands shown or hidden. They are chrome over the region's own edges and
+  // take no slot from it, so this changes what is drawn and no box at all.
+  public static function ruled(s: St, on: Bool): St {
+    var n = dup(s);
+    n.rules = on;
+    return n;
+  }
+
+  // A guide placed on the page in front of the person, and one taken away.
+  // Session state: a guide is how the work is measured, never part of it.
+  public static function guide(s: St, p: PageKind, g: Guide): St {
+    var n = dup(s);
+    n.guides[pages.indexOf(p)].push(g);
+    return n;
+  }
+
+  public static function unguide(s: St, p: PageKind, i: Int): St {
+    var n = dup(s);
+    var a = n.guides[pages.indexOf(p)];
+    if (i >= 0 && i < a.length) a.splice(i, 1);
+    return n;
   }
 
   public static function go(s: St, p: PageKind): St {
@@ -107,6 +191,15 @@ class Shell {
   public static function label(s: St, on: Bool): St {
     var n = dup(s);
     n.words = on;
+    return n;
+  }
+
+  // Which of the two states time is in. Playback is a value, not an act with
+  // a life of its own: the toolbar control, the menu row and the frame loop
+  // read this one field, and nothing else writes it.
+  public static function play(s: St): St {
+    var n = dup(s);
+    n.playing = !s.playing;
     return n;
   }
 
@@ -176,6 +269,15 @@ class Shell {
     return n;
   }
 
+  // The timeline is the third dock and its height is one workspace value: it
+  // stands on the page that draws time and on no other, so there is no second
+  // page whose height could differ from it.
+  public static function resizeT(s: St, h: Int): St {
+    var n = dup(s);
+    n.tl = fit(h, tlTok("min"), tlTok("max"));
+    return n;
+  }
+
   public static function tool(s: St, t: Tool): St {
     var n = dup(s);
     n.tool = {tool: t, drawing: false, startX: 0, startY: 0, curX: 0, curY: 0};
@@ -222,14 +324,23 @@ class Shell {
       case "Preview": '<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M6.5 6.5l4 1.5-4 1.5z"/>';
       case "Zoom In": '<circle cx="7" cy="7" r="4.5"/><path d="M7 4.5v5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case "Fit": '<rect x="3" y="3" width="10" height="10" rx="1"/><path d="M3 3l3 3"/><path d="M13 3l-3 3"/><path d="M3 13l3-3"/><path d="M13 13l-3-3"/>';
-      case "Generate": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6"/><path d="M5 8h6"/>';
+      case "Golem": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6"/><path d="M5 8h6"/>';
+      case "Reset": '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3h-3"/>';
       case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
+      case "Rulers": '<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 6h3"/><path d="M2.5 9.5h2"/><path d="M2.5 13h3"/><path d="M6 2.5v3"/><path d="M9.5 2.5v2"/><path d="M13 2.5v3"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
   }
 
   static var tk: Dynamic = null;
+
+  // The timeline dock's bounds, read off the same token file the rest of the
+  // workspace geometry comes from: the floor is a token, never a literal.
+  public static function tlTok(key: String): Int {
+    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
+    return Reflect.field(Reflect.field(Reflect.field(tk, "workbench"), "timeline"), key);
+  }
 
   public static function slotTok(key: String): Int {
     if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
@@ -265,7 +376,7 @@ class Shell {
   // kernel/emit/targets is offered here with no line changing in this file —
   // the same law the device preset stands on with a different source.
   public static function stacks(): Array<String> {
-    return [for (t in kernel.emit.Target.registry()) t.name()];
+    return [for (t in kernel.emit.Registry.registry()) t.name()];
   }
 
   // One sample per NodeKind constructor, both stack directions. The Insert
@@ -308,15 +419,74 @@ class Shell {
     return out;
   }
 
+  // The Timeline's rows are the document's moving parts, read as a one-hop
+  // walk over the edges the document already holds. The chrome names them; it
+  // does not decide them, so removing the edge removes the row with no second
+  // list to keep in step.
   public static function tracks(rt: Rt): Array<String> {
-    return [];
+    return [for (t in Project.tracks(rt)) t.name];
   }
 
-  public static function ruler(): Array<String> {
-    if (tk == null) tk = haxe.Json.parse(haxe.Resource.getString("tokens"));
-    var slow: String = Reflect.field(Reflect.field(tk, "motion"), "slow");
-    var ms = Std.parseInt(slow);
-    return [for (i in 0...5) '${i * ms} ms'];
+  // The ruler leads with the clock cell's value now, so the numbers on screen
+  // are the document's and not a scale drawn beside it. Same derivation the
+  // motion panel's Clock row reads.
+  public static function ruler(rt: Rt): Array<String> {
+    return Project.ruler(rt);
+  }
+
+  // The container a part stands in. Align writes the container's own value, so
+  // a single selection has a reference box before a multi-part selection
+  // exists — which is what makes the act useful today.
+  public static function owner(app: App, id: NodeId): Null<{id: NodeId, k: NodeKind}> {
+    function kids(k: NodeKind): Array<ChildEntry> {
+      return switch k {
+        case NStack(_, _, ks): ks;
+        case NEach(_, ks): ks;
+        case NGrid(_, _, ks): ks;
+        case NScreen(_, ks): ks;
+        case _: [];
+      }
+    }
+    function walk(pid: NodeId, pk: NodeKind): Null<{id: NodeId, k: NodeKind}> {
+      for (e in kids(pk)) {
+        if ((e.id : String) == (id : String)) return {id: pid, k: pk};
+        var d = walk(e.id, e.k);
+        if (d != null) return d;
+      }
+      return null;
+    }
+    return walk(app.root.id, app.root.k);
+  }
+
+  // The band's thickness, one chrome row.
+  public static function band(): Int {
+    return Tok.wb("row");
+  }
+
+  // The scene distance between labelled ticks. Ticks stand at every lattice
+  // cell; a number stands at every tenth, and at every fiftieth below half
+  // scale, where the tenth would print on top of itself.
+  public static function labStep(z: Int): Int {
+    return Tok.unit() * (z >= 500 ? 10 : 50);
+  }
+
+  // Every number a band of `len` device pixels carries: the scene value and its
+  // offset from the band's near edge. Absolute multiples of the step — a ruler
+  // reads the scene, so its numbers hold their places while the camera moves
+  // over them.
+  public static function labels(c: Cam, len: Int, vert: Bool): Array<{at: Int, px: Int}> {
+    var s = labStep(c.z);
+    if (s <= 0 || len <= 0) return [];
+    var edge = vert ? Cam.scene(c, 0, 0).y : Cam.scene(c, 0, 0).x;
+    var v = Std.int(Math.ceil(edge / s) * s);
+    var out = [];
+    while (out.length < 4096) {
+      var p = vert ? Cam.screen(c, 0, v).y : Cam.screen(c, v, 0).x;
+      if (p > len) break;
+      if (p >= 0) out.push({at: v, px: p});
+      v += s;
+    }
+    return out;
   }
 
   static function clip(s: String): String {
@@ -337,24 +507,61 @@ class Shell {
   // that never calls mount.
   public static var hasClock = false;
 
-  public static function table(): Array<{name: String, key: String, menu: String}> {
+  // The phase is a parameter rather than a read of session state: the table is
+  // pure, so a test names the phase it wants and the page passes the one it is
+  // in. A caller that has no proposal in flight omits it.
+  public static function table(?b: Bid): Array<{name: String, key: String, menu: String}> {
+    var phase = b == null ? BNone : b;
     var out = [
       for (p in pages)
         {name: pageName(p), key: Std.string(pages.indexOf(p) + 1), menu: "Page"}
     ];
     out.push({name: "Reset", key: "", menu: "Edit"});
+    // The ledger's own walk, dispatched like any act: one row here, and the
+    // menu item, the palette row and the ⌘Z chord are its three renderings.
+    out.push({name: "Undo", key: "z", menu: "Edit"});
+    out.push({name: "Redo", key: "⌘⇧z", menu: "Edit"});
     for (d in devs()) out.push({name: cap(d), key: "", menu: "View"});
     out.push({name: "Preview", key: "", menu: "View"});
     out.push({name: "Zoom In", key: "=", menu: "View"});
     out.push({name: "Zoom Out", key: "-", menu: "View"});
-    out.push({name: "Fit", key: "0", menu: "View"});
+    // A bare key is taken with ⌘; a `⇧` prefix is taken with shift alone; a
+    // `⌘⇧` prefix with both. The three are the platform's, and they live in
+    // this one field so a chord is not a second table.
+    out.push({name: "Fit", key: "⇧1", menu: "View"});
+    out.push({name: "100%", key: "0", menu: "View"});
+    out.push({name: "Zoom Selection", key: "⇧2", menu: "View"});
+    // Pan is one registry entry so it is one thing to name and rebind. Held
+    // space is its chord; the menu row arms the same latch, which the next
+    // release drops — so the row acts, and there is still no mode to leave.
+    out.push({name: "Pan", key: "", menu: "View"});
+    // The bands are a view of the scene, so they hang where the other viewport
+    // acts hang and carry the same kind of chord.
+    out.push({name: "Rulers", key: "⇧3", menu: "View"});
+    // One row per align act, off the same list the handler reads.
+    for (a in aligns()) out.push({name: a.w, key: "", menu: "Edit"});
     out.push({name: "Insert", key: "", menu: "Edit"});
     // One entry per placeable part, off the same derivation the palette reads,
     // so a row, a menu item and a chord are three renderings of one command
     // rather than three lists that can disagree.
     for (p in kinds()) out.push({name: p.w, key: "", menu: "Edit"});
     if (hasClock) out.push({name: "Play", key: "", menu: "Page"});
-    out.push({name: "Generate", key: "g", menu: "Edit"});
+    // The front door and its verdict are one entry read in three phases: the
+    // door is gone while a proposal is in flight or standing, and the two
+    // verdicts exist only while one stands. Menu, chord and palette fall out
+    // of this list, so no phase needs a second rendering.
+    switch phase {
+      case BNone: out.push({name: "Golem", key: "g", menu: "Edit"});
+      case BWait(_):
+      case BHold(_):
+        out.push({name: "Accept", key: "", menu: "Edit"});
+        out.push({name: "Reject", key: "", menu: "Edit"});
+    }
+    // The registry read as a surface. One row, so the palette is a command
+    // like any other — it carries its own chord, hangs in a menu, and can be
+    // reached from inside itself. `View` because what it opens is a reading of
+    // this table, not a second place acts are declared.
+    out.push({name: "Commands", key: "k", menu: "View"});
     out.push({name: "Publish", key: "", menu: "File"});
     // One entry per registered stack, off the same read the picker makes, so
     // the menu item, the option and the command are three renderings of one
@@ -363,10 +570,156 @@ class Shell {
     return out;
   }
 
+  // Ranking is pure, so the palette's order is a value rather than a property
+  // of the rendering: a whole query early in the title beats one late, and a
+  // title that only holds the query's letters in order beats every whole match
+  // by nothing. -1 refuses the row. Lower is better.
+  public static function score(q: String, name: String): Int {
+    if (q == "") return 0;
+    var s = name.toLowerCase();
+    var t = q.toLowerCase();
+    var at = s.indexOf(t);
+    if (at >= 0) return at;
+    var i = 0;
+    var first = -1;
+    var last = -1;
+    for (k in 0...s.length) {
+      if (i < t.length && s.charAt(k) == t.charAt(i)) {
+        if (first < 0) first = k;
+        last = k;
+        i++;
+      }
+    }
+    return i == t.length ? 100 + (last - first) : -1;
+  }
+
+  // The rows a query leaves standing, best first and stable in registry order
+  // where two rank alike. An empty query lists the whole registry, so the
+  // commands no chord reaches are still one keystroke from being read. The row
+  // shape is a parameter: the table's rows and the page's bound rows are the
+  // same list read at two widths, never two lists.
+  public static function sift<T: {name: String}>(q: String, cs: Array<T>): Array<T> {
+    var hit = [for (c in cs) if (score(q, c.name) >= 0) c];
+    haxe.ds.ArraySort.sort(hit, function(a, b) return score(q, a.name) - score(q, b.name));
+    return hit;
+  }
+
+  // Every control one surface draws, named and in the order it draws them.
+  // The toolbar is built by walking this list, so what the page shows and what
+  // this says cannot disagree, and a control can be counted before a browser
+  // exists to measure it. `Device` and `Zoom` are the two values the bar
+  // carries — a preset and a percentage; every other entry is a command in
+  // `table`.
+  public static function toolbar(p: PageKind, peek: Bool, ?b: Bid): Array<String> {
+    var out: Array<String> = [];
+    if (p != PLogic || peek) out.push("Device");
+    if (p != PLogic) {
+      out.push("Zoom Out");
+      out.push("Zoom");
+      out.push("Zoom In");
+      out.push("Fit");
+      out.push("Rulers");
+    }
+    if (p == PLogic) out.push("Preview");
+    if (p == PDesign) out.push("Insert");
+    if (p == PLogic) out.push("Reset");
+    for (c in table(b)) if (c.name == "Golem") out.push("Golem");
+    if (p == PMotion && hasClock) out.push("Play");
+    for (n in panes(p)) out.push(n);
+    out.push("Publish");
+    return out;
+  }
+
+  // A label's nominal advance at the label step. The face draws proportional
+  // letterforms, so a character occupies a fraction of the step's size; this
+  // is that fraction, and it is only ever used to size a slot upward onto the
+  // lattice — never to place a glyph.
+  static inline var ADVANCE = 0.62;
+
+  // The box a pick declares, from the scale it offers rather than from the
+  // value standing in it: the widest word the scale can hold, plus the control
+  // box's pair of pads, rounded up onto the lattice. Choosing a shorter value
+  // therefore leaves every neighbour where it was (D68.1, D68.3).
+  public static function pickWidth(scale: Array<String>): Int {
+    var n = 0;
+    for (s in scale) {
+      var l = cap(s).length;
+      if (l > n) n = l;
+    }
+    var u = Tok.unit();
+    var w = n * Tok.size(TrLabel) * ADVANCE + 2 * Tok.space(GroupPad);
+    return Math.ceil(w / u) * u;
+  }
+
+  // The next value on a closed scale, wrapping at the end. A pick commits in
+  // one gesture by walking this, so the scale has no open state to be caught
+  // in. A value the scale does not carry lands on its first entry rather than
+  // nowhere — every input is a valid state, none is an error (D105).
+  public static function next(scale: Array<String>, cur: String): String {
+    if (scale.length == 0) return cur;
+    var i = scale.indexOf(cur);
+    return scale[(i + 1) % scale.length];
+  }
+
+  // The word one toolbar entry draws right now. A value entry reads the state;
+  // a command reads its own name. Paired with `slot`, which reads no state at
+  // all, this is D68.1 in two functions — the word moves, the box does not.
+  public static function says(n: String, s: St): String {
+    return switch n {
+      case "Device": cap(s.frame);
+      case _: n;
+    }
+  }
+
+  // The declared box of one toolbar entry, in device pixels. It is a function
+  // of the entry's name alone — no state reaches it — which is D68.1 written
+  // as a signature: a control that read its own value here would be a box
+  // sized by its content, and that reflow is what put `Rulers` over a device
+  // name clipped to `esktop`. The two entries carrying a value take the widest
+  // word their scale can hold; every command takes the token control box.
+  public static function slot(n: String): Int {
+    return switch n {
+      case "Device": pickWidth(devs());
+      case "Zoom": Tok.space(Sections) + Tok.space(Within);
+      case _: Tok.wb("ctl");
+    }
+  }
+
+  // The rail's controls: one tab per page, then `Publish`. The verb has two
+  // homes by the workspace spec — the page's toolbar and the rail — and that
+  // pair is the only name the screen carries twice.
+  public static function railbar(): Array<String> {
+    return [for (p in pages) pageName(p)].concat([PUB]);
+  }
+
+  // The one command with a home on both surfaces. Named once so the rail, the
+  // screen count and the dupes law read the same word.
+  public static inline final PUB = "Publish";
+
+  // Everything one page puts in front of a person at once: its toolbar and its
+  // rail. `dupes` is counted here as well as per surface, because a person
+  // reading the screen does not know which of two elements is a header and
+  // which is a footer — they read one command offered twice.
+  public static function face(p: PageKind, peek: Bool, ?b: Bid): Array<String> {
+    return toolbar(p, peek, b).concat(railbar());
+  }
+
+  // The names a surface draws more than once. One control is one home for one
+  // command: a name coming back twice from a single surface is two controls
+  // carrying the same act, which the eye reads as the interface saying a thing
+  // twice and the hand reads as two answers to one question.
+  public static function dupes(ctls: Array<String>): Array<String> {
+    var out: Array<String> = [];
+    for (i in 0...ctls.length) {
+      for (j in 0...i) if (ctls[j] == ctls[i] && out.indexOf(ctls[i]) < 0) out.push(ctls[i]);
+    }
+    return out;
+  }
+
   // The same table grouped for a menu bar. Titles and shortcuts only: the host
   // reads this across the JS boundary and holds no handler of its own.
-  public static function menu(): Array<{name: String, items: Array<{name: String, key: String}>}> {
-    var t = table();
+  public static function menu(?b: Bid): Array<{name: String, items: Array<{name: String, key: String}>}> {
+    var t = table(b);
     return [
       for (m in menus)
         {name: m, items: [for (c in t) if (c.menu == m) {name: c.name, key: c.key}]}
@@ -398,10 +751,99 @@ class Shell {
     return Eval.pulse(r, [{cell: id, val: VInt(cur + ms)}]);
   }
 
+  // The daemon relays; the page holds no key. A served byte cannot carry a
+  // secret, and the answer is still the provider's own, so `Golem.answer`
+  // stays the single parser on both sides of the relay.
+  public static inline final RELAY = "/v0/golem";
+
+  public static function bade(s: St, b: Bid): St {
+    var n = dup(s);
+    n.bid = b;
+    return n;
+  }
+
+  // A proposal is the repair loop pointed at bytes that do not parse yet: the
+  // current model with the person's words after it. Gate 1 refuses them, the
+  // refusal and the bytes are what the provider is shown, and whatever comes
+  // back faces the same two gates. No second parser and no second bound — the
+  // golem reaches the document by the path a malformed paste already takes.
+  public static function plead(model: String, said: String): String {
+    return model + "\n" + said;
+  }
+
+  // The round trip. `now` reads the page's state at the moment the answer
+  // lands rather than closing over the state at submit, which is the whole
+  // mechanism of the stale guard. The wire is a parameter, so a test drives
+  // this with a tape and the page drives it with the relay.
+  public static function summon(now: Void->St, model: String, said: String,
+      w: kernel.golem.Wire.Wire, at: Int, back: Bade->Void): Void {
+    Repair.parseAsync(plead(model, said), kernel.golem.Golem.ask(Reg.pinned(), w),
+      r -> back(land(now(), at, r)));
+  }
+
+  // What an answer does to the page. A continuation that lands while the page
+  // is no longer waiting on it — the person rejected, or submitted again — is
+  // discarded whole: the state comes back untouched and no refusal is spoken.
+  // Without this a slow first answer overwrites a fast second one, and a
+  // proposal nobody asked for appears.
+  public static function land(s: St, at: Int, r: Repaired): Bade {
+    var waiting = switch s.bid {
+      case BWait(w): w == at;
+      case _: false;
+    };
+    if (!waiting) return {s: s, why: null};
+    return switch r {
+      // The trail's last refusal is the one that stopped the loop — a provider
+      // fault when the boundary gave way, a grammar refusal when bytes came
+      // back and were still not a document.
+      case RTrail(t): {s: bade(s, BNone), why: t[t.length - 1]};
+      case RApp(a, _): {s: bade(s, BHold(a)), why: null};
+    };
+  }
+
+  // Accept joins, it does not replace: the golem answers with one section, so
+  // the proposal lands on the document the person already has, last among the
+  // root's kids. The index is read off the host at the moment of the weld, so
+  // a proposal written against older bytes still lands at today's end. A
+  // collision comes back as the kernel's own refusal, unchanged — the weld is
+  // total, so there is no half-joined document to render.
+  public static function join(host: App, guest: App): Parsed {
+    var n = switch host.root.k {
+      case NStack(_, _, ks) | NEach(_, ks) | NGrid(_, _, ks) | NScreen(_, ks): ks.length;
+      case _: 0;
+    };
+    return kernel.ir.Sect.weld(host, guest, n);
+  }
+
+  // The wait as a value, one place, re-read every frame rather than written
+  // once at submit — a value is what is true now.
+  public static function waited(ms: Int): String {
+    if (ms < 0) ms = 0;
+    return "golem " + Std.int(ms / 1000) + "." + Std.int(ms % 1000 / 100) + "s";
+  }
+
   #if js
   static var st: St;
+  // `move` is whether this drag can end as a move: the surface it started on
+  // has somewhere for the part to land. A drag that can only become an edge
+  // draws no ghost, because a ghost is a move in flight.
   static var dragNode: Null<{id: String, ox: Int, oy: Int, px: Int, py: Int,
-                             sx: Int, sy: Int, moved: Bool}> = null;
+                             sx: Int, sy: Int, moved: Bool, move: Bool}> = null;
+  // The pan gesture, held for exactly as long as the pointer is down. It is a
+  // local of the gesture rather than a field of `St` because nothing about a
+  // pan survives the release: the camera it produced does, and that is all.
+  static var panFrom: Null<{x: Float, y: Float, c: Cam}> = null;
+  static var spaceHeld = false;
+  // A guide being pulled off a band, and one being carried by its own line.
+  // Both are the gesture's, never `St`'s: what survives the release is the
+  // array the release writes, and nothing records that a drag happened.
+  static var newG: Null<Guide> = null;
+  static var dragG: Null<{i: Int, g: Guide}> = null;
+
+  // The gap a drag in flight will land in, in scene coordinates. Null between
+  // gestures and whenever the point names no receiving stack — the same
+  // refusal the release makes, shown while there is still time to move.
+  static var landBar: Null<ui.Project.Hit> = null;
   static var rt: Rt;
   static var hist: Hist;
   static var name: String;
@@ -410,6 +852,12 @@ class Shell {
   static var ghits: Array<Hit> = [];
   static var contentDirty = true;
   static var overlayDirty = true;
+  // Page builds since load. Read only by the self-test, which is the only
+  // place the count is a claim about anything.
+  static var builds = 0;
+  #if slowpan
+  static var slows = 0;
+  #end
   static var cachedFrame: Frame = null;
   
   static var root: Element;
@@ -418,6 +866,8 @@ class Shell {
   static var center: Element;
   static var stage: Element;
   static var cvwrap: Element;
+  static var rulH: Element = null;
+  static var rulV: Element = null;
   static var cv: CanvasElement;
   static var gwrap: Element;
   static var gcv: CanvasElement;
@@ -425,12 +875,26 @@ class Shell {
   static var layers: Element;
   static var props: Element;
   static var pop: Element;
-  
+  static var pal: Element;
+
   static var pulse0 = 0.0;
   static var t0: Float = 0;
   static var first = true;
   static var flashCount = 0;
   static var flashId: Null<NodeId> = null;
+
+  #if editharness
+  // The falsifier's clock, compiled out of the release face: the hook fires
+  // last inside the frame that drew, and probe() reads the session's live
+  // state, so the harness times what a hand would see.
+  public static var painted: Null<Void -> Void> = null;
+
+  public static function probe(): {app: App, hits: Array<Hit>, sel: Null<NodeId>,
+      frame: String, versions: Int} {
+    return {app: rt.app, hits: hits, sel: st.sel, frame: st.frame,
+            versions: hist.versions.length};
+  }
+  #end
 
   public static function mount(d: App, appName: String, started: Float): Void {
     rt = Eval.init(d);
@@ -457,7 +921,7 @@ class Shell {
     // command by name. It carries no state and no command of its own, so the
     // menu bar it draws is this registry and nothing else.
     untyped Browser.window.vlr = {
-      menu: function() return haxe.Json.stringify(menu()),
+      menu: function() return haxe.Json.stringify(menu(st.bid)),
       run: function(cmd: String) run(cmd)
     };
 
@@ -468,6 +932,12 @@ class Shell {
 
     Browser.window.addEventListener("resize", function(_) { contentDirty = true; overlayDirty = true; });
     Browser.window.addEventListener("keydown", key);
+    // Space arms the pan for as long as it is held. Bound beside the command
+    // dispatch rather than inside it: a held modifier is not a command, and
+    // routing it through the registry would make it one.
+    Browser.window.addEventListener("keyup", function(e: js.html.KeyboardEvent) {
+      if (e.key == " ") spaceHeld = false;
+    });
     Browser.window.addEventListener("pointerdown", away);
     loop();
     // The self-test drives dozens of gestures through the surface, so it runs
@@ -482,7 +952,7 @@ class Shell {
   // throws the first time the registry is read, which the face's zero-error
   // gate catches; it cannot reach a surface as a dead control.
   static function commands(): Array<{name: String, key: String, menu: String, run: Void->Void}> {
-    return [for (c in table()) {name: c.name, key: c.key, menu: c.menu, run: act(c.name)}];
+    return [for (c in table(st.bid)) {name: c.name, key: c.key, menu: c.menu, run: act(c.name)}];
   }
 
   static function act(n: String): Void->Void {
@@ -499,86 +969,67 @@ class Shell {
       if (cap(s) == n) return function() { st = stk(st, s); syncStack(); };
     for (p in kinds())
       if (p.w == n) return function() place(p.k);
+    for (a in aligns())
+      if (a.w == n) return function() lay(a.col, a.v);
     return switch n {
       case "Reset": function() { into(Eval.init(rt.app), "reset"); fill(); };
+      case "Undo": undo;
+      case "Redo": redo;
       case "Preview": function() { st = peek(st, !st.peek); buildPage(); };
-      case "Zoom In": function() {
-        var i = pages.indexOf(st.page);
-        var c = st.cam[i];
-        var cx = Std.int(Browser.window.innerWidth / 2);
-        var cy = Std.int(Browser.window.innerHeight / 2);
-        var n = dup(st);
-        n.cam = st.cam.copy();
-        n.cam[i] = Cam.zoomAt(c, cx, cy, Cam.step(c, true));
-        st = n;
-        buildPage();
+      // The two keyboard zooms anchor at the region's centre, so the thing
+      // being looked at stays looked at. The pointer zoom anchors at the
+      // pointer; both go through the same `zoomAt`.
+      case "Zoom In": function() look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), true)));
+      case "Zoom Out": function() look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), false)));
+      // Fit frames the whole scene: every part unioned with the device frame.
+      // An empty document has no extent, so the act has nothing to do and the
+      // camera does not move — a refusal for that would be noise.
+      case "Fit": function() frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
+      // The same act over the selected part's box alone. With nothing selected
+      // it is Fit, so the chord is never dead.
+      case "Zoom Selection": function() {
+        var s = st.sel;
+        if (s != null) for (h in hits) if ((h.id : String) == (s : String)) { frame(h); return; }
+        frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
       };
-      case "Zoom Out": function() {
-        var i = pages.indexOf(st.page);
-        var c = st.cam[i];
-        var cx = Std.int(Browser.window.innerWidth / 2);
-        var cy = Std.int(Browser.window.innerHeight / 2);
-        var n = dup(st);
-        n.cam = st.cam.copy();
-        n.cam[i] = Cam.zoomAt(c, cx, cy, Cam.step(c, false));
-        st = n;
-        buildPage();
-      };
-      case "Fit": function() {
-        // Zoom to fit: center camera on selection, or fit all if none
-        if (st.sel != null) {
-          for (h in hits) {
-            if ((h.id : String) == (st.sel : String)) {
-              var i = pages.indexOf(st.page);
-              var c = st.cam[i];
-              var vw = Browser.window.innerWidth;
-              var vh = Browser.window.innerHeight;
-              // Center the selected element in the viewport
-              var cx = h.x + Std.int(h.w / 2);
-              var cy = h.y + Std.int(h.h / 2);
-              var n = dup(st);
-              n.cam = st.cam.copy();
-              // Zoom to a level that shows the element with padding
-              var zw = Std.int(h.w + Tok.space(Sections) * 4);
-              var zh = Std.int(h.h + Tok.space(Sections) * 4);
-              var zx = Std.int(vw * Cam.Z_ONE / zw);
-              var zy = Std.int(vh * Cam.Z_ONE / zh);
-              var z = Std.int(Math.min(zx, zy));
-              if (z < Cam.Z_MIN) z = Cam.Z_MIN;
-              if (z > Cam.Z_MAX) z = Cam.Z_MAX;
-              n.cam[i] = {x: Std.int(vw / 2) - Std.int(cx * z / Cam.Z_ONE),
-                          y: Std.int(vh / 2) - Std.int(cy * z / Cam.Z_ONE),
-                          z: z};
-              st = n;
-              buildPage();
-              break;
-            }
-          }
-        } else {
-          // Fit all: zoom to 100% centered
-          var i = pages.indexOf(st.page);
-          var n = dup(st);
-          n.cam = st.cam.copy();
-          n.cam[i] = {x: 0, y: 0, z: Cam.Z_ONE};
-          st = n;
-          buildPage();
-        }
-      };
+      // The known place. Not a fit — 1:1 with the scene origin at the region's
+      // top-left, so a person who is lost has one press back to a coordinate
+      // system they can read.
+      case "100%": function() look(Cam.one());
+      // Arms the same latch held space arms. The next press pans and the
+      // release drops it, so nothing outlives the gesture and `St` never
+      // records that panning happened.
+      case "Pan": function() { spaceHeld = true; };
+      case "Rulers": function() { st = ruled(st, !st.rules); buildPage(); };
       case "Insert": insert;
       case "Play": function() {
-        st.playing = !st.playing;
+        st = play(st);
         if (st.playing) pulse0 = Browser.window.performance.now();
         contentDirty = true;
         overlayDirty = true;
       };
-      case "Generate": generate;
+      case "Golem": golem;
+      case "Accept": keep;
+      case "Reject": drop;
       case "Publish": toggle;
+      case "Commands": openPal;
       case _: throw 'command "$n" is on the table with no act';
     };
   }
 
   static function key(e: js.html.KeyboardEvent): Void {
-    if (e.key == "Escape" && pop != null) { close(); return; }
+    if (e.key == " ") { spaceHeld = true; e.preventDefault(); return; }
+    // Escape leaves one surface at a time, innermost first: the palette stands
+    // over the popover, so a person who opened both is not thrown out of both
+    // by one press.
+    if (e.key == "Escape") {
+      if (pal != null) { shut(); return; }
+      if (pop != null) { close(); return; }
+    }
+    // While the field is open the unmodified keyboard is the query. Without
+    // this a typed "r" reaches the rect tool and the letter lands in the box
+    // at the same time — one keystroke with two answers.
+    if (pal != null && !e.metaKey) return;
     // Tool shortcuts: single key, no modifier
     if (!e.metaKey && !e.ctrlKey && !e.altKey) {
       var t = Tools.fromKey(e.key);
@@ -605,6 +1056,24 @@ class Shell {
         return;
       }
     }
+    // A `⇧`-prefixed chord is taken with shift alone, so the viewport acts sit
+    // where every canvas tool puts them without colliding with the ⌘ set.
+    for (c in commands())
+      if (c.key.length > 1 && c.key.charAt(0) == "⇧" && e.shiftKey && !e.metaKey
+          && c.key.substr(1) == e.key) {
+        e.preventDefault();
+        c.run();
+        return;
+      }
+    // The platform's redo is ⌘⇧Z: a `⌘⇧`-prefixed chord is taken with both
+    // keys, so it cannot collide with a ⇧-alone viewport act or a typed letter.
+    for (c in commands())
+      if (c.key.length > 2 && c.key.substr(0, 2) == "⌘⇧" && e.metaKey && e.shiftKey
+          && c.key.substr(2) == e.key) {
+        e.preventDefault();
+        c.run();
+        return;
+      }
     if (!e.metaKey) return;
     for (c in commands())
       if (c.key != "" && c.key == e.key) {
@@ -616,6 +1085,14 @@ class Shell {
 
   static function run(cmd: String): Void {
     for (c in commands()) if (c.name == cmd) c.run();
+  }
+
+  // Whether the registry offers a command right now. A control asks this
+  // rather than restating the condition the table already holds, so a row that
+  // leaves the table takes its button with it.
+  public static function has(cmd: String): Bool {
+    for (c in table(st.bid)) if (c.name == cmd) return true;
+    return false;
   }
 
   // A rail control is its icon and its word. The word is the element the
@@ -637,17 +1114,17 @@ class Shell {
     var r = el("footer", "rail");
     var seg = el("nav", "seg");
     seg.setAttribute("aria-label", pageName(PDesign));
-    for (p in pages) {
-      var b = ctl("ctl tab", pageName(p));
-      b.onclick = function(_) run(pageName(p));
-      seg.appendChild(b);
-    }
     r.appendChild(seg);
 
-    var pub = ctl("ctl cmd pub", "Publish");
-    pub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
-    pub.style.marginLeft = "auto";
-    r.appendChild(pub);
+    // The rail's own declaration, walked the same way the toolbar's is: the
+    // page tabs inside the switcher, the verb beside it. `.seg` is the mode
+    // switcher and holds pages alone, so the verb is appended to the rail.
+    for (n in railbar()) {
+      if (n == PUB) { r.appendChild(verb("pub", n)); continue; }
+      var b = ctl("ctl tab", n);
+      b.onclick = function(_) run(n);
+      seg.appendChild(b);
+    }
 
     r.addEventListener("contextmenu", function(e: js.html.Event) {
       e.preventDefault();
@@ -698,18 +1175,63 @@ class Shell {
   // that is the pages the preview stands on, never a control that changes
   // nothing where it stands.
   static function preset(): Element {
-    var s = el("select", "ctl cmd dev");
-    s.setAttribute("tabindex", "0");
-    s.setAttribute("aria-label", cap(st.frame));
-    for (o in devs()) {
-      var op = Browser.document.createElement("option");
-      op.setAttribute("value", o);
-      op.textContent = cap(o);
-      if (st.frame == o) op.setAttribute("selected", "true");
-      s.appendChild(op);
+    return dial("dev", cap(st.frame), slot("Device"),
+      function() run(cap(next(devs(), st.frame))));
+  }
+
+  // A pick: one drawn control over a closed scale, on the same box the token
+  // scale gives every other control. It is not a native widget — a native one
+  // brings the host's own type, pad and arrow, and a flex row shrinks it below
+  // its text where it shrinks no button, which is how the bar came to stand
+  // over a device name clipped to `esktop`. The box is the slot's, the label
+  // is the value in force, and one press commits the next value, so there is
+  // no open-then-choose and no half-chosen state.
+  static function dial(cls: String, label: String, w: Int, act: Void -> Void): Element {
+    var b = ctl("ctl cmd " + cls, label);
+    b.style.flex = "none";
+    b.style.width = w + "px";
+    b.setAttribute("tabindex", "0");
+    b.onclick = function(e) { e.stopPropagation(); act(); };
+    return b;
+  }
+
+  // One command control: the labelled icon, and the act it dispatches. The
+  // press stops there rather than reaching the page beneath, which is what
+  // closes an open popover without the popover knowing about this control.
+  static function verb(cls: String, name: String, ?pressed: Bool): Element {
+    var b = ctl("ctl cmd " + cls, name);
+    if (pressed != null) b.setAttribute("aria-pressed", pressed ? "true" : "false");
+    b.onclick = function(e) { e.stopPropagation(); run(name); };
+    return b;
+  }
+
+  // One declared toolbar entry as its control. Every branch returns an element
+  // sized by the token scale and by nothing it happens to hold, so the bar is
+  // the same shape whichever page names it.
+  static function top(n: String, side: Array<String>): Element {
+    return switch n {
+      case "Device": preset();
+      case "Zoom": zoomVal();
+      case "Zoom In" | "Zoom Out" | "Fit": zoomCtl(n);
+      // `rule` and not `rul`: the bands the toggle shows carry `rul`, and a
+      // control sharing the overlay's word inherits its absolute placement and
+      // leaves the bar's flow. One word, one concept.
+      case "Rulers": verb("rule", n, st.rules);
+      case "Preview": eye();
+      case "Insert": verb("add", n);
+      case "Reset": verb("rst", n);
+      case "Golem": verb("gol", n);
+      case "Play": verb("play", n, st.playing);
+      case "Publish": verb("pub", n);
+      // Anything else the declaration names is one of the page's two panels.
+      // The right-hand one takes the free space before it, so the pair sits at
+      // the trailing edge on every page without a second rule per page.
+      case _:
+        var right = n == side[1];
+        var b = pin(n, right);
+        if (right) b.style.marginLeft = "auto";
+        b;
     }
-    s.onchange = function(e: Dynamic) run(cap(e.target.value));
-    return s;
   }
 
   static function zoomCtl(name: String): Element {
@@ -718,13 +1240,74 @@ class Shell {
     return b;
   }
 
+  // The camera the page in front of the user is looking through. One read, so
+  // the hit map, the transform and the zoom value cannot name three cameras.
+  static function cur(): Cam {
+    return st.cam[pages.indexOf(st.page)];
+  }
+
+  // The current page's camera replaced, as a value. Every viewport act lands
+  // here, so `St` gains no second path to the view.
+  static function look(c: Cam): Void {
+    var i = pages.indexOf(st.page);
+    var n = dup(st);
+    n.cam = st.cam.copy();
+    n.cam[i] = c;
+    st = n;
+    // A camera is what the frame reads, so a change to it marks the frame and
+    // stops there. Rebuilding the page here spent every panel on every move: a
+    // pan fires twenty pointermoves between two frames, and the hand is owed
+    // one scene offset, not twenty page builds.
+    overlayDirty = true;
+  }
+
+  // The region's centre, where a keyboard zoom anchors: the point a person is
+  // already looking at when they have no pointer on the scene.
+  static function mid(): {x: Int, y: Int} {
+    var r = cvwrap != null ? Cam.box(cvwrap) : null;
+    if (r == null) return {x: Std.int(Browser.window.innerWidth / 2),
+                           y: Std.int(Browser.window.innerHeight / 2)};
+    return {x: Std.int(r.width / 2), y: Std.int(r.height / 2)};
+  }
+
+  // Frame a box, or do nothing. `null` is the empty extent, and an act with
+  // nothing to do moves nothing and refuses nothing.
+  static function frame(b: Null<{x: Int, y: Int, w: Int, h: Int}>): Void {
+    if (b == null) return;
+    var r = cvwrap != null ? Cam.box(cvwrap) : null;
+    var vw = r == null ? Browser.window.innerWidth : Std.int(r.width);
+    var vh = r == null ? Browser.window.innerHeight : Std.int(r.height);
+    look(Cam.fit(b, vw, vh, Tok.space(Sections)));
+  }
+
+  static function zoomText(): String {
+    return Math.round(cur().z / 10) + "%";
+  }
+
   static function zoomVal(): Element {
     var z = el("span", "zv");
-    var c = st.cam[pages.indexOf(st.page)];
-    z.textContent = Math.round(c.z / 10) + "%";
+    z.textContent = zoomText();
     return z;
   }
 
+  // The zoom is a value the camera carries, so it is re-read in the frame that
+  // moved the camera — the same read the numbers on the bands make.
+  static function paintZoom(): Void {
+    var z = Browser.document.querySelector(".zv");
+    if (z != null) z.textContent = zoomText();
+  }
+
+
+  // A capture is an ask, not a contract: a scripted pointer the browser never
+  // registered as active has no capture to take, and the gesture runs without
+  // one. Nothing the page receives may throw — the status bar's errs counter
+  // is the gate's honest zero.
+  static function capture(el: Element, id: Int): Void {
+    try el.setPointerCapture(id) catch (_: Dynamic) {}
+  }
+  static function release(el: Element, id: Int): Void {
+    try el.releasePointerCapture(id) catch (_: Dynamic) {}
+  }
 
   // The one pointer contract. A press takes the part under it, the way every
   // direct-manipulation tool takes one — selecting first would cost a second
@@ -732,16 +1315,41 @@ class Shell {
   // moved is a press, one that moved is a move. Both canvases are bound here,
   // so the graph and the artboard cannot answer a pointer differently.
   static function pick(p: Pick): Void {
-    // Client pixels to the coordinates the scene was laid out in: the box a
-    // canvas occupies is a display scale, never the space its hits stand in.
+    // Client pixels to the coordinates the scene was laid out in, through the
+    // camera and nothing else. The old arithmetic divided out the drawn box's
+    // width, which reads the display scale back off the layout and agrees with
+    // the drawing only while the pan is zero.
     function to(e: js.html.PointerEvent): {x: Int, y: Int} {
-      var r = p.c.getBoundingClientRect();
-      var s = p.space();
-      return {x: Std.int((e.clientX - r.left) * s.w / r.width),
-              y: Std.int((e.clientY - r.top) * s.h / r.height)};
+      return Cam.hit(p.cam(), p.region(), e.clientX, e.clientY);
     }
     p.c.onpointerdown = function(e) {
+      // The pan gesture is read before the pick, because a held pan means the
+      // press was never aimed at a part. Space held or the middle button, and
+      // nothing about it reaches `St`: on release the camera is where it was
+      // left and no mode indicator remains, because there was no mode.
+      if (p.settle != null && (spaceHeld || e.button == 1)) {
+        panFrom = {x: e.clientX, y: e.clientY, c: p.cam()};
+        capture(p.c, e.pointerId);
+        return;
+      }
       var at = to(e);
+      // A guide stands over the work, so a press on its line takes the line
+      // and not the part beneath it. Carried at the same threshold a snap is
+      // felt at, so what the hand can grab is what the hand can hit.
+      if (p.settle != null && st.rules) {
+        var gs = st.guides[pages.indexOf(st.page)];
+        var t = Snap.tol(p.cam().z);
+        for (i in 0...gs.length) {
+          var d = gs[i].vert ? at.x - gs[i].at : at.y - gs[i].at;
+          if (d < 0) d = -d;
+          if (d <= t) {
+            dragG = {i: i, g: gs[i]};
+            capture(p.c, e.pointerId);
+            overlayDirty = true;
+            return;
+          }
+        }
+      }
       var list = p.list();
       var id = Project.at(list, at.x, at.y);
       var h = null;
@@ -753,36 +1361,98 @@ class Shell {
       // gesture becomes is another.
       Log.emit(Mark, (id : String));
       st = select(st, id);
-      if (p.settle != null) {
+      // A drag opens on any surface that has something for it to become. The
+      // artboard's is a move, the graph's is an edge, and `move` carries which
+      // one this gesture can end as — the ghost is a move in flight, so a graph
+      // drag draws none.
+      if (p.settle != null || p.wire != null) {
         dragNode = {id: id, ox: at.x - h.x, oy: at.y - h.y, px: h.x, py: h.y,
-                    sx: at.x, sy: at.y, moved: false};
-        p.c.setPointerCapture(e.pointerId);
+                    sx: at.x, sy: at.y, moved: false, move: p.settle != null};
+        capture(p.c, e.pointerId);
       }
       fill();
     };
     p.c.onpointermove = function(e) {
+      if (panFrom != null) {
+        // Device pixels, one for one: the scene follows the cursor at every
+        // zoom, which a delta divided by `z` cannot do.
+        var f = panFrom;
+        look({x: f.c.x + Std.int(e.clientX - f.x), y: f.c.y + Std.int(e.clientY - f.y), z: f.c.z});
+        return;
+      }
+      if (dragG != null) {
+        var at = to(e);
+        dragG = {i: dragG.i, g: {vert: dragG.g.vert, at: dragG.g.vert ? at.x : at.y}};
+        overlayDirty = true;
+        return;
+      }
       if (dragNode == null) return;
       var at = to(e);
       var u = Tok.unit();
       if (Edit.moved(dragNode.sx, dragNode.sy, at.x, at.y, u)) dragNode.moved = true;
-      dragNode.px = Math.round((at.x - dragNode.ox) / u) * u;
-      dragNode.py = Math.round((at.y - dragNode.oy) / u) * u;
+      dragNode.px = Edit.snap(at.x - dragNode.ox, u);
+      dragNode.py = Edit.snap(at.y - dragNode.oy, u);
+      // The same point the release settles from, so what is drawn during the
+      // drag is what the document takes when it ends. A surface with no move
+      // has no gap to land in, so it reads none.
+      landBar = dragNode.move
+        ? Edit.landing(rt.app, dragNode.id,
+            dragNode.px + dragNode.ox, dragNode.py + dragNode.oy, p.list())
+        : null;
       overlayDirty = true;
       fill();
     };
     p.c.onpointerup = function(e) {
+      if (panFrom != null) {
+        panFrom = null;
+        release(p.c, e.pointerId);
+        return;
+      }
+      // Let go over the band it came from and the guide is gone; anywhere else
+      // and it is where it was let go.
+      if (dragG != null) {
+        var g = dragG;
+        dragG = null;
+        release(p.c, e.pointerId);
+        st = unguide(st, st.page, g.i);
+        if (!onBand(p.region(), e.clientX, e.clientY)) st = guide(st, st.page, g.g);
+        buildPage();
+        return;
+      }
       if (dragNode == null) return;
       var d = dragNode;
       dragNode = null;
-      p.c.releasePointerCapture(e.pointerId);
+      landBar = null;
+      release(p.c, e.pointerId);
       overlayDirty = true;
+      // A press that never left its lattice cell is a selection and nothing
+      // else: no op, no version, no gesture to resolve.
       if (!d.moved) { tap(d.id); return; }
       // The ghost's own corner is where the part was let go — the pointer
       // may sit anywhere inside it.
-      var doc = p.settle(rt.app, d.id, d.px + d.ox, d.py + d.oy, p.list());
-      if (doc == null) { fill(); return; }
+      var x = d.px + d.ox;
+      var y = d.py + d.oy;
+      // Released over a second part, the gesture is the wire between them;
+      // released anywhere else there is no second end, so it falls through to
+      // the move. A dangling edge is not a third outcome — the IR has no
+      // representation for one, so there is nothing to fall to.
+      var over = p.wire == null ? null : Project.at(p.list(), x, y);
+      var doc = over != null && (over : String) != (d.id : String)
+        ? p.wire(rt.app, d.id, over)
+        : (p.settle == null ? null : p.settle(rt.app, d.id, x, y, p.list()));
+      if (doc == null) {
+        // A drop nothing can hold is a refusal, told once — silence would
+        // read as landed. A wire's null is absence, not refusal, so quiet.
+        if (p.settle != null)
+          say(({gate: G2Graph, path: (d.id : String),
+                msg: "nothing here can hold it"} : Refusal));
+        fill();
+        return;
+      }
+      // Both gates run inside the seam, so a wire the grammar refuses lands as
+      // the kernel's own sentence in the strip and advances no version.
       switch ui.Hist.Doc.morph(rt, doc) {
-        case SOk(next): into(next, "move");
+        case SOk(next): into(next, over != null ? "wire" : "move");
         case SRefusal(r): say(r);
       }
       fill();
@@ -816,22 +1486,109 @@ class Shell {
       back = Backend.make(BkCanvas2d, cv);
       // The artboard's hits stand in the device's coordinates, not the box the
       // canvas happens to occupy, so the zoom scale is divided out here.
-      pick({c: cv, space: function() return frameSize(st.frame),
-            list: function() return hits, settle: Edit.drop});
+      pick({c: cv, region: function() return cvwrap, cam: function() return cur(),
+            list: function() return hits, settle: Edit.drop, wire: null});
     }
     cvwrap.appendChild(cv);
+    // The bands stand over the region's own edges, so showing them takes no
+    // slot from anything: every other region's box is what it was.
+    if (cls == "stage" && st.rules) { bands(cvwrap, false); bands(cvwrap, true); }
     df.appendChild(cvwrap);
     s.appendChild(df);
     return s;
   }
 
+  // One ruler band. Ticks are the lattice, drawn as the band's own background
+  // so a thousand of them cost one node; the numbers are elements, because
+  // they are values and a value is text. A press on the band pulls a guide.
+  static function bands(wrap: Element, vert: Bool): Void {
+    var b = el("div", "rul " + (vert ? "v" : "h"));
+    if (vert) rulV = b else rulH = b;
+    b.onpointerdown = function(e: js.html.PointerEvent) {
+      var at = Cam.hit(cur(), wrap, e.clientX, e.clientY);
+      newG = {vert: !vert, at: vert ? at.y : at.x};
+      capture(b, e.pointerId);
+      overlayDirty = true;
+    };
+    b.onpointermove = function(e: js.html.PointerEvent) {
+      if (newG == null) return;
+      var at = Cam.hit(cur(), wrap, e.clientX, e.clientY);
+      newG = {vert: newG.vert, at: newG.vert ? at.x : at.y};
+      overlayDirty = true;
+    };
+    b.onpointerup = function(e: js.html.PointerEvent) {
+      if (newG == null) return;
+      var g = newG;
+      newG = null;
+      release(b, e.pointerId);
+      // Let go over the band it came from and the guide was never placed.
+      if (!onBand(wrap, e.clientX, e.clientY)) st = guide(st, st.page, g);
+      buildPage();
+    };
+    wrap.appendChild(b);
+  }
+
+  // The bands' contents, read off the camera in the frame that draws it: the
+  // numbers are values, so they are re-read whenever the view moves rather
+  // than written once at build, when the region had no box yet.
+  static function paintRulers(): Void {
+    if (cvwrap == null) return;
+    var c = cur();
+    var r = Cam.box(cvwrap);
+    for (vert in [false, true]) {
+      var b = vert ? rulV : rulH;
+      if (b == null || b.parentElement == null) continue;
+      b.innerHTML = "";
+      var len = Std.int(vert ? r.height : r.width);
+      var pitch = Tok.unit() * c.z / Cam.Z_ONE;
+      // Under two device pixels a tick and its neighbour are the same pixel,
+      // so the band shows the numbers alone rather than a solid tint.
+      if (pitch >= 2) {
+        var o = vert ? c.y : c.x;
+        var off = ((o % pitch) + pitch) % pitch;
+        var dir = vert ? "to bottom" : "to right";
+        b.style.backgroundImage = 'repeating-linear-gradient($dir, '
+          + 'var(--semantic-hairline) 0 1px, transparent 1px ${pitch}px)';
+        b.style.backgroundPosition = vert ? '0 ${off}px' : '${off}px 0';
+      } else {
+        b.style.backgroundImage = "none";
+      }
+      for (l in labels(c, len, vert)) {
+        var t = el("span", "tk");
+        t.textContent = Std.string(l.at);
+        if (vert) t.style.top = l.px + "px" else t.style.left = l.px + "px";
+        b.appendChild(t);
+      }
+    }
+  }
+
+  // One guide as one overlay rect, a device pixel wide at every zoom because
+  // the scene is scaled after it is drawn.
+  static function rule(over: Frame, g: Guide, w: Int, h: Int): Void {
+    var t = Std.int(Math.max(1, Math.round(Cam.Z_ONE / cur().z)));
+    over.cmds.push(g.vert ? DRect(g.at, 0, t, h, CGrammar, null, RM)
+                          : DRect(0, g.at, w, t, CGrammar, null, RM));
+  }
+
+  // Whether a client point stands on either band. A guide dropped here goes
+  // back where it came from, which is how a guide is taken away.
+  static function onBand(wrap: Element, cx: Float, cy: Float): Bool {
+    if (!st.rules) return false;
+    var r = Cam.box(wrap);
+    var w = band();
+    return (cx - r.left) < w || (cy - r.top) < w;
+  }
+
   static function buildPage(): Void {
+    builds++;
     // A popover is anchored to the toolbar, so the toolbar's rebuild takes it
     // with it — closed here, never left standing as a node off the page.
     close();
     workspace.innerHTML = "";
     layers = null;
     props = null;
+    rulH = null;
+    rulV = null;
 
     // The page names its own toolbar, its own two panels and its own toolbar
     // height token; nothing from another page reaches this build.
@@ -843,42 +1600,11 @@ class Shell {
     brand.textContent = name;
     t.appendChild(brand);
 
-    if (st.page != PLogic || st.peek) t.appendChild(preset());
-    if (st.page != PLogic) {
-      t.appendChild(zoomCtl("Zoom Out"));
-      t.appendChild(zoomVal());
-      t.appendChild(zoomCtl("Zoom In"));
-      t.appendChild(zoomCtl("Fit"));
-    }
-
-    if (st.page == PLogic) t.appendChild(eye());
-
-    // Insert offers what the artboard can hold, so it stands on the page that
-    // draws the artboard. Logic gets Run and Motion gets Play (section 4/5).
-    if (st.page == PDesign) {
-      var add = ctl("ctl cmd add", "Insert");
-      add.onclick = function(e) { e.stopPropagation(); run("Insert"); };
-      t.appendChild(add);
-      var gen = ctl("ctl cmd gen", "Generate");
-      gen.onclick = function(e) { e.stopPropagation(); run("Generate"); };
-      t.appendChild(gen);
-    }
-    if (st.page == PMotion && hasClock) {
-      var play = ctl("ctl cmd play", "Play");
-      play.setAttribute("aria-pressed", st.playing ? "true" : "false");
-      play.onclick = function(e) { e.stopPropagation(); run("Play"); };
-      t.appendChild(play);
-    }
-
-    t.appendChild(pin(side[0], false));
-
-    var tright = pin(side[1], true);
-    tright.style.marginLeft = "auto";
-    t.appendChild(tright);
-
-    var tpub = ctl("ctl cmd pub", "Publish");
-    tpub.onclick = function(e) { e.stopPropagation(); run("Publish"); };
-    t.appendChild(tpub);
+    // One walk of the declaration, in its order. The page's toolbar is what
+    // `toolbar` says it is: a control drawn here that the list does not name
+    // cannot be counted, and a name the list holds twice is two controls for
+    // one act.
+    for (n in toolbar(st.page, st.peek, st.bid)) t.appendChild(top(n, side));
     workspace.appendChild(t);
 
     body = el("div", "body");
@@ -912,14 +1638,14 @@ class Shell {
             gcv.setAttribute("aria-label", pageName(PLogic));
             gback = Backend.make(BkCanvas2d, gcv);
             // The graph's scene is laid out at the region's own box, so its
-            // coordinate space is that box. It settles nothing yet: a part in
-            // the graph stands where the flow puts it, and a drag between two
-            // of them is an edge, which is section 5's act.
-            pick({c: gcv, space: function() {
-                    var r = gwrap.getBoundingClientRect();
-                    return {w: Std.int(r.width), h: Std.int(r.height)};
-                  },
-                  list: function() return ghits, settle: null});
+            // coordinate space is that box. It settles nothing: a part in the
+            // graph stands where the flow puts it, so there is no position for
+            // a release to commit. A drag between two of them is the edge.
+            // The graph is drawn at the wrapper's own pixel size, so its scene
+            // and its device pixels are the same space: the identity camera.
+            pick({c: gcv, region: function() return gwrap,
+                  cam: function() return Cam.one(),
+                  list: function() return ghits, settle: null, wire: Edit.wire});
         }
         gwrap.appendChild(gcv);
         center.appendChild(gwrap);
@@ -945,14 +1671,22 @@ class Shell {
 
     workspace.appendChild(body);
     
+    // The timeline is a dock of the page, not a region of the artboard: it
+    // divides the whole body from the strip beneath it, so it hangs off
+    // `workspace` and its separator spans the window's width.
     if (st.page == PMotion) {
-        var tl = el("div", "timeline");
-        center.appendChild(tl);
+        var tl = buildTimeline();
+        workspace.appendChild(gripH(tl));
+        workspace.appendChild(tl);
     }
     
     fill();
     syncRail();
     syncHalf();
+    // The bands are filled once the page has a box. They are filled again in
+    // the frame that moves the camera; both call sites are the same read of
+    // the same value, never two derivations of it.
+    paintRulers();
     contentDirty = true; overlayDirty = true;
   }
 
@@ -1018,8 +1752,8 @@ class Shell {
     // popover never runs off the side the control sits against.
     var b: Element = cast t.querySelector("." + verb);
     if (b == null) return;
-    var box = t.getBoundingClientRect();
-    var at = b.getBoundingClientRect();
+    var box = Cam.box(t);
+    var at = Cam.box(b);
     if (at.left - box.left <= box.width / 2) {
       pop.style.left = b.offsetLeft + "px";
       pop.style.right = "auto";
@@ -1048,18 +1782,8 @@ class Shell {
     k.textContent = "Target";
     row.appendChild(k);
 
-    var s = el("select", "ctl cmd stk");
-    s.setAttribute("tabindex", "0");
-    s.setAttribute("aria-label", cap(st.stack));
-    for (o in stacks()) {
-      var op = Browser.document.createElement("option");
-      op.setAttribute("value", o);
-      op.textContent = cap(o);
-      if (st.stack == o) op.setAttribute("selected", "true");
-      s.appendChild(op);
-    }
-    s.onchange = function(e: Dynamic) run(cap(e.target.value));
-    row.appendChild(s);
+    row.appendChild(dial("stk", cap(st.stack), pickWidth(stacks()),
+      function() run(cap(next(stacks(), st.stack)))));
 
     var v = el("span", "pv");
     v.id = "files";
@@ -1083,7 +1807,7 @@ class Shell {
   // The document through the chosen target. `find` cannot miss: the stack is
   // only ever set from the same registry read the picker offers.
   static function project(): Array<kernel.emit.Target.Unit> {
-    var t = kernel.emit.Target.find(st.stack);
+    var t = kernel.emit.Registry.find(st.stack);
     return t.tree(kernel.emit.Emit.app(rt.app, t));
   }
 
@@ -1093,13 +1817,22 @@ class Shell {
   // already accepts.
   static function grab(): Void {
     var txt = [for (u in project()) "// " + u.path + "\n" + u.body].join("\n");
-    try js.Syntax.code("navigator.clipboard.writeText({0})", txt) catch (_: Dynamic) {}
+    // The write is a promise, so a refusal arrives as a rejection: a denied
+    // clipboard must leave the page no louder than a denied keypress.
+    try js.Syntax.code("navigator.clipboard.writeText({0}).catch(function(){})", txt)
+    catch (_: Dynamic) {}
   }
 
-  // The picker's value moved: the select carries its own, the count does not.
+  // The picker's value moved: the pick carries the value as its label, so the
+  // label and the name it answers to are re-read together. The box is not:
+  // it was sized from the scale and the scale did not move.
   static function syncStack(): Void {
     var s = Browser.document.querySelector(".pop .stk");
-    if (s != null) s.setAttribute("aria-label", cap(st.stack));
+    if (s != null) {
+      s.setAttribute("aria-label", cap(st.stack));
+      var w = s.querySelector(".word");
+      if (w != null) w.textContent = cap(st.stack);
+    }
     var v = Browser.document.getElementById("files");
     if (v != null) v.textContent = files();
   }
@@ -1130,73 +1863,123 @@ class Shell {
     fill();
   }
 
-  // The parts the grammar can hold, named the way the Layers rows name them.
-  // Each row places the kind its word was derived from, through the registry —
-  // the same entry the palette row and the Edit menu item read.
-  static function generate(): Void {
-    popover("gen", "gen", function() {
-      var inp: js.html.InputElement = cast Browser.document.createElement("input");
-      inp.className = "ctl cmd";
-      inp.setAttribute("type", "text");
-      inp.setAttribute("placeholder", "describe what to build…");
-      inp.style.width = "100%";
-      inp.style.marginBottom = Tok.unit() + "px";
-      pop.appendChild(inp);
-
-      var btn: js.html.ButtonElement = cast el("button", "ctl cmd");
-      btn.textContent = "Generate";
-      btn.onclick = function(_) {
-        var prompt = inp.value;
-        if (prompt == "") return;
-        btn.textContent = "Generating…";
-        btn.disabled = true;
-
-        var req = new js.html.XMLHttpRequest();
-        req.open("POST", "/api/generate", true);
-        req.setRequestHeader("Content-Type", "application/json");
-        req.onload = function() {
-          btn.textContent = "Generate";
-          btn.disabled = false;
-          if (req.status != 200) {
-            say(({gate: G1Shape, path: "", msg: "generation failed: " + req.status} : Refusal));
-            return;
-          }
-          var resp = haxe.Json.parse(req.responseText);
-          if (!resp.success) {
-            say(({gate: G1Shape, path: "", msg: "generation failed"} : Refusal));
-            return;
-          }
-          close();
-          var bytes: String = resp.document;
-          switch kernel.ir.Parse.parseApp(bytes) {
-            case PApp(doc):
-              into(Eval.init(doc), "generate");
-              rt.app = doc;
-              contentDirty = true;
-              overlayDirty = true;
-              hasClock = rt.app.clock != null;
-              name = prompt.length > 20 ? prompt.substr(0, 20) + "…" : prompt;
-              buildPage();
-            case PRefusal(r):
-              say(r);
-          }
-        };
-        req.onerror = function(_) {
-          btn.textContent = "Generate";
-          btn.disabled = false;
-          say(({gate: G1Shape, path: "", msg: "generation request failed"} : Refusal));
-        };
-        req.send(haxe.Json.stringify({prompt: prompt}));
+  // The front door: one field in the same popover box the other verbs use, so
+  // it hangs where they hang and dismisses the way they dismiss. No
+  // placeholder — a placeholder is a chrome string that instructs. What the
+  // person types is theirs and no law binds it; the chrome around it is the
+  // name and nothing else.
+  static function golem(): Void {
+    var field: js.html.InputElement = null;
+    popover("gol", "gol", function() {
+      field = cast Browser.document.createElement("input");
+      field.className = "ctl cmd said";
+      field.setAttribute("type", "text");
+      field.setAttribute("aria-label", "Golem");
+      field.style.width = "100%";
+      field.onkeydown = function(e: js.html.KeyboardEvent) {
+        if (e.key == "Enter") { e.preventDefault(); var s = field.value; close(); fire(s); }
       };
-      pop.appendChild(btn);
-
-      var note = el("div", "gen-note");
-      note.style.marginTop = Tok.space(Inline) + "px";
-      note.style.font = "var(--type-mono_1)";
-      note.style.color = "var(--semantic-text-muted)";
-      note.textContent = "describe what you want and the generator builds it";
-      pop.appendChild(note);
+      pop.appendChild(field);
     });
+    // Focus lands after the popover is attached: a detached element cannot
+    // take the focus, so `focus()` inside the rows callback would be a no-op.
+    if (field != null) field.focus();
+  }
+
+  // One proposal in flight at a time. The mark taken here is the wait's
+  // identity as well as its clock: `land` reads the phase at the moment the
+  // answer arrives, so a continuation belonging to a proposal already
+  // discarded changes nothing.
+  static function fire(said: String): Void {
+    if (said == "" || st.bid != BNone) return;
+    var at = Std.int(Browser.window.performance.now());
+    st = bade(st, BWait(at));
+    buildPage();
+    summon(() -> st, Repair.readModel(rt.app), said, Wires.relay(RELAY), at,
+      function(b) {
+        st = b.s;
+        if (b.why != null) say(b.why);
+        buildPage();
+      });
+  }
+
+  // The path a golem verdict is recorded under: the seam, never a place in
+  // the document, so the corpus can tell a rejected proposal from a refused
+  // edit by its prefix alone.
+  static function seam(): String {
+    return "golem/" + Reg.name(Reg.pinned().kind);
+  }
+
+  // The verdict is the person's, so it is recorded as theirs; the authorship
+  // is the golem's, so the version it lands carries that writer. Ops.coalesce
+  // closes an op on a writer change, so a golem-authored step can never be
+  // folded into a run of human keystrokes.
+  static function keep(): Void {
+    switch st.bid {
+      case BHold(app):
+        Log.emit(Accept, seam());
+        // A refused weld leaves the phase holding: nothing was applied, so the
+        // proposal is still standing and the strip carries the kernel's own
+        // sentence rather than a paraphrase of it.
+        switch join(rt.app, app) {
+          case PRefusal(r): say(r);
+          case PApp(doc): switch ui.Hist.Doc.morph(rt, doc) {
+            case SOk(next):
+              st = bade(st, BNone);
+              into(next, "golem", Writer.Golem);
+              hasClock = rt.app.clock != null;
+              buildPage();
+            case SRefusal(r): say(r);
+          }
+        }
+      case _:
+    }
+  }
+
+  // A rejected proposal leaves nothing behind but the record that it was
+  // rejected: no version, no op, no bytes.
+  static function drop(): Void {
+    switch st.bid {
+      case BHold(_):
+        Log.emit(Reject, seam());
+        st = bade(st, BNone);
+        buildPage();
+      case _:
+    }
+  }
+
+  // The ledger's own walk, dispatched like any act: the head steps back and
+  // the runtime is restored to the state the head names. The seam's step
+  // finds the restored state byte-identical to the ledger's, so nothing new
+  // is recorded and no second collection ever exists. A selection the walk
+  // removed falls back to the document's root — the step took the node, the
+  // hand goes to what still stands.
+  static function undo(): Void {
+    if (!ui.Hist.Doc.undoable(hist)) return;
+    hist = ui.Hist.Doc.undo(hist);
+    switch ui.Hist.Doc.restore(rt, hist.cur) {
+      case SOk(next): into(next, "undo");
+      case SRefusal(r): say(r);
+    }
+    if (picked() == null) {
+      var order = Project.order(rt.app);
+      st = select(st, order.length == 0 ? null : order[0].id);
+    }
+    fill();
+  }
+
+  static function redo(): Void {
+    if (!ui.Hist.Doc.redoable(hist)) return;
+    hist = ui.Hist.Doc.redo(hist);
+    switch ui.Hist.Doc.restore(rt, hist.cur) {
+      case SOk(next): into(next, "redo");
+      case SRefusal(r): say(r);
+    }
+    if (picked() == null) {
+      var order = Project.order(rt.app);
+      st = select(st, order.length == 0 ? null : order[0].id);
+    }
+    fill();
   }
 
   static function insert(): Void {
@@ -1245,23 +2028,80 @@ class Shell {
     pop.appendChild(row);
   }
 
+  // The registry read as a surface: one field over the rows a query leaves
+  // standing. Every row dispatches through `run`, the same seam the toolbar
+  // button and the chord go through, so the palette authors nothing of its own
+  // — it is a third rendering of one table, never a second path into the
+  // document. The rows belong to the phase that was standing when it opened,
+  // which is why the page's rebuild takes it away.
+  static function openPal(): Void {
+    if (pal != null) { shut(); return; }
+    close();
+    var t = Browser.document.querySelector(".top");
+    if (t == null) return;
+    pal = el("div", "pal");
+    pal.onpointerdown = function(e) e.stopPropagation();
+    var q: js.html.InputElement = cast el("input", "ctl cmd");
+    q.setAttribute("aria-label", "Commands");
+    q.setAttribute("type", "text");
+    var rows = el("div", "rows");
+    pal.appendChild(q);
+    pal.appendChild(rows);
+    t.appendChild(pal);
+    // The field is the whole control: what is typed is a query, Enter takes
+    // the row the ranking put first, and the rows are rewritten in place so
+    // the box never changes the geometry of the bar it hangs from.
+    var draw = function() {
+      rows.innerHTML = "";
+      for (c in sift(q.value, table(st.bid))) {
+        var b = el("button", "ctl node");
+        b.setAttribute("data-name", c.name);
+        b.textContent = c.name;
+        b.onclick = function(_) { shut(); run(c.name); };
+        rows.appendChild(b);
+      }
+    };
+    draw();
+    q.oninput = function(_) draw();
+    q.onkeydown = function(e: js.html.KeyboardEvent) {
+      if (e.key != "Enter") return;
+      var hit = sift(q.value, table(st.bid));
+      if (hit.length == 0) return;
+      var n = hit[0].name;
+      shut();
+      run(n);
+    };
+    q.focus();
+  }
+
+  static function shut(): Void {
+    if (pal == null) return;
+    pal.remove();
+    pal = null;
+  }
+
   static function close(): Void {
+    shut();
     if (pop == null) return;
     pop.remove();
     pop = null;
   }
 
   static function away(e: js.html.PointerEvent): Void {
+    if (pal != null && !pal.contains(cast e.target)) shut();
     if (pop == null) return;
     var t: Element = cast e.target;
     // The verb's own icon and word are inside the button, so the test is the
     // control the click landed in, never the element it landed on.
-    if (!pop.contains(t) && t.closest(".pub, .add, .gen") == null) close();
+    if (!pop.contains(t) && t.closest(".pub, .add, .gol") == null) close();
   }
 
   static function copy(): Void {
     var u = url();
-    try js.Syntax.code("navigator.clipboard.writeText({0})", u) catch (_: Dynamic) {}
+    // The write is a promise, so a refusal arrives as a rejection: a denied
+    // clipboard must leave the page no louder than a denied keypress.
+    try js.Syntax.code("navigator.clipboard.writeText({0}).catch(function(){})", u)
+    catch (_: Dynamic) {}
     var s = Browser.document.getElementById("url");
     if (s != null) s.textContent = clip(u);
   }
@@ -1280,7 +2120,9 @@ class Shell {
     return a;
   }
 
-  static function into(next: Rt, act: String): Void {
+  // `w` is the hand the step belongs to and defaults to the person, so an
+  // accepted proposal is the one call site that names another.
+  static function into(next: Rt, act: String, ?w: Writer): Void {
     rt = next;
     var was = hist.head;
     hist = ui.Hist.Doc.step(hist, rt, act);
@@ -1289,10 +2131,50 @@ class Shell {
     // version carries it. The path is the one the op patched, so the acts and
     // the ledger name the same place.
     if (hist.head != was) {
-      Log.emit(Struct, patched(), act);
+      Log.emit(Struct, patched(), act, null, w);
+      // A document that moved under a standing candidate makes it stale: the
+      // proposal was written against bytes that no longer stand, so it goes
+      // rather than waiting to be accepted onto a document it never read. The
+      // accept path has already cleared the phase before it steps, so this
+      // never takes the proposal it is landing.
+      if (st.bid.match(BHold(_))) st = bade(st, BNone);
       contentDirty = true;
+      // A refusal named a step that did not land; one that did takes the
+      // sentence with it. Only the sentence — a wait or a proposal standing
+      // in the same region is a value, not a refusal, and is left alone.
+      var bar = Browser.document.getElementById("note");
+      if (bar != null && bar.className == "") bar.textContent = "";
     }
     overlayDirty = true;
+  }
+
+  // What is true now, written into the region the status strip already keeps
+  // for the gesture. A wait is a value that changes; a proposal standing is a
+  // value beside the two verdicts that settle it. No region's box moves, and a
+  // refusal already in the strip is left alone — only golem's own text is
+  // cleared here.
+  static function strip(): Void {
+    var bar = Browser.document.getElementById("note");
+    if (bar == null) return;
+    switch st.bid {
+      case BNone:
+        if (bar.className == "gol") { bar.className = ""; bar.textContent = ""; }
+      case BWait(at):
+        bar.className = "gol";
+        bar.textContent = waited(Std.int(Browser.window.performance.now()) - at);
+      case BHold(_):
+        bar.className = "gol";
+        bar.innerHTML = "";
+        var v = el("span", "pv");
+        v.textContent = "golem";
+        bar.appendChild(v);
+        for (n in ["Accept", "Reject"]) {
+          var b = el("button", "ctl cmd");
+          b.textContent = n;
+          b.onclick = function(e) { e.stopPropagation(); run(n); };
+          bar.appendChild(b);
+        }
+    }
   }
 
   // The path the newest op patched, or "" when the ledger holds none.
@@ -1327,7 +2209,7 @@ class Shell {
   static function say(r: Refusal): Void {
     Log.emit(Reject, r.path, r.render());
     var bar = Browser.document.getElementById("note");
-    if (bar != null) bar.textContent = r.render();
+    if (bar != null) { bar.className = ""; bar.textContent = r.render(); }
   }
 
   static function gripV(dock: Element, mirror: Bool, side: String): Element {
@@ -1350,16 +2232,55 @@ class Shell {
     return g;
   }
 
-  static function gripH(): Element {
+  // The timeline's separator. The dock is pinned to the bottom of the window,
+  // so what the drag sets is the distance from the pointer to that edge — the
+  // same shape the right dock's separator has, measured on the other axis.
+  static function gripH(dock: Element): Element {
     var g = el("div", "ctl grip h");
     g.setAttribute("role", "separator");
+    g.setAttribute("aria-label", "Track");
     g.setAttribute("aria-orientation", "horizontal");
     g.setAttribute("tabindex", "0");
-    var set = function(h: Int) {};
-    var cur = function() return 0;
-    var pos = function(e: js.html.PointerEvent) return 0;
+    var set = function(h: Int) {
+      st = resizeT(st, h);
+      dock.style.height = st.tl + "px";
+      contentDirty = true; overlayDirty = true;
+    };
+    var cur = function() return st.tl;
+    var pos = function(e: js.html.PointerEvent)
+      return Std.int(Browser.window.innerHeight - e.clientY);
     drag(g, set, cur, pos);
     return g;
+  }
+
+  // Time read as a structure. The ruler is the clock cell's value and the
+  // marks that follow it, the track column is what the clock feeds, and a
+  // document that carries none shows the column with zero rows under it —
+  // the empty region is the real shape of the thing, never a sentence about
+  // what will be here later.
+  static function buildTimeline(): Element {
+    var tl = el("div", "timeline");
+    tl.style.height = st.tl + "px";
+
+    var ru = el("div", "tl-ruler");
+    for (t in ruler(rt)) {
+      var k = el("span", "tl-tick");
+      k.textContent = t;
+      ru.appendChild(k);
+    }
+    tl.appendChild(ru);
+
+    var tr = el("div", "tl-tracks");
+    var hd = el("div", "tl-header");
+    hd.textContent = "Track";
+    tr.appendChild(hd);
+    for (n in tracks(rt)) {
+      var r = el("div", "tl-row");
+      r.textContent = n;
+      tr.appendChild(r);
+    }
+    tl.appendChild(tr);
+    return tl;
   }
 
   static function drag(g: Element, set: Int->Void, cur: Void->Int,
@@ -1367,12 +2288,12 @@ class Shell {
     var on = false;
     g.onpointerdown = function(e) {
       on = true;
-      g.setPointerCapture(e.pointerId);
+      capture(g, e.pointerId);
     };
     g.onpointermove = function(e) if (on) set(pos(e));
     g.onpointerup = function(e) {
       on = false;
-      g.releasePointerCapture(e.pointerId);
+      release(g, e.pointerId);
     };
     g.onkeydown = function(e) {
       var u = Tok.unit();
@@ -1395,41 +2316,7 @@ class Shell {
     tree();
     inspect();
     mark();
-    // Tutorial HUD: show contextual tips based on current state
-    tutorial();
-  }
-
-  static function tutorial(): Void {
-    var hud = Browser.document.getElementById("hud");
-    if (hud == null) return;
-    var tip = "";
-    if (rt.app.root.k == null) {
-      tip = "Press Generate (⌘G) to create an app from a description";
-    } else if (st.sel == null) {
-      tip = "Click an element to select it, or Insert (⌘I) to add a new part";
-    } else {
-      var n = null;
-      for (x in Project.order(rt.app)) if ((x.id : String) == (st.sel : String)) { n = x; break; }
-      if (n != null) {
-        switch n.k {
-          case NStack(_, _, kids):
-            tip = kids.length == 0 ? "Insert a part inside this container" : "Drag to reorder, or Insert to add";
-          case NText(_):
-            tip = "Edit text in the Inspector panel on the right";
-          case NButton(_, _):
-            tip = "Press to trigger its action, or edit in Inspector";
-          case NInput(_, _):
-            tip = "Type to write to its cell, or edit placeholder in Inspector";
-          case NEach(_, _):
-            tip = "Repeats its children for each item in the list";
-          case NGrid(_, _, _):
-            tip = "Arranges children in a grid layout";
-          case NImg(_, _):
-            tip = "Shows an image with its description";
-        }
-      }
-    }
-    hud.textContent = tip;
+    strip();
   }
 
   static function tree(): Void {
@@ -1492,20 +2379,13 @@ class Shell {
       k.textContent = r.name;
       var v: Element;
       if (r.kind == "enum") {
-        var dd = Browser.document.createSelectElement();
-        dd.className = "pv";
-        for (opt in r.opts) {
-          var o = Browser.document.createOptionElement();
-          o.textContent = opt;
-          o.value = opt;
-          if (opt == r.val) {
-            o.selected = true;
-            o.setAttribute("selected", "selected");
-          }
-          dd.appendChild(o);
-        }
-        // A closed scale commits on choice: there is no half-chosen option.
-        if (node != null) dd.onchange = function(_) edit(node.id, r.name, dd.value);
+        // A closed scale is a pick, drawn on the control box like every other:
+        // one press commits the next value on the scale, and the label is the
+        // value in force. The row's box is the scale's widest word, so moving
+        // a value never moves the panel around it (D68.3).
+        var n = node;
+        var dd = dial("pv", r.val, pickWidth(r.opts),
+          n == null ? function() {} : function() edit(n.id, r.name, next(r.opts, r.val)));
         v = dd;
       } else if (r.kind == "string") {
         var inp = Browser.document.createInputElement();
@@ -1557,6 +2437,20 @@ class Shell {
     fill();
   }
 
+  // Align is computed, not dragged: the act reads the container the selection
+  // stands in and writes that container's alignment through the same commit
+  // seam a typed value goes through — one op, one undo step, however many
+  // parts move. A word naming the axis the container does not cross has
+  // nothing to write and writes nothing.
+  static function lay(col: Bool, v: String): Void {
+    if (st.sel == null) return;
+    var o = owner(rt.app, st.sel);
+    if (o == null) return;
+    var d: Null<Dir> = switch o.k { case NStack(dir, _, _): dir; case _: null; };
+    if (d == null || (d == DV) != col) return;
+    edit(o.id, "Align", v);
+  }
+
   static function picked(): Null<Node> {
     if (st.sel == null) return null;
     for (n in Project.order(rt.app))
@@ -1585,6 +2479,41 @@ class Shell {
 
   static function loop(): Void {
     Browser.window.requestAnimationFrame(function(_) {
+      paint();
+      if (st.playing && st.page == PMotion && hasClock) {
+        var f = span(pulse0, Browser.window.performance.now());
+        pulse0 = f.mark;
+        switch advance(rt, f.ms) {
+          case null:
+          case SOk(next): into(next, "play");
+          case SRefusal(r): say(r);
+        }
+      }
+      // A wait is a value, so it is re-read every frame rather than written
+      // once at submit. Text only: the region's box is the strip's, not the
+      // number's.
+      if (st.bid.match(BWait(_))) strip();
+      loop();
+    });
+  }
+
+  // One frame's work, and the only place a dirty mark is read. Named so the
+  // frame is a value the harness can take too: a burst of moves inside one
+  // frame must land here once, which is not observable while the frame body
+  // is anonymous inside the rAF callback.
+  static function paint(): Void {
+      #if slowpan
+      // Gate instrumentation: every twentieth frame deliberately blows the pan
+      // budget, so the bound can be shown to reject one instead of only ever
+      // having accepted one. Every twentieth and not every one: a p99 is
+      // carried by its worst two hundredth, and a burst of uniformly slow
+      // frames would outrun the headless clock before the page ever dumped.
+      slows++;
+      if (slows % 20 == 0) {
+        var s0 = Browser.window.performance.now();
+        while (Browser.window.performance.now() - s0 < 30) {}
+      }
+      #end
       if (contentDirty || overlayDirty) {
         var cDirty = contentDirty;
         var oDirty = overlayDirty;
@@ -1607,8 +2536,10 @@ class Shell {
           if (oDirty || cDirty) {
             // The ghost stands for a move in progress: a press that has not
             // crossed the threshold shows the selection, not a dragged copy.
-            var ghost = (dragNode != null && dragNode.moved) ? dragNode : null;
-            var over = Project.overlay(rt, hits, st.sel, ghost, w, h, back.measure);
+            var ghost = (dragNode != null && dragNode.moved && dragNode.move)
+              ? dragNode : null;
+            var over = Project.overlay(rt, hits, st.sel, ghost,
+              ghost == null ? null : landBar, w, h, back.measure);
             // Flash effect for newly placed elements
             if (flashCount > 0 && flashId != null) {
               for (h in hits) {
@@ -1626,6 +2557,13 @@ class Shell {
               if (flashCount == 0) flashId = null;
               overlayDirty = true;
             }
+            // Guides are drawn into the scene, so the camera carries them the
+            // way it carries the work: a guide at scene 64 stands at 64
+            // whatever the view does, and its value never moves.
+            var gs = st.guides[pages.indexOf(st.page)];
+            for (i in 0...gs.length) if (dragG == null || dragG.i != i) rule(over, gs[i], w, h);
+            if (dragG != null) rule(over, dragG.g, w, h);
+            if (newG != null) rule(over, newG, w, h);
             back.submit(cachedFrame, over);
             // The camera projects the scene onto the viewport: the offset is
             // where the scene origin sits on the page, and the zoom is the
@@ -1635,6 +2573,8 @@ class Shell {
             var zf = cam.z / Cam.Z_ONE;
             cv.style.transform = 'translate(${cam.x}px, ${cam.y}px) scale($zf)';
             cv.style.transformOrigin = '0 0';
+            paintRulers();
+            paintZoom();
           }
           if (first) {
             first = false;
@@ -1644,18 +2584,12 @@ class Shell {
           }
         }
         flow();
+        #if editharness
+        // Last inside the frame that drew: the work above has been submitted,
+        // so a clock read here is the feedback's own moment.
+        if (painted != null) painted();
+        #end
       }
-      if (st.playing && st.page == PMotion && hasClock) {
-        var f = span(pulse0, Browser.window.performance.now());
-        pulse0 = f.mark;
-        switch advance(rt, f.ms) {
-          case null:
-          case SOk(next): into(next, "play");
-          case SRefusal(r): say(r);
-        }
-      }
-      loop();
-    });
   }
 
   // The graph is submitted from the page that carries it: on any other page
@@ -1664,7 +2598,7 @@ class Shell {
   // that was drawn and never a second layout of it.
   static function flow(): Void {
     if (st.page != PLogic || gcv == null || gwrap == null) return;
-    var r = gwrap.getBoundingClientRect();
+    var r = Cam.box(gwrap);
     var w = Std.int(r.width);
     var h = Std.int(r.height);
     gback.resize(w, h);
@@ -1674,6 +2608,15 @@ class Shell {
   }
 
   static function selfTest(): Void {
+    // The self-test carries its own subject, opened through the one write
+    // seam. The page opens whatever the ledger holds, so a test reading the
+    // ambient document asserts about a session rather than about the shell —
+    // which is what a run against an empty ledger was doing: no text to read a
+    // press back off, no part with a typed field, no version to walk.
+    switch Parse.parseApp(haxe.Resource.getString("counter")) {
+      case PApp(a): { into(Eval.init(a), "open"); fill(); }
+      case _: {}
+    }
     var doc0 = Ser.serializeApp(rt.app);
     tap("inc");
     tap("inc");
@@ -1685,25 +2628,26 @@ class Shell {
       var above = workspace.innerHTML;
       run(pageName(m));
       swap = swap
-        && st.sel != null && (st.sel : String) == "inc"
-        && Browser.document.querySelector(".rail") == railNode
-        && railNode.querySelectorAll(".ctl").length == 4
-        && workspace.innerHTML != above;
+        && dbg("sw.sel", st.sel != null && (st.sel : String) == "inc")
+        && dbg("sw.node", Browser.document.querySelector(".rail") == railNode)
+        && dbg("sw.ctl" + railNode.querySelectorAll(".ctl").length, railNode.querySelectorAll(".ctl").length == 4)
+        && dbg("sw.html", workspace.innerHTML != above);
     }
     // Right-click collapses the rail to its icons. Both heights are measured
     // off the served page and compared to the workbench.rail tokens, so a
     // stylesheet that drifts from the token set fails here rather than on
     // someone's screen.
-    var tall = Math.round(railNode.getBoundingClientRect().height);
+    var tall = Math.round(Cam.box(railNode).height);
     var hidden = word(railNode);
     poke(railNode);
-    var short = Math.round(railNode.getBoundingClientRect().height);
+    var short = Math.round(Cam.box(railNode).height);
     var gone = word(railNode);
     poke(railNode);
-    var dense = tall == Tok.rail("default") && short == Tok.rail("icon-only")
-      && hidden && !gone && word(railNode)
-      && Math.round(railNode.getBoundingClientRect().height) == tall
-      && railNode.querySelectorAll(".ico svg").length == 4;
+    var dense = dbg("dn.tall" + tall + "/" + Tok.rail("default"), tall == Tok.rail("default"))
+      && dbg("dn.short" + short + "/" + Tok.rail("icon-only"), short == Tok.rail("icon-only"))
+      && dbg("dn.hidden", hidden) && dbg("dn.gone", !gone) && dbg("dn.word", word(railNode))
+      && dbg("dn.back", Math.round(Cam.box(railNode).height) == tall)
+      && dbg("dn.svg" + railNode.querySelectorAll(".ico svg").length, railNode.querySelectorAll(".ico svg").length == 4);
 
     // Panel visibility belongs to the page. Closing Layers on Design must not
     // reach Logic, must still be closed on the way back, and must cross
@@ -1737,7 +2681,7 @@ class Shell {
     low = low && spans(false)
       && Browser.document.querySelector(".pane.l .half").getAttribute("aria-pressed") == "false";
 
-    var press = Ser.serializeApp(rt.app) == doc0 && live() == "2";
+    var press = dbg("pr.doc", Ser.serializeApp(rt.app) == doc0) && dbg("pr.live:" + live(), live() == "2");
 
     // The structure panel is the document's node list. Selecting a row marks
     // it and the strip reports it; the mark is state, so it survives the two
@@ -1773,13 +2717,15 @@ class Shell {
     var devd = true;
     for (d in devs()) {
       run(cap(d));
-      devd = devd && st.frame == d && reads(d) && framed();
+      devd = devd && dbg("dv." + d + ".st", st.frame == d) && dbg("dv." + d + ".reads", reads(d))
+        && dbg("dv." + d + ".framed", framed());
     }
     run(pageName(PMotion));
-    devd = devd && framed();
+    devd = devd && dbg("dv.motion", framed());
     run(pageName(PDesign));
     run("Desktop");
-    devd = devd && st.frame == "desktop" && reads("desktop") && framed();
+    devd = devd && dbg("dv.d.st", st.frame == "desktop") && dbg("dv.d.reads", reads("desktop"))
+      && dbg("dv.d.framed", framed());
 
     // The inspector reports the selection as values. With nothing chosen it
     // stands at the creation, so the panel is never blank; with a part chosen
@@ -1808,6 +2754,34 @@ class Shell {
 
     var told = told();
     var keys = typed();
+
+    // ⌘K is the registry read as a surface. An empty query stands for the whole
+    // of the phase's table, a query leads with what it names, Enter runs that
+    // row through the same `run` seam a toolbar press goes through, and Escape
+    // leaves the page exactly as it found it.
+    run(pageName(PDesign));
+    chordKey("k");
+    var box = Browser.document.querySelector(".pal");
+    var okPal = box != null
+      && box.querySelector('input.ctl.cmd[aria-label="Commands"]') != null
+      && box.querySelectorAll(".rows .ctl.node").length == table(st.bid).length;
+    if (box != null) {
+      var q: js.html.InputElement = cast box.querySelector("input");
+      q.value = "log";
+      q.dispatchEvent(new js.html.Event("input", cast {bubbles: true}));
+      var lead: Element = cast box.querySelector(".rows .ctl.node");
+      okPal = okPal && lead != null
+        && lead.getAttribute("data-name") == pageName(PLogic);
+      q.dispatchEvent(new js.html.KeyboardEvent("keydown",
+        cast {key: "Enter", bubbles: true}));
+      okPal = okPal && st.page == PLogic
+        && Browser.document.querySelector(".pal") == null;
+    }
+    chordKey("k");
+    okPal = okPal && Browser.document.querySelector(".pal") != null;
+    esc();
+    okPal = okPal && Browser.document.querySelector(".pal") == null;
+    run(pageName(PDesign));
 
     // The palette is the grammar read back as names: the parts Insert offers,
     // in that order, under the word the page gives the left panel. It stands
@@ -1854,7 +2828,7 @@ class Shell {
       got = st.sel != null && (st.sel : String) == (h.id : String)
         && n != null && shows(Say.rows(rt, n))
         && Browser.document.getElementById("sel").textContent == Say.kind(n);
-      var box = gcv.getBoundingClientRect();
+      var box = Cam.box(gcv);
       down(gcv, Std.int(box.width) - 1, Std.int(box.height) - 1);
       got = got && st.sel == null && shows(Say.app(rt));
     }
@@ -1870,18 +2844,18 @@ class Shell {
     // that the graph is still the region the page is about. The toolbar toggle
     // takes it away with the preset that drives it, and brings both back.
     run(pageName(PLogic));
-    var peek = peeked() && big(".graph") && reads(st.frame);
+    var peek = dbg("pk.peeked", peeked()) && dbg("pk.big", big(".graph")) && dbg("pk.reads", reads(st.frame));
     run("Preview");
-    peek = peek && Browser.document.querySelector(".stage.peek") == null
-      && Browser.document.querySelector(".top .dev") == null;
+    peek = peek && dbg("pk.off", Browser.document.querySelector(".stage.peek") == null)
+      && dbg("pk.nodev", Browser.document.querySelector(".top .dev") == null);
     run("Preview");
-    peek = peek && peeked();
+    peek = peek && dbg("pk.on", peeked());
     run("Phone");
-    peek = peek && peeked();
+    peek = peek && dbg("pk.phone", peeked());
     run("Desktop");
     run(pageName(PDesign));
-    peek = peek && Browser.document.querySelectorAll(".stage.peek").length == 0
-      && framed();
+    peek = peek && dbg("pk.gone", Browser.document.querySelectorAll(".stage.peek").length == 0)
+      && dbg("pk.framed", framed());
 
     // A palette row acts, and what it changed is the document — a bound handler
     // is not the claim. It stands before the popover verdicts because it is the
@@ -1896,7 +2870,12 @@ class Shell {
     run(pageName(PDesign));
 
     run("Publish");
-    var okPop = pop != null && pop.querySelectorAll(".prow").length == 3;
+    var okPop = false;
+    if (pop != null) {
+      var rows = [];
+      for (r in pop.querySelectorAll(".prow .pk")) rows.push(r.textContent);
+      okPop = rows.join(",") == "View,Target,Remix,App";
+    }
     close();
     copy();
     var act = Browser.document.getElementById("url").textContent != "";
@@ -1918,7 +2897,462 @@ class Shell {
     run(pageName(PDesign));
     run("Insert");
     part = part && named();
+    // The popover the block above left standing is chrome anchored over the
+    // page; the geometry walks below take it away and put it back, so the
+    // dump the audit reads is the one the Insert verdict left.
+    esc();
 
+    // D68 rule 2 — a panel toggle moves the panel, its separator and the slot
+    // the artboard takes, and nothing else; the round trip gives back every
+    // byte it took. Both sides, both toggles, measured on the page. The
+    // artboard is free because it is the work: D68 holds the interface still
+    // while the work moves.
+    run(pageName(PDesign));
+    var hb = boxes();
+    var hold = true;
+    for (i in 0...2) {
+      var s = i == 0 ? "l" : "r";
+      var pane = '.pane.$s';
+      var grip = '.grip.$s';
+      var free = [pane, grip, ".cvwrap", ".stage"];
+      var b0 = boxes();
+      hit('.top .pin[aria-label="${panes(st.page)[i]}"]');
+      hold = hold && Browser.document.querySelector(pane) == null
+        && still(b0, boxes(), free);
+      hit('.top .pin[aria-label="${panes(st.page)[i]}"]');
+      hold = hold && boxes() == b0;
+      var h0 = boxes();
+      hit('$pane .half');
+      hold = hold && halves(i == 1) && still(h0, boxes(), [pane, grip]);
+      hit('$pane .half');
+      hold = hold && boxes() == h0;
+    }
+    var ha = boxes();
+    hold = hold && ha == hb;
+    dumped("hold", "hb", hb);
+    dumped("hold", "ha", ha);
+
+    // D68 rule 3 — the inspector's box is its slot's, never its content's.
+    // Nothing selected, then the widest row the document carries, then a
+    // value pushed past any width: one box through all three.
+    var held0 = st.sel;
+    st = select(st, null);
+    fill();
+    var wbx = boxes();
+    var widest: NodeId = null;
+    var len = -1;
+    for (n in Project.order(rt.app))
+      for (r in Say.rows(rt, n))
+        if (r.val.length > len) { len = r.val.length; widest = n.id; }
+    st = select(st, widest);
+    fill();
+    var wide = boxes() == wbx;
+    var pv = Browser.document.querySelector(".prop .pv");
+    var wax = wbx;
+    if (pv == null) wide = false;
+    else {
+      var had = pv.textContent;
+      var push = "";
+      for (_ in 0...80) push += "x";
+      pv.textContent = push;
+      wax = boxes();
+      wide = wide && wax == wbx;
+      pv.textContent = had;
+    }
+    dumped("wide", "wb", wbx);
+    dumped("wide", "wa", wax);
+    st = select(st, held0);
+    fill();
+
+    // The strip carries a refusal in its own token, proven by difference — the
+    // same region painted as a value reads another colour — rather than by a
+    // literal in this file. NOT PROVEN here: that a control can *produce* the
+    // refusal. The injected off-scale option was that source, and a drawn pick
+    // over a closed scale has no gesture that reaches one: eight presses land
+    // on the scale eight times and commit eight steps. The refusal path itself
+    // is proven in `told`, on the ledger, not on this strip.
+    var hush = false;
+    var dd = scaled();
+    if (dd != null) {
+      var v0h = hist.versions.length;
+      (cast dd : js.html.ButtonElement).click();
+      var bar = Browser.document.getElementById("note");
+      if (bar != null) {
+        var told = Browser.window.getComputedStyle(bar).color;
+        bar.className = "gol";
+        var value = Browser.window.getComputedStyle(bar).color;
+        bar.className = "";
+        hush = hist.versions.length == v0h + 1 && told != value;
+        tap("inc");
+        hush = hush && bar.textContent == "";
+      }
+    }
+    run(pageName(PDesign));
+    st = select(st, held0);
+    fill();
+
+    // D68 — a navigation moves the artboard alone. A two-screen document is
+    // opened through the one write seam, every chrome box dumped, the link
+    // pressed through the pointer path, and dumped again; undo returns the
+    // screen the press left. The counter document is put back the same way,
+    // so the dump the audit reads is the one every other verdict wrote to.
+    var doc = Ser.serializeApp(rt.app);
+    var nav = false;
+    var nwas = "";
+    var nnow = "";
+    switch Parse.parseApp(haxe.Resource.getString("menu")) {
+      case PApp(a):
+        into(Eval.init(a), "open");
+        fill();
+        var at = route();
+        nwas = boxes();
+        if (at != "") {
+          // The pointer path, taken at the seam the canvas handler enters it:
+          // the hit regions belong to a paint the frame loop has not run yet.
+          tap("goedit");
+          nnow = boxes();
+          nav = route() != at && nnow == nwas;
+          run("Undo");
+          nav = nav && route() == at;
+        }
+      case _:
+    }
+    dumped("nav", "was", nwas);
+    dumped("nav", "now", nnow);
+    switch Parse.parseApp(doc) {
+      case PApp(a): { into(Eval.init(a), "open"); fill(); }
+      case _: nav = false;
+    }
+    st = select(st, held0);
+    fill();
+
+    // The chords are the registry's, dispatched as a hand would: the pages
+    // under their numbers, then a real edit walked back by ⌘Z and forward by
+    // ⌘⇧Z — the platform's two, read off the one table.
+    var chord = true;
+    chordKey("1");
+    chord = chord && st.page == PDesign;
+    chordKey("2");
+    chord = chord && st.page == PLogic;
+    chordKey("3");
+    chord = chord && st.page == PMotion;
+    chordKey("1");
+    chord = chord && st.page == PDesign;
+    var c0 = Ser.serializeApp(rt.app);
+    var cv = hist.versions.length;
+    run("Insert");
+    var prow: js.html.ButtonElement = cast pop == null ? null : pop.querySelector(".prow");
+    if (prow == null) chord = false;
+    else {
+      prow.click();
+      chord = chord && hist.versions.length == cv + 1 && Ser.serializeApp(rt.app) != c0;
+      chordKey("z");
+      chord = chord && hist.versions.length == cv + 1 && Ser.serializeApp(rt.app) == c0;
+      chordKey("z", true);
+      chord = chord && Ser.serializeApp(rt.app) != c0;
+    }
+
+    // Reset is the running app's own act, measured on the page that draws the
+    // logic: the state goes back to the value the document names, the ledger
+    // takes one version for the step, and not a byte of the document moves.
+    // The base is the document's own initial value, evaluated apart from any
+    // reset: a reset compared against the value it produced before proves
+    // nothing, so the verdict carries no answer from the act it is proving.
+    run(pageName(PLogic));
+    var ran = dbg("rn.rst", Browser.document.querySelector(".top .rst") != null);
+    var base = valOf(Eval.init(rt.app));
+    hit(".top .rst");
+    ran = ran && dbg("rn.gen:" + live(), live() == base);
+    var rdoc = Ser.serializeApp(rt.app);
+    tap("inc");
+    tap("inc");
+    ran = ran && dbg("rn.moved:" + base + "/" + live(), live() != base);
+    var rv = hist.versions.length;
+    hit(".top .rst");
+    ran = ran && dbg("rn.back:" + live(), live() == base)
+      && dbg("rn.ver", hist.versions.length == rv + 1)
+      && dbg("rn.doc", Ser.serializeApp(rt.app) == rdoc);
+    st = select(st, held0);
+    fill();
+    run(pageName(PDesign));
+    ran = ran && dbg("rn.design", Browser.document.querySelector(".top .rst") == null);
+    run(pageName(PMotion));
+    ran = ran && dbg("rn.motion", Browser.document.querySelector(".top .rst") == null);
+    run(pageName(PDesign));
+
+    // D40 — the page edge is the margin token and the panel inside it is
+    // dense. Three readings: the padding the centre region computes against
+    // the token the shell reads, the distance the stage actually stands in
+    // from that region at a preset it fits inside, and every panel's own
+    // padding, which must be under the edge or the margin is not the page's.
+    // The desktop frame is wider than the region it stands in, so the inset
+    // is measured at the phone preset and the desktop preset put back.
+    var edge = Tok.margin("page");
+    run("Phone");
+    var cen = Browser.document.querySelector(".center");
+    var stg = Browser.document.querySelector(".stage");
+    var marg = cen != null && stg != null;
+    if (marg) {
+      var cs = Browser.window.getComputedStyle(cen);
+      var cb = Cam.box(cen);
+      var sb = Cam.box(stg);
+      // An artboard larger than its slot scrolls, and a scrolled edge is not a
+      // margin: the inset is read on the axes where the work fits, and at
+      // least one axis must fit or the reading says nothing.
+      var wide = sb.width + edge * 2 <= cb.width;
+      var tall = sb.height + edge * 2 <= cb.height;
+      marg = px(cs.paddingTop) == edge && px(cs.paddingRight) == edge
+        && px(cs.paddingBottom) == edge && px(cs.paddingLeft) == edge
+        && (wide || tall)
+        && (!wide || (Math.round(sb.left - cb.left) >= edge
+                      && Math.round(cb.right - sb.right) >= edge))
+        && (!tall || (Math.round(sb.top - cb.top) >= edge
+                      && Math.round(cb.bottom - sb.bottom) >= edge));
+      var rows = Browser.document.querySelectorAll(".pane .rows");
+      marg = marg && rows.length > 0;
+      for (r in rows) {
+        var rs = Browser.window.getComputedStyle(cast r);
+        if (px(rs.paddingTop) >= edge || px(rs.paddingRight) >= edge
+          || px(rs.paddingBottom) >= edge || px(rs.paddingLeft) >= edge) marg = false;
+      }
+    }
+    run("Desktop");
+
+    run("Insert");
+
+    // The golem field is chrome: a palette-shaped block under the toolbar,
+    // named, focused on open, no placeholder, and closed by the page's own
+    // Escape path. Its round trip conserves space — every region's bytes
+    // before open equal the bytes after close (D68), compared here in the
+    // page and re-compared by the audit from the dumped bytes.
+    var gol = false;
+    var gwas = "";
+    var gnow = "";
+    gwas = boxes();
+    run("Golem");
+    var ginp: js.html.InputElement = cast pop == null ? null : pop.querySelector(".said");
+    var gopen = pop != null && pop.classList.contains("gol")
+      && ginp != null && ginp.getAttribute("aria-label") == "Golem"
+      && !ginp.hasAttribute("placeholder")
+      && Browser.document.activeElement == ginp;
+    if (gopen) {
+      Browser.window.dispatchEvent(new js.html.KeyboardEvent("keydown",
+        cast {key: "Escape", bubbles: true}));
+      gnow = boxes();
+      gol = pop == null && gwas == gnow;
+    }
+    dumped("gol", "gwas", gwas);
+    dumped("gol", "gnow", gnow);
+
+    // The wait is a value the strip re-reads, not a sentence written once:
+    // `golem <n.d>s` in the region the status strip already keeps, and no
+    // chrome box moves for it — the dump taken before the submit and the dump
+    // taken with the wait on screen are the same bytes.
+    var swas = boxes();
+    var wat = Std.int(Browser.window.performance.now()) - 1400;
+    st = bade(st, BWait(wat));
+    fill();
+    var note = Browser.document.getElementById("note");
+    var snow = boxes();
+    var wait = note != null && swas == snow
+      && new EReg("^golem [0-9]+\\.[0-9]s$", "").match(note.textContent);
+    dumped("wait", "swas", swas);
+    dumped("wait", "snow", snow);
+
+    // The verdict is the person's and the authorship the golem's. The
+    // candidate arrives by the path an answer takes, the controls it raises
+    // are pressed as a hand presses them, and what the accept left is read off
+    // the ledger and the corpus rather than assumed. The document the page
+    // stood on before is the document it stands on after.
+    // The candidate is one section, which is what the golem is asked for, and
+    // it is parsed through the kernel's own two gates like any other bytes.
+    var bid = false;
+    var cand: App = switch Parse.parseApp(SECT) {
+      case PApp(a): a;
+      case PRefusal(_): null;
+    };
+    var c1 = Ser.serializeApp(rt.app);
+    if (cand != null && Ser.serializeApp(cand) != c1) {
+      var v1 = hist.versions.length;
+      var o1 = hist.ops.length;
+      var e1 = Log.count();
+      st = land(st, wat, RApp(cand, 1)).s;
+      fill();
+      var yes = cmd(note, "Accept");
+      var no = cmd(note, "Reject");
+      if (st.bid.match(BHold(_)) && note.textContent.indexOf("golem") == 0
+          && yes != null && no != null) {
+        // What the accept must leave: the standing document with the section
+        // joined last among the root's kids, and one op for it — never two,
+        // and never the section standing alone in place of the document.
+        var host = rt.app.root.id;
+        var welded = switch join(rt.app, cand) {
+          case PApp(a): Ser.serializeApp(a);
+          case PRefusal(_): "";
+        };
+        yes.click();
+        var got = Ser.serializeApp(rt.app);
+        bid = st.bid == BNone
+          && hist.versions.length == v1 + 1 && hist.ops.length == o1 + 1
+          && welded != "" && got == welded
+          && rt.app.root.id == host
+          && got.indexOf('"id":"' + cand.root.id + '"') > -1;
+        var es = Log.since(e1);
+        bid = bid && es.length == 2
+          && es[0].k == Accept && es[0].w == Writer.Human
+          && es[1].k == Struct && es[1].w == Writer.Golem;
+        chordKey("z");
+        bid = bid && Ser.serializeApp(rt.app) == c1
+          && hist.versions.length == v1 + 1;
+        chordKey("z", true);
+        bid = bid && Ser.serializeApp(rt.app) == welded;
+        // A rejected proposal leaves the record that it was rejected and
+        // nothing else: no version, no op, no byte of the document.
+        var v2 = hist.versions.length;
+        var e2 = Log.count();
+        st = land(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
+        fill();
+        var nope = cmd(note, "Reject");
+        if (nope == null) bid = false;
+        else nope.click();
+        var rs = Log.since(e2);
+        bid = bid && st.bid == BNone && hist.versions.length == v2
+          && rs.length == 1 && rs[0].k == Reject && rs[0].w == Writer.Human;
+        chordKey("z");
+        bid = bid && Ser.serializeApp(rt.app) == c1;
+        // A document step under a standing candidate discards it: the ordinary
+        // edit path lands, and the two verdicts leave the strip with it.
+        st = land(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
+        fill();
+        var stale = st.bid.match(BHold(_));
+        run("Insert");
+        var irow: js.html.ButtonElement = cast pop == null ? null : pop.querySelector(".prow");
+        if (irow == null) bid = false;
+        else irow.click();
+        bid = bid && stale && st.bid == BNone
+          && Ser.serializeApp(rt.app) != c1 && cmd(note, "Accept") == null;
+        chordKey("z");
+        bid = bid && Ser.serializeApp(rt.app) == c1;
+      }
+    }
+    st = bade(st, BNone);
+    fill();
+
+    // D68 rule 2 and D44 in one walk. The bands stand over the region's own
+    // edges, so showing them takes no slot from anything: the control is
+    // pressed, the state it names changes, the band leaves the page and comes
+    // back, and every region's bytes are what they were. The verdict is a
+    // changed state and a band on the page, never a bound handler.
+    run(pageName(PDesign));
+    var rb = boxes();
+    var rul = cmd(Browser.document.querySelector(".top"), "Rulers") != null
+      && Browser.document.querySelector(".cvwrap .rul.h") != null
+      && Browser.document.querySelector(".cvwrap .rul.v") != null
+      && st.rules;
+    var rc = cmd(Browser.document.querySelector(".top"), "Rulers");
+    if (rc == null) rul = false;
+    else {
+      rc.click();
+      rul = rul && !st.rules
+        && Browser.document.querySelector(".cvwrap .rul.h") == null
+        && still(rb, boxes(), []);
+      var rc2 = cmd(Browser.document.querySelector(".top"), "Rulers");
+      if (rc2 == null) rul = false else rc2.click();
+      rul = rul && st.rules && boxes() == rb
+        && Browser.document.querySelector(".cvwrap .rul.h") != null;
+    }
+    // The band carries numbers, and they are the scene's — the leftmost one is
+    // what the camera says stands at the region's edge. Read under a moved
+    // camera, because at 1:1 with no pan every camera gives the same answer
+    // and the reading would prove nothing.
+    run("Zoom In");
+    run("Zoom In");
+    paint();
+    var hban = Browser.document.querySelector(".cvwrap .rul.h");
+    if (hban == null) rul = false;
+    else {
+      var num = hban.querySelector(".tk");
+      var want = labels(cur(), Std.int(Cam.box(cvwrap).width), false);
+      rul = rul && num != null && want.length > 0
+        && num.textContent == Std.string(want[0].at);
+    }
+    run("100%");
+    paint();
+    dumped("band", "rb", rb);
+
+    // A hand pans in a burst: many moves arrive between two frames. The camera
+    // is a value, so each move writes it and marks the frame — the page is
+    // built zero times while the hand moves, and the scene is transformed once,
+    // when the frame comes. The numbers are dumped, never judged here.
+    var art: Element = cast Browser.document.querySelector("canvas.cv");
+    var pr = Cam.box(art);
+    var c0 = cur();
+    var mvs = 24;
+    var b0 = builds;
+    run("Pan");
+    ev(art, "pointerdown", pr.left + 8, pr.top + 8);
+    for (i in 0...mvs) ev(art, "pointermove", pr.left + 9.0 + i, pr.top + 8);
+    ev(art, "pointerup", pr.left + 8.0 + mvs, pr.top + 8);
+    Browser.window.dispatchEvent(
+      new js.html.KeyboardEvent("keyup", cast {key: " ", bubbles: true}));
+    var db = builds - b0;
+    var dx = cur().x - c0.x;
+    var held = shift(art.style.transform);
+    paint();
+    dumped("band", "pan",
+      'b=$db m=$mvs dx=$dx p=$held t=${shift(art.style.transform)}');
+    look(c0);
+    paint();
+
+    // D44 for every act this change renders: a viewport control is proven by a
+    // camera that moved, never by a handler that was bound. Each act's camera
+    // is dumped either side of it, and the comparison is the gate's.
+    if (hits.length > 0) { st = select(st, hits[0].id); fill(); }
+    var walk = [];
+    // Each act starts from a stated camera, so what is read is the act and not
+    // where the last one happened to leave the view: `100%` is proven from a
+    // step above it, everything else from 1:1.
+    for (v in [{a: "Zoom In", up: 0}, {a: "Zoom Out", up: 0}, {a: "Fit", up: 0},
+               {a: "100%", up: 1}, {a: "Zoom Selection", up: 0}]) {
+      run("100%");
+      for (_ in 0...v.up) run("Zoom In");
+      var was = cur();
+      run(v.a);
+      walk.push(v.a + "|" + was.z + "," + was.x + "," + was.y
+                  + "|" + cur().z + "," + cur().x + "," + cur().y);
+    }
+    dumped("band", "vp", walk.join(";"));
+
+    // What the pan costs, measured on the served page rather than assumed:
+    // 200 scripted steps, each a move and the frame it marks. The number is
+    // printed; the bound is the gate's.
+    run("100%");
+    paint();
+    var pr2 = Cam.box(art);
+    var spans: Array<Float> = [];
+    run("Pan");
+    ev(art, "pointerdown", pr2.left + 8, pr2.top + 8);
+    for (i in 0...200) {
+      var t = Browser.window.performance.now();
+      ev(art, "pointermove", pr2.left + 9.0 + (i % 40), pr2.top + 8);
+      paint();
+      spans.push(Browser.window.performance.now() - t);
+    }
+    ev(art, "pointerup", pr2.left + 9.0, pr2.top + 8);
+    Browser.window.dispatchEvent(
+      new js.html.KeyboardEvent("keyup", cast {key: " ", bubbles: true}));
+    spans.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
+    dumped("band", "p99",
+      Std.string(Math.round(spans[Std.int(spans.length * 0.99)] * 100) / 100));
+    run("100%");
+    paint();
+    run("Insert");
+
+    put("band", rul);
+    put("hold", hold);
+    put("wide", wide);
+    put("hush", hush);
+    put("nav", nav);
     put("place", made);
     put("swap", swap);
     put("press", press);
@@ -1934,21 +3368,29 @@ class Shell {
     put("prop", prop);
     put("told", told);
     put("keys", keys);
+    put("pal", okPal);
     put("cat", cat);
     put("wire", wire);
     put("pick", got);
     put("peek", peek);
-    put("share", true);
-    put("bound", true);
-    put("undo", true);
-    put("run", true);
-    put("gutt", true);
-    put("zero", true);
-    put("time", true);
-    put("play", true);
-    put("chord", true);
-    put("pal", true);
-    put("marg", true);
+    put("run", ran);
+    put("chord", chord);
+    put("gol", gol);
+    put("wait", wait);
+    put("bid", bid);
+    put("marg", marg);
+    dumped("band", "dbg", dbgs.join(" "));
+    var kinds = [for (n in Project.order(rt.app)) Say.kind(n)];
+    dumped("band", "kinds", kinds.join(","));
+    var pvs = [];
+    for (p in Browser.document.querySelectorAll(".pane.l .rows .prop")) {
+      var v = (cast p : Element).querySelector(".pv");
+      pvs.push(v == null ? "-" : v.tagName.toLowerCase() + ":" + (cast v : Element).className);
+    }
+    dumped("band", "pvs", pvs.join(","));
+    var dv = Browser.document.querySelector(".top .dev");
+    dumped("band", "dev", dv == null ? "null" : dv.tagName.toLowerCase() + ":" + dv.textContent);
+    dumped("band", "rail", Std.string(railbar()));
   }
 
   // The preview is one frame at the preview height, keeping the device's
@@ -1962,7 +3404,7 @@ class Shell {
     var c = s.querySelector("canvas.cv");
     if (f == null || l == null || c == null) return false;
     var pk = peekSize(st.frame);
-    var fr = f.getBoundingClientRect();
+    var fr = Cam.box(f);
     var bd = Tok.bezelBand();
     return Math.round(fr.width) == pk.w + bd * 2 && Math.round(fr.height) == pk.h + bd * 2
       && l.textContent == cap(st.frame)
@@ -1980,8 +3422,8 @@ class Shell {
     var cs = g.querySelectorAll("canvas.gv");
     if (cs.length != 1) return false;
     var c: Element = cast cs.item(0);
-    var gr = g.getBoundingClientRect();
-    var cr = c.getBoundingClientRect();
+    var gr = Cam.box(g);
+    var cr = Cam.box(c);
     return gr.width > 0 && gr.height > 0
       && Math.round(cr.width) == Math.round(gr.width)
       && Math.round(cr.height) == Math.round(gr.height)
@@ -1995,7 +3437,7 @@ class Shell {
   static function clear(): Bool {
     var c = Browser.document.querySelector(".cv");
     if (c == null) return false;
-    var r = c.getBoundingClientRect();
+    var r = Cam.box(c);
     c.dispatchEvent(new js.html.MouseEvent("pointerdown", cast {
       clientX: r.right - 1, clientY: r.bottom - 1, bubbles: true
     }));
@@ -2009,33 +3451,43 @@ class Shell {
   // and the field comes back standing where the document still stands.
   static function told(): Bool {
     var lrow: js.html.ButtonElement = cast Browser.document.querySelector(".pane.r .node");
-    if (lrow == null) return false;
+    if (!dbg("td.row", lrow != null)) return false;
     lrow.click();
     var dd = field("Axis");
-    if (dd == null) return false;
+    if (!dbg("td.axis", dd != null)) return false;
 
     var was = Ser.serializeApp(rt.app);
     var vs = hist.versions.length;
-    var to = dd.value == "Vertical" ? "Horizontal" : "Vertical";
-    choose(dd, to);
-    var f = field("Axis");
-    var ok = hist.versions.length == vs + 1 && Ser.serializeApp(rt.app) != was
-      && f != null && f.value == to;
+    var from = spoke(dd);
+    var to = from == "Vertical" ? "Horizontal" : "Vertical";
+    var ok = dbg("td.choose", choose(dd, to));
+    ok = ok && dbg("td.ver1", hist.versions.length == vs + 1)
+      && dbg("td.doc1", Ser.serializeApp(rt.app) != was)
+      && dbg("td.spoke:" + spoke(field("Axis")) + "/" + to, spoke(field("Axis")) == to);
 
-    choose(f, to == "Vertical" ? "Horizontal" : "Vertical");
-    ok = ok && hist.versions.length == vs + 2 && Ser.serializeApp(rt.app) == was;
+    ok = ok && dbg("td.choose2", choose(field("Axis"), from));
+    ok = ok && dbg("td.ver2", hist.versions.length == vs + 2)
+      && dbg("td.doc2", Ser.serializeApp(rt.app) == was);
 
+    // The value off the scale is not refused after the fact — it is
+    // unreachable. Eight presses of a two-value pick land on the scale eight
+    // times and nowhere else, and the document is where it started. Each press
+    // reads the pick standing now: a drawn control holds its value on its
+    // label, so the row a press started from is stale the moment the panel
+    // re-renders, and a run of presses reaches the row again the way a hand
+    // presses the button in front of it.
     var off = field("Axis");
-    if (off == null) return false;
-    var o = Browser.document.createOptionElement();
-    o.value = "Sideways";
-    o.textContent = "Sideways";
-    off.appendChild(o);
-    choose(off, "Sideways");
-    var back = field("Axis");
-    return ok && hist.versions.length == vs + 2
-      && Ser.serializeApp(rt.app) == was
-      && back != null && back.value != "Sideways";
+    if (!dbg("td.off", off != null)) return false;
+    var v1 = hist.versions.length;
+    for (_ in 0...8) {
+      var cur = field("Axis");
+      if (cur == null) break;
+      (cast cur : js.html.ButtonElement).click();
+    }
+    var back = spoke(field("Axis"));
+    return ok && dbg("td.ver8:" + (hist.versions.length - v1), hist.versions.length == v1 + 8)
+      && dbg("td.doc8", Ser.serializeApp(rt.app) == was)
+      && dbg("td.back:" + back, back == "Vertical" || back == "Horizontal");
   }
 
   // The event path, driven the way a hand drives it: an input per keystroke,
@@ -2044,7 +3496,7 @@ class Shell {
   // moved the ledger once, and a refusal that moved it not at all.
   static function typed(): Bool {
     var inp = wrote();
-    if (inp == null) return false;
+    if (!dbg("ky.inp", inp != null)) return false;
 
     var e0 = Log.count();
     var vs = hist.versions.length;
@@ -2058,7 +3510,7 @@ class Shell {
     for (e in Log.since(e0)) if (e.k == Key) keys++;
     // Keystrokes are not the edit: fourteen of them, and the ledger has not
     // moved.
-    var ok = keys == 14 && hist.versions.length == vs;
+    var ok = dbg("ky.keys:" + keys, keys == 14) && dbg("ky.novers", hist.versions.length == vs);
 
     inp.dispatchEvent(new js.html.Event("change"));
     var structs = 0;
@@ -2067,27 +3519,27 @@ class Shell {
     // the part again: a press on a layers row is an act of its own, and this
     // is counting the ones typing made.
     var back = inked();
-    ok = ok && hist.versions.length == vs + 1 && structs == 1
-      && back != null && back.value == word;
+    ok = ok && dbg("ky.ver1", hist.versions.length == vs + 1) && dbg("ky.struct:" + structs, structs == 1)
+      && dbg("ky.back", back != null) && dbg("ky.val", back != null && back.value == word);
 
     // A refusal is the other half of the same path: a record, and no version.
+    // The scale is closed and drawn, so no gesture reaches a value off it: the
+    // press commits, every time, and the reject that a typed field can record
+    // has no path here at all.
     var dd = scaled();
-    if (dd == null) return false;
-    var o = Browser.document.createOptionElement();
-    o.value = "Sideways";
-    o.textContent = "Sideways";
-    dd.appendChild(o);
+    if (!dbg("ky.scaled", dd != null)) return false;
     var e1 = Log.count();
     var v1 = hist.versions.length;
-    choose(dd, "Sideways");
+    (cast dd : js.html.ButtonElement).click();
     var rejects = 0;
     for (e in Log.since(e1)) if (e.k == Reject) rejects++;
-    return ok && rejects == 1 && hist.versions.length == v1;
+    return ok && dbg("ky.rej:" + rejects, rejects == 0)
+      && dbg("ky.ver:" + (hist.versions.length - v1), hist.versions.length == v1 + 1);
   }
 
   // The first part that offers a closed scale — the field an off-scale value
   // is told to, which is where a refusal comes from.
-  static function scaled(): js.html.SelectElement {
+  static function scaled(): Element {
     var rows = Browser.document.querySelectorAll(".pane.r .node");
     for (i in 0...rows.length) {
       var b: js.html.ButtonElement = cast rows.item(i);
@@ -2121,21 +3573,39 @@ class Shell {
     return null;
   }
 
-  static function field(name: String): js.html.SelectElement {
+  // The pick standing in the row a name titles. A pick is a drawn control, so
+  // the harness finds it the way a hand does — by the word in its title row —
+  // and reads its value off the word it carries.
+  static function field(name: String): Element {
     var rows = Browser.document.querySelectorAll(".pane.l .rows .prop");
     for (i in 0...rows.length) {
       var r: Element = cast rows.item(i);
       var k = r.querySelector(".pk");
       var v = r.querySelector(".pv");
       if (k != null && k.textContent == name && v != null
-          && v.tagName.toLowerCase() == "select") return cast v;
+          && v.tagName.toLowerCase() == "button") return v;
     }
     return null;
   }
 
-  static function choose(dd: js.html.SelectElement, to: String): Void {
-    dd.value = to;
-    dd.dispatchEvent(new js.html.Event("change"));
+  static function spoke(v: Element): String {
+    if (v == null) return "";
+    var w = v.querySelector(".word");
+    return w == null ? "" : w.textContent;
+  }
+
+  // A pick is driven the one way a hand can drive it: pressed. Each press
+  // commits the next value on the scale, so reaching a named one is a run of
+  // presses bounded by the scale — and a value the scale has not got is never
+  // reached, because there is no gesture that reaches it.
+  static function choose(dd: Element, to: String): Bool {
+    for (_ in 0...8) {
+      if (spoke(field("Axis")) == to) return true;
+      var cur: js.html.ButtonElement = cast field("Axis");
+      if (cur == null) return false;
+      cur.click();
+    }
+    return spoke(field("Axis")) == to;
   }
 
   // The panel reports the rows rather than holding a list of its own: name and
@@ -2148,7 +3618,7 @@ class Shell {
       var k = r.querySelector(".pk");
       var v = r.querySelector(".pv");
       if (k == null || v == null) return false;
-      var vtext = v.tagName.toLowerCase() == "select" ? (cast v : js.html.SelectElement).value :
+      var vtext = v.tagName.toLowerCase() == "button" ? spoke(v) :
                  v.tagName.toLowerCase() == "input" ? (cast v : js.html.InputElement).value :
                  v.textContent;
       if (k.textContent != want[i].name || vtext != want[i].val) return false;
@@ -2204,11 +3674,20 @@ class Shell {
       new js.html.KeyboardEvent("keydown", cast {key: "Escape", bubbles: true}));
   }
 
-  // The dropdown reports the preset rather than holding a copy of it: the
-  // value it stands at is the session's, over one option per device token.
+  // A chord, dispatched the way a hand makes it: ⌘ and optionally ⇧, so the
+  // handler under test is the page's own key path, not a direct call.
+  static function chordKey(k: String, ?shift: Bool): Void {
+    Browser.window.dispatchEvent(new js.html.KeyboardEvent("keydown",
+      cast {key: k, metaKey: true, shiftKey: shift == true, bubbles: true}));
+  }
+
+  // The pick reports the preset rather than holding a copy of it: the word it
+  // stands at is the session's. It is a drawn control, not a native widget, so
+  // the value is read the way a hand reads it — off the label. Coverage of the
+  // scale is the caller's loop over `devs()`, which walks every token in turn.
   static function reads(d: String): Bool {
-    var s: js.html.SelectElement = cast Browser.document.querySelector(".top .dev");
-    return s != null && s.value == d && s.options.length == devs().length;
+    var b = Browser.document.querySelector(".top .dev");
+    return b != null && b.getAttribute("aria-label") == cap(d);
   }
 
   // The frame is the device: its box is the token pair for the current preset,
@@ -2222,10 +3701,10 @@ class Shell {
     var c = Browser.document.querySelector(".cv");
     if (f == null || l == null || w == null || c == null) return false;
     var fs = frameSize(st.frame);
-    var fr = f.getBoundingClientRect();
-    var lr = l.getBoundingClientRect();
-    var wr = w.getBoundingClientRect();
-    var cr = c.getBoundingClientRect();
+    var fr = Cam.box(f);
+    var lr = Cam.box(l);
+    var wr = Cam.box(w);
+    var cr = Cam.box(c);
     var bd = Tok.bezelBand();
     return Math.round(fr.width) == fs.w + bd * 2 && Math.round(fr.height) == fs.h + bd * 2
       && lr.bottom <= fr.top + 1 && l.textContent == cap(st.frame)
@@ -2247,7 +3726,7 @@ class Shell {
   static function area(sel: String): Float {
     var e = Browser.document.querySelector(sel);
     if (e == null) return 0;
-    var r = e.getBoundingClientRect();
+    var r = Cam.box(e);
     return r.width * r.height;
   }
 
@@ -2259,7 +3738,7 @@ class Shell {
   // Height of a live region, rounded to the pixel a screen can show.
   static function high(sel: String): Float {
     var e = Browser.document.querySelector(sel);
-    return e == null ? -1 : Math.round(e.getBoundingClientRect().height);
+    return e == null ? -1 : Math.round(Cam.box(e).height);
   }
 
   // A panel and the separator beside it stand at the body's full height, or
@@ -2295,10 +3774,30 @@ class Shell {
 
   // A press at a point in the canvas's own coordinates.
   static function down(c: Element, x: Int, y: Int): Void {
-    var r = c.getBoundingClientRect();
+    var r = Cam.box(c);
     c.dispatchEvent(new js.html.MouseEvent("pointerdown", cast {
       clientX: r.left + x, clientY: r.top + y, bubbles: true
     }));
+  }
+
+  // One pointer event at a client point. A held gesture is driven as one —
+  // press, moves, release — so the client coordinates are absolute: the canvas
+  // moves under the hand, and a point read off its own box would move with it.
+  static function ev(c: Element, kind: String, x: Float, y: Float): Void {
+    c.dispatchEvent(new js.html.PointerEvent(kind, cast {
+      clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true,
+      pointerType: "mouse"
+    }));
+  }
+
+  // The scene's offset on the page, read back off the transform the frame
+  // wrote — the pixels a person sees, not the value the camera holds.
+  static function shift(t: String): Int {
+    var i = t.indexOf("translate(");
+    if (i < 0) return 0;
+    var s = t.substr(i + 10);
+    var p = s.indexOf("px");
+    return p < 0 ? 0 : Std.parseInt(s.substr(0, p));
   }
 
   static function poke(r: Element): Void {
@@ -2326,6 +3825,13 @@ class Shell {
   }
 
   static function live(): String {
+    return valOf(rt);
+  }
+
+  // The document's own reading of its first text node on a given runtime:
+  // pure, so a verdict about the reset compares against a genesis evaluated
+  // beside the live one rather than against the reset's own last answer.
+  static function valOf(rt: Rt): String {
     for (n in Project.order(rt.app)) switch n.k {
       case NText(_): return Project.textOf(rt, n);
       case _: {}
@@ -2333,9 +3839,99 @@ class Shell {
     return "";
   }
 
+  // A computed length as the pixel a screen can show. A style the browser
+  // reports in any other unit reads as -1, which no comparison here accepts.
+  static function px(v: String): Int {
+    return v == null || v.substr(-2) != "px" ? -1 : Math.round(Std.parseFloat(v));
+  }
+
+  // A control inside a region, taken by the word it carries — the test finds
+  // what a hand would find, never a selector only the test knows.
+  static function cmd(box: Element, word: String): js.html.ButtonElement {
+    if (box == null) return null;
+    var bs = box.querySelectorAll("button");
+    for (i in 0...bs.length) {
+      var b: js.html.ButtonElement = cast bs.item(i);
+      if (b.textContent == word) return b;
+    }
+    return null;
+  }
+
+  static var dbgs: Array<String> = [];
+  static function dbg(t: String, ok: Bool): Bool { dbgs.push(t + "=" + (ok ? 1 : 0)); return ok; }
+
   static function put(id: String, ok: Bool): Void {
     var s = Browser.document.getElementById(id);
     if (s != null) s.textContent = ok ? "ok" : "no";
+  }
+
+  // The screen a router names right now, as its value; "" when the document
+  // carries no router.
+  static function route(): String {
+    for (n in Project.order(rt.app)) switch n.k {
+      case NScreen(at, _): {
+        var v = Eval.cellVal(rt, at);
+        return v == null ? "" : Say.show(v);
+      }
+      case _: {}
+    }
+    return "";
+  }
+
+  // One section, the shape the golem answers with: a root stack and its text,
+  // naming nothing the standing document names. It is bytes rather than a
+  // built value so the walk's candidate reaches the page by the path a real
+  // answer takes — parsed through both gates, never handed in as a struct.
+  static final SECT =
+    '{"cells":[],"edges":[],"root":{"dir":"v","gap":"within-group","id":"foot",'
+    + '"k":"stack","kids":[{"content":"Studio","id":"mark","k":"text","pos":"a0"}]},"v":0}';
+
+  // Every chrome region of the workbench, in the order they are dumped. The
+  // slot the panels release is here too: what a panel frees is the artboard's
+  // wrapper, and a law about what a toggle may move has to name it.
+  static final REGIONS = [
+    ".top", ".rail", ".body", ".pane.l", ".grip.l",
+    ".pane.r", ".grip.r", ".cvwrap", ".stage", ".bar"
+  ];
+
+  // The interface's geometry as one value. A static DOM dump carries no box,
+  // so D68 is serialized where boxes exist — the running page — and compared
+  // in the audit, which reads the bytes rather than trusting a boolean this
+  // page would write about itself. An absent region dumps as an empty box,
+  // which is a state a comparison can hold.
+  static function boxes(): String {
+    var s = "";
+    for (sel in REGIONS) {
+      var e = Browser.document.querySelector(sel);
+      s += sel + ":";
+      if (e != null) {
+        var r = Cam.box(e);
+        s += Math.round(r.left) + "," + Math.round(r.top) + ","
+          + Math.round(r.width) + "," + Math.round(r.height);
+      }
+      s += ";";
+    }
+    return s;
+  }
+
+  // Every region the act did not name, byte for byte. `free` is the list an
+  // act is allowed to move; a region outside it that moved is the defect.
+  static function still(was: String, now: String, free: Array<String>): Bool {
+    var a = was.split(";");
+    var b = now.split(";");
+    if (a.length != b.length) return false;
+    for (i in 0...a.length) {
+      if (free.indexOf(a[i].split(":")[0]) >= 0) continue;
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  // A dump leaves the page on the verdict it belongs to, so the audit reads
+  // the bytes from the same element that carries the boolean.
+  static function dumped(id: String, k: String, v: String): Void {
+    var s = Browser.document.getElementById(id);
+    if (s != null) s.setAttribute("data-" + k, v);
   }
 
   static function el(tag: String, cls: String): Element {

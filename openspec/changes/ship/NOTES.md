@@ -298,3 +298,305 @@ reached.
 
 Then task 5b (blocked on N8's decision) and task 8 (the round-trip gate, which
 gains push/clone byte-compare once the client exists).
+
+## N11 — seat C, 2026-07-31: the gate could not run, and why (5b + 8 both OPEN)
+
+**Nothing in this session was ticked.** Tasks 5b and 8 are untouched and remain
+open. What follows is the diagnosis that has to land before either can start.
+
+**The gate does not terminate.** `bash sync/verify_ship.sh` ran past 600s. The
+hang is not the round trip — it is the *public bind* leg (line ~340):
+`bin/valoricd/Valoricd --listen 0.0.0.0:9099` is expected to exit non-zero, and
+instead **binds and listens**. Three orphaned daemons were found holding
+0.0.0.0:9099, one 44 minutes old, from earlier runs by other seats. So task 6's
+tick — "proven as a non-zero exit printing exactly the user gate text" — is
+false against the binary that was on disk. The binary was stale: the source law
+(`Valoricd.bind`) is correct, but `bin/valoricd/Valoricd` had been rebuilt by
+the gate's *second* round-trip block, which is a different build line than the
+first. A gate that leaves a listening daemon on failure poisons every later run,
+including other seats'.
+
+**`sync/verify_ship.sh` contains two `--- round trip ---` blocks** (from ~line 63
+and from ~line 164) that are not variants of one leg — they are a botched merge:
+
+1. They use **two different `sync.Client` CLIs**. The first calls
+   `push --store <d> --c <c> --to 127.0.0.1:PORT`; the second calls
+   `seed --from <json> --into <d>` and `push --from <ledger> --to http://...`.
+   At most one of these is the real CLI, so at least one block is dead.
+2. The first block's `else` branch (~lines 153-158) is the **public-bind
+   handler's body** — it `case`s on `$OUT`, which is unset there — attached to a
+   *compile* failure. A compile failure would print "a public bind is refused".
+3. The first block builds valoricd **with** `--resource bin/kernel.js@kernelrt`;
+   the second builds it **without**. The second overwrites the first, so the
+   binary the gate actually tests is the **static** one. Under the standing
+   runtime contract (`Site.live()`), the gate silently proves the wrong build.
+
+Task 8 is therefore not "write `sync/verify_ship.sh`" — the file exists and is
+wired into both `v` (`ship)`) and root `verify.sh` (line 117). **The task text is
+the defect.** The real work is: collapse the two blocks into one, settle which
+`Client` CLI is real, pick the build line deliberately against the runtime
+contract, and make the bind leg unable to leave a daemon standing.
+
+**Three committed compile errors in `sync/` were found and are now gone**, but
+only one repair is this seat's. At 13:07-13:08 a **concurrent writer** was
+editing `sync/Valoricd.hx`, `sync/Http.hx` and `sync/Store.hx` — mid-diagnosis,
+`Store.packsOf`'s `pack(` typo repaired itself under this seat and `handle`
+gained the `?heads` parameter this seat was about to add. Seat C stopped writing
+those three files rather than race. The errors were: duplicate `LOOPBACK`
+declaration (`Valoricd.hx:32` String vs `:60` `Array<String>`), `Unmatched
+patterns: Golem` in `handle`, and `Store.hx` calling a non-existent `pack`.
+
+**`summon` 2.1 was a false tick and is now real.** `Valoricd.handleGolem` did not
+exist while `sync/tests/TestGolem.hx` and the `POST /v0/golem` route were
+committed against it. The concurrent writer landed it; `TestGolem` now runs 16/0.
+
+**Seat C's own two edits**, both derivations replacing a retyped constant, both
+watched green:
+- `sync/tests/TestServe.hx:95` asserted the 404 body had exactly `5` lines.
+  `Http.ROUTES` gained `POST /v0/golem`, making it six, so `serve` was **45/1**.
+  Now `== Http.ROUTES.length`, and `serve` is **46/0**.
+- `sync/verify_ship.sh` had the same `5` hardcoded in its unknown-route leg. Now
+  derived from `Http.hx` (`NROUTES=6`).
+
+**Unit legs, all six run this session on `--interp`:** wire 64/0, store 46/0,
+http 41/0, serve 46/0, client 24/0, golem 16/0. **The full gate was never seen
+green — it has not been run to completion since the bind leg was found hanging.**
+
+**Next unit: ship task 8**, in `sync/verify_ship.sh`, inheriting one question it
+cannot answer alone — *which `sync.Client` CLI is the real one* (`--store/--c`
+or `--from/--into`), since the two round-trip blocks disagree and the answer
+decides which block survives. Read `sync/Client.hx`'s arg parser to settle it.
+Before anything: `pkill -f valoricd/Valoricd` — stale daemons on 9099 and 9090
+will make any leg report another process's answers.
+
+## N12 — 5b and 8 closed (2026-07-31, seat C): one protocol, one round trip
+
+N11's diagnosis was right and is now repaired. What it could not see from the
+script alone: **`sync/` did not compile at all.** The merge `c639b1e` unioned two
+independent implementations of this change — both night branches had built task 7
+— so `Valoricd.hx`, `Store.hx` and `Http.hx` each carried two servers at once.
+Three committed compile errors: duplicate `LOOPBACK` (`String` and
+`Array<String>`), `Unmatched patterns: Golem` in `handle`, `Unknown identifier:
+pack` in `Store.packsOf`. No gate output since the merge could have been real.
+
+**Survivor: the `handle(store, tokens, method, path, query, body)` server** — the
+one `Client.hx`, `TestServe`, `TestClient` and `Seed` on disk speak, and the one
+tasks 6 and 7 describe. The other branch's unique feature, the **golem relay**,
+was grafted onto it rather than dropped: `handleGolem` is back with its four
+arguments (the signature `TestGolem` calls), `handle` gained `?heads` to carry
+`Origin`, and the origin allowlist is `ORIGINS` so it stops colliding with the
+bind law's `LOOPBACK`. Dead halves deleted, not kept as fallbacks: `Http.request`
+/`Http.recv` (a second client HTTP beside `ask`/`res`) and `Store.creations`
+/`Store.state` (the other branch's page path).
+
+**The single-writer law was fiction until this session.** `--- layering ---`
+asserts `Store.hx` is the only writer of a stored ledger; it printed FAIL naming
+`Client.hx` and `Valoricd.hx`, both calling `Ledger.saveHead` directly. Both now
+go through `Store.setHead`, which refuses a head the store does not hold — so the
+check on the way in cannot be forgotten by a second call site. The server keeps
+its own refusal wording (`head: not stored; serving head unchanged`) because that
+sentence is the *consequence on the server*, which a client store does not have.
+
+**The 404's route count is derived.** `Http.ROUTES` gained `POST /v0/golem` and
+both the unit assert and the shell leg still said `5`. The shell leg now reads
+the array out of `sync/Http.hx`; a route added without its 404 line still fails,
+and a route added *with* one no longer reports itself as the defect.
+
+**Task 5b is answered without editing the requirement.** `sync/tests/seam/` is
+the façade — `kernel/eval/Eval.hx` with `renderPage` and nothing else, and
+poison modules for `kernel.ir.{Ir,Parse,Repair,Ser}` and `kernel.eval.{Site,
+Morph,Web}` that define no type of their own name. `Ledger`, `Canonical`,
+`Events` and `Ops` stay real, which is N8's point: the wire records carry them by
+law. The gotcha that made the first attempt pass vacuously: **Haxe prepends each
+`--class-path`**, so the seam must be given *last* to be searched *first*. With
+the seam first, the real `Eval` answered and a planted `renderView` typechecked
+against `kernel.eval.Rt`. Falsified twice by name and restored:
+
+| mutation | fails |
+|---|---|
+| `kernel.ir.Ir.MAX_DEPTH` inside `Store.dir` | *Module kernel.ir.Ir does not define type MAX_DEPTH* |
+| `Eval.renderPage` → `Eval.renderView` | *Class<kernel.eval.Eval> has no field renderView* |
+
+The requirement's wording still says "a façade exposing only `Ledger` and
+`renderPage`", which N8 proved unbuildable. **DECIDE (teacher/user):** correct
+that clause to the mechanism above — one line in
+`specs/sync-deploy/spec.md` — or name a different one. The normative half of the
+sentence ("no `sync` module imports `kernel.ir` or constructs an `Rt`") is what
+the leg gates, and it gates it as a compile error, so transitive reach is caught.
+
+### Gate output — `bash sync/verify_ship.sh`, exit 0, from a clean shell
+
+```
+--- wire ---    64 passed, 0 failed        PASS
+--- store ---   46 passed, 0 failed        PASS
+--- http ---    41 passed, 0 failed        PASS
+--- serve ---   46 passed, 0 failed        PASS
+--- client ---  24 passed, 0 failed        PASS
+--- layering ---
+PASS: kernel/ names no sync module
+PASS: Store.hx is the only writer of a stored ledger
+--- the seam ---
+PASS: sync.Valoricd builds against the kernel seam
+PASS: sync.Client builds against the kernel seam
+--- round trip ---
+PASS: valoricd and valoric compile
+PASS: seed names the creation by its genesis hash
+PASS: push over the socket prints the URL it just made live
+PASS: a re-push changes zero server bytes
+PASS: round trip — push / serve / fetch
+PASS: the server survives every route it answers
+PASS: the boundary is served, integer-priced, float-free
+PASS: an unknown route names the 6 it serves
+PASS: clone events.jsonl is byte-identical to source
+PASS: clone versions.jsonl is byte-identical to source
+PASS: clone HEAD is byte-identical to source
+PASS: the boundary is byte-stable across two starts
+PASS: the store holds ledgers only, no document beside them
+--- the key leaks nowhere ---
+PASS: the key appears in no stored ledger, gate artifact, served page or log line
+PASS: an injected occurrence is found — the leak check is not vacuous
+--- public bind refused ---
+PASS: a public bind exits non-zero printing exactly the user gate
+
+NOT PROVEN: concurrent connections, public hosting, auth/accounts,
+            encryption at rest, multi-device concurrent push, payments,
+            the live relay (every golem leg replays a recorded upstream).
+
+ALL GATES PASSED
+```
+
+25 PASS, zero FAIL. The bind leg terminates: `Valoricd.bind` refuses `0.0.0.0`
+before a socket exists, so nothing is left listening. N11 met stale daemons from
+earlier runs of the *broken* script, not from this one.
+
+## Next unit
+
+**`ship` has no open task.** Every box 1–8 is ticked and the gate that proves
+them printed exit 0 this session. What remains is not an agent's to close:
+
+- **DECIDE (above)** — the 5b requirement's wording in
+  `openspec/changes/ship/specs/sync-deploy/spec.md`, one line.
+- **REVIEW** — nothing in this change needs the user's eyes to be correct; the
+  served pages' review is already filed under the existing REVIEW sitting.
+
+So the next unit is **`openspec/changes/studio/tasks.md`**, task 1, unless the
+board says otherwise. Before touching this subsystem again: `sync` compiles only
+because two merged servers were collapsed into one — if a future merge brings
+back a second `Client.hx` or a second `--- round trip ---` block, the union is
+the defect, not the file.
+
+## N13 — the seam leg's non-vacuity is now itself gated (2026-07-31, seat C)
+
+**Nothing was ticked this session; nothing needed to be.** `ship` and `studio`
+both stand at zero open tasks and every tick this seat was sent to build on was
+re-verified by grep before anything was written (counts in the seat report).
+`bash sync/verify_ship.sh` exit 0.
+
+The one real gap found: N12 records that the 5b seam leg **passed vacuously on
+its first attempt** — with `sync/tests/seam` given first on the classpath, Haxe
+prepends each `-cp`, so the *real* kernel answered and every module "built
+against the seam". That defect was repaired at the time by hand and falsified by
+hand, but the falsification never became a leg. The leak check ten lines below it
+has exactly this leg ("an injected occurrence is found — the leak check is not
+vacuous"); the seam had none, so a future classpath-order regression would have
+silently returned the leg to proving nothing.
+
+Two legs added, mirroring that pattern:
+
+| leg | proves |
+|---|---|
+| `the probe reaches past the seam and compiles against the real kernel` | the probe is a valid reference, so the refusal below is the seam and not a typo |
+| `a reach past the seam is a compile error — the seam leg is not vacuous` | the poison module bites |
+
+The probe is **generated into `bin/sync/probe/` and deleted after**, never
+authored and never a tracked file — the shadow-copy pattern
+`kernel/verify_emit.sh:13-14` established, chosen because mutating a tracked file
+to falsify is repo-global while sibling sessions hold this tree (N4/tandem).
+
+Falsified by name before it was believed: with the seam classpath removed (an
+ineffective seam), the leg prints `FAIL: the seam did not refuse a deliberate
+reach past it`. One shell defect found and fixed in the same leg — a failing
+compile is the pass condition, so the command substitution needs `|| true` or
+`set -e` ends the script mid-gate (exit 1 at 11 PASS). That is the identical
+reading the public-bind leg already needed.
+
+**The 404 route count is now 7, and no leg had to change** — `Http.ROUTES` grew
+again since N12 recorded 6, and the derived leg absorbed it. The derivation N12
+put in is doing the job it was put in for.
+
+**Still open and still not an agent's to close**: the 5b requirement's wording in
+`specs/sync-deploy/spec.md` ("a façade exposing only `Ledger` and `renderPage`"),
+which N8 proved unbuildable and N12 filed as a DECIDE. The normative half is what
+the leg gates, and as of this session it gates it non-vacuously.
+
+## N14 — the steel thread, walked once in order (2026-07-31, seat C)
+
+`create → edit → sync → serve → live URL` is now one gated block in
+`sync/verify_ship.sh`, six legs, each naming its own link. Gate exit 0, **36 PASS
+zero FAIL** (baseline 30). It is deliberately separate from `--- round trip ---`
+above it, because the two are **not the same claim**: the round trip proves the
+transport, and a creation can push and clone byte-perfectly while the edit never
+reaches the page a stranger loads. That gap is what this block closes.
+
+**The instrument is `sync/tests/Thread.hx` (89 lines), two modes.**
+
+- `edit` — the missing half nothing owned. An authored `Key` event, ops derived
+  by `Ops.coalesce` **over the whole event log** (the ops a version names are a
+  function of every event before it, not of the new one), a version parented on
+  the current head, appended through `Store.append` and committed with
+  `Store.setHead`. Nothing hand-built: an op the events do not imply is invisible
+  to `Ledger.state` and would serve genesis (N7).
+- `render` — folds a stored ledger and renders through the same seam
+  `Valoricd.page` serves through, so the bytes that crossed the socket can be
+  compared against the bytes the kernel produces. Kept beside `page`
+  deliberately: if the server's rendering path changes and this does not, the
+  identity leg goes red, which is the drift it exists to catch.
+
+The edit target is `root.kids[0].content` — a **rendered** wordmark. The first
+attempt set a new top-level key, which folds correctly and renders *nothing*, so
+the page was byte-identical before and after and the thread would have passed
+while proving no edit had landed. Dotted paths with `[idx]` are supported by
+`Ops.parsePath`; that is what makes a rendered value reachable.
+
+### The five links, each falsified by name
+
+Mutations applied to a **copy of the gate in `bin/`** (gitignored build output),
+never to a tracked file — a tracked mutation is repo-global while sibling
+sessions hold this tree (N4).
+
+| link broken | the leg that named it |
+|---|---|
+| archetype does not exist | `FAIL: create — the archetype did not become a creation` |
+| the edit never happens | `FAIL: edit — the op path did not move the head: skipped` |
+| push aimed at a port with no daemon | `FAIL: sync — the push did not name its URL (exit 1): POST /v0/offer: EOF` |
+| the URL names a creation never pushed | `FAIL: serve — … (status 404)` + `assert — served bytes differ (29 vs 331508)` |
+| the renderer drops `kernelrt` | `FAIL: assert — served bytes differ (331508 vs 8462)` |
+
+**Two findings worth not re-deriving.**
+
+1. **Byte-identity is necessary and not sufficient.** With the edit removed
+   (link 2), the `assert` leg still **PASSED** — server and clone agreed
+   perfectly, both on genesis. What caught the lost edit was `sync — the clone
+   lands on the edited head, not on genesis` and `serve — … carrying the edit`.
+   A thread gated on byte-identity alone would report green having shipped
+   nothing. The head assertion is the load-bearing one.
+2. **Link 5 is the D86 runtime contract as a number.** A renderer without
+   `--resource bin/kernel.js@kernelrt` produces **8,462** bytes; the daemon's
+   build produces **331,508**. The served page carries the evaluator, so a
+   creation at the far end *runs*. Had the identity leg been written against a
+   renderer built without the resource, it would have silently gated the static
+   page against the live one.
+
+### NOT PROVEN by the thread, stated so the block cannot be read as more
+
+Two lines added to the gate's own `NOT PROVEN` block, beside the seven standing
+ones (concurrency, public hosting, auth/accounts, encryption at rest,
+multi-device concurrent push, payments, the live relay):
+
+- **deploy beyond loopback** — the live URL is `127.0.0.1`. No domain, provider,
+  TLS or billing is touched; public hosting remains the blocking user gate.
+- **a second editor** — the thread walks one author on one device. Concurrent
+  editing, conflict and merge are untested here.
+
+Also still out and not newly claimed: the edit is one op on one path, so neither
+op ordering under concurrency nor a multi-version fan-in is exercised.

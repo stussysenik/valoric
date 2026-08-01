@@ -198,6 +198,9 @@
     margin-left: auto;
     font: var(--type-mono_1);
     color: var(--semantic-text-primary);
+    /* D68 rule 3: a value that outgrows its box truncates, never pushes it. */
+    overflow: hidden;
+    white-space: nowrap;
   }
 
   /* Center Stage */
@@ -207,9 +210,7 @@
     flex-direction: column;
     min-width: var(--wb-stage-min);
     min-height: 0;
-    align-items: center;
-    justify-content: center;
-    padding: var(--wb-gutter);
+    padding: var(--wb-margin-page);
     background: var(--semantic-surface-desk);
     overflow: auto;
   }
@@ -220,6 +221,11 @@
     display: flex;
     flex-direction: column;
     flex: none;
+    /* Centred by auto margins, never by align/justify: a flex box that centres
+       an oversized child overflows its start edge into space no scrollbar can
+       reach, which puts an artboard's top-left corner — where the tree is laid
+       out — permanently off screen. */
+    margin: auto;
   }
 
   .device-frame {
@@ -248,6 +254,30 @@
     background: var(--semantic-surface-desk);
   }
   .cv, .gv { display: block; width: 100%; height: 100%; cursor: default; }
+
+  /* Rulers: chrome over the region's own edges, so showing them takes no slot
+     from anything (D68 rule 2 holds by construction). */
+  .rul {
+    position: absolute;
+    z-index: 3;
+    background-color: var(--semantic-surface-raised);
+    border-color: var(--semantic-hairline);
+    border-style: solid;
+    border-width: 0;
+    touch-action: none;
+    cursor: crosshair;
+    overflow: hidden;
+  }
+  .rul.h { left: 0; top: 0; right: 0; height: var(--wb-row); border-bottom-width: var(--hairline-w); }
+  .rul.v { left: 0; top: 0; bottom: 0; width: var(--wb-row); border-right-width: var(--hairline-w); }
+  .rul .tk {
+    position: absolute;
+    font: var(--type-mono_2);
+    color: var(--semantic-text-muted);
+    pointer-events: none;
+  }
+  .rul.h .tk { top: 0; padding-left: var(--space-micro); }
+  .rul.v .tk { left: 0; padding-left: var(--space-micro); }
 
   /* Node Graph & Timeline */
   /* The lattice and the boxes are drawn by the projection, so this region
@@ -396,11 +426,13 @@
   }
   #url { font: var(--type-mono_1); }
   #note { color: var(--semantic-refusal); }
+  /* A wait and a proposal standing are values, not refusals: the strip's one
+     region carries both, and only the refusal takes the refusal colour. */
+  #note.gol { color: var(--semantic-text-muted); display: flex; align-items: center; gap: var(--space-inline); }
   :focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 </style>
 
 <div id="wb"></div>
-<div id="hud" style="position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:var(--semantic-surface-raised);border:var(--hairline-w) solid var(--semantic-hairline);border-radius:var(--radius-m);padding:var(--space-inline) var(--space-within-group);font:var(--type-_1);color:var(--semantic-text-secondary);box-shadow:var(--elev-2);z-index:50;max-width:400px;text-align:center;pointer-events:none;opacity:0.9"></div>
 <footer class="bar">
   <span id="sel">—</span>
   <span><b id="cnt">0</b> layers</span>
@@ -412,8 +444,6 @@
   <span hidden id="swap"></span>
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
-  <span hidden id="share"></span>
-  <span hidden id="bound"></span>
   <span hidden id="act"></span>
   <span hidden id="rows"></span>
   <span hidden id="dense"></span>
@@ -429,14 +459,16 @@
   <span hidden id="wire"></span>
   <span hidden id="pick"></span>
   <span hidden id="peek"></span>
-  <span hidden id="undo"></span>
   <span hidden id="run"></span>
-  <span hidden id="gutt"></span>
-  <span hidden id="zero"></span>
-  <span hidden id="time"></span>
-  <span hidden id="play"></span>
   <span hidden id="chord"></span>
-  <span hidden id="pal"></span>
+  <span hidden id="gol"></span>
+  <span hidden id="wait"></span>
+  <span hidden id="bid"></span>
   <span hidden id="marg"></span>
+  <span hidden id="hush"></span>
+  <span hidden id="nav"></span>
+  <span hidden id="hold"></span>
+  <span hidden id="wide"></span>
+  <span hidden id="band"></span>
 </footer>
 <script src="../bin/canvas.js"></script>

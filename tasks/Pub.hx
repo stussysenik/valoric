@@ -12,19 +12,18 @@ class Pub {
   static final OUT = "bin/site";
 
   static function main() {
+    // bin/ is build output and gitignored, so a clean checkout has no OUT.
+    sys.FileSystem.createDirectory(OUT);
     var tokens = sys.io.File.getContent("ds/tokens.json");
-    // Overlays are the design system's own pre-built variations: modes
-    // (stylistic shifts of the base pack) and themes (colour-only overlays).
-    // A docs document inherits the base pack when no overlay is named.
+    // Overlays are the design system's own pre-built variations: mode packs,
+    // each varying a non-colour group of the base pack. A docs document
+    // inherits the base pack when no overlay is named.
     var overlays = [
       "",           // base — no overlay
       "essential",  // ds/modes/essential.json
       "brutal",     // ds/modes/brutal.json
       "clay",       // ds/modes/clay.json
       "editorial",  // ds/modes/editorial.json
-      "dusk",       // ds/themes/dusk.json
-      "violet",     // ds/themes/violet.json
-      "press",      // ds/themes/press.json
     ];
     var langs = ["", "es", "zh", "ar"];
     var made: Array<String> = [];
@@ -92,14 +91,13 @@ class Pub {
     return name;
   }
 
-  // The overlay is a token pack — the base themes/ and modes/ both carry the
-  // same shape. The two directories are loadable data (D55): a new one is a
-  // file, never a branch here.
+  // The overlay is a token pack. Mode packs are loadable data (D55): a new one
+  // is a file, never a branch here. A named pack that does not resolve throws —
+  // a swallowed read emits a page byte-identical to base under an overlay name,
+  // which is a displayed thing that is not the thing (D44).
   static function overlayJson(key: String): Null<String> {
     if (key == "") return null;
-    var mode = try sys.io.File.getContent('ds/modes/$key.json') catch (_) null;
-    if (mode != null) return mode;
-    return try sys.io.File.getContent('ds/themes/$key.json') catch (_) null;
+    return sys.io.File.getContent('ds/modes/$key.json');
   }
 
   static function pack(path: String, key: String): String {

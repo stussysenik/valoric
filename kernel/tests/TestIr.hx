@@ -1,6 +1,7 @@
 package tests;
 
 import kernel.ir.Ir;
+import kernel.eval.Eval;
 
 class TestIr {
   static var passed = 0;
@@ -23,6 +24,7 @@ class TestIr {
     valEquality();
     typingRules();
     deepCopy();
+    rebuild();
     refusalRender();
 
     Sys.println('$passed passed, $failed failed');
@@ -112,6 +114,39 @@ class TestIr {
     }
   }
 
+  // A rebuild names the field it changes and nothing else. A structInit literal
+  // that enumerates fields drops any field it forgets without a compile error,
+  // which is how App.clock and Cell.from go missing on an edit.
+  static function rebuild() {
+    var app: App = {
+      v: 0,
+      cells: [{id: "bill", ty: TStr, init: VStr("200")},
+              {id: "tip", ty: TInt, from: XFn(FReadInt, XCell("bill"))}],
+      edges: [{src: SCell("tip"), fn: FShowInt, dst: "out", slot: SText}],
+      root: {id: "app", k: NText("")},
+      clock: "bill"
+    };
+    var next: Node = {id: "app", k: NStack(DV, Within, [{id: "out", pos: "a0", k: NText("")}])};
+    var got = Ir.withRoot(app, next);
+
+    var rootId: String = got.root.id;
+    var clockId: String = got.clock;
+    assert(rootId == "app", "withRoot installs the given root");
+    switch got.root.k { case NStack(_, _, ks): assert(ks.length == 1, "the new root's kids survive");
+      case _: assert(false, "withRoot installs the given root kind"); }
+    assert(clockId == "bill", "withRoot keeps App.clock");
+    assert(got.v == 0 && got.cells.length == 2 && got.edges.length == 1,
+      "withRoot keeps v, cells and edges");
+    assert(got.cells[1].from != null, "withRoot keeps Cell.from");
+
+    // The rebuild hands out a copy: mutating the result never reaches the source.
+    got.cells.push({id: "x", ty: TInt, init: VInt(0)});
+    assert(app.cells.length == 2, "withRoot copies the cell array");
+    switch got.root.k { case NStack(_, _, ks): ks.push({id: "y", pos: "a1", k: NText("")}); case _: }
+    switch next.k { case NStack(_, _, ks): assert(ks.length == 1, "withRoot copies the root node");
+      case _: assert(false, "unreachable"); }
+  }
+
   static function sOf(v: Val): String {
     return switch v { case VStr(s): s; case _: "<not a str>"; }
   }
@@ -133,7 +168,13 @@ class TestIr {
     assert(sOf(Ir.apply(FShowBool, VBool(false))) == "false", "show-bool names the bool");
     assert(iOf(Ir.apply(FReadInt, VStr("007"))) == 7, "read-int reads the int");
     assert(threw(() -> Ir.apply(FShowInt, VStr("x"))), "an ill-typed λ is unreachable, and says so");
-    assert(threw(() -> Ir.apply(FCount, VList(TStr, []))), "a collection λ has no wire form to reach");
+    // count is wire-form (Ir.fns, readFn, and the golem grammar all name it),
+    // so apply must compute it. The three payload-carrying λs have no wire
+    // form and stay unreachable.
+    assert(iOf(Ir.apply(FCount, VList(TStr, []))) == 0, "count of nothing is zero");
+    assert(iOf(Ir.apply(FCount, VList(TStr, [VStr("a"), VStr("b")]))) == 2, "count names the length");
+    assert(threw(() -> Ir.apply(FCount, VInt(3))), "count over a non-collection is unreachable, and says so");
+    assert(threw(() -> Ir.apply(FProject("k"), VList(TStr, []))), "a payload λ has no wire form to reach");
 
     // The nine strs the spec names, then the bounds on both sides.
     var reads = ["", " 7", "+7", "0x10", "7a", "1.5", "-0", "007", "99999999999"];
@@ -515,6 +556,128 @@ class TestIr {
     }
 
     sorting();
+    countCell();
+    sortCell();
+    projectCell();
+  }
+
+  // The same three seats for project. check answers a list of the field's type,
+  // so a derived list cell over a projection passes both gates; before this
+  // case existed it threw at eval, which is the D105 hole one constructor over
+  // from sort. A projection carries no ordering rule at all — one fieldOf per
+  // item, source order kept, one output per input.
+  static function projectCell() {
+    var app: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(TODO),
+          init: VList(TODO, [todo("c", "b", false), todo("a", "a", true), todo("b", "b", false)])},
+        {id: "titles", ty: TList(TStr), init: null, from: XFn(FProject("title"), XCell("list"))},
+        {id: "flags", ty: TList(TBool), init: null, from: XFn(FProject("done"), XCell("list"))}
+      ],
+      root: {id: "t", k: NText("")},
+      edges: []
+    };
+    var rt = Eval.init(app);
+    assert(listVals(rt.cells.get("titles")) == "b,a,b",
+      'a derived project cell holds the field, got ${listVals(rt.cells.get("titles"))}');
+    assert(listVals(rt.cells.get("flags")) == "false,true,false",
+      'project reads a bool field, got ${listVals(rt.cells.get("flags"))}');
+    assert(elemTy(rt.cells.get("titles")) == "str", 'a projection carries the field type, got ${elemTy(rt.cells.get("titles"))}');
+    assert(elemTy(rt.cells.get("flags")) == "bool", 'a bool projection is a list of bool, got ${elemTy(rt.cells.get("flags"))}');
+    assert(listVals(rt.cells.get("list")) == "?,?,?", "the source list is untouched");
+
+    // Totality: a record that omits the field answers the field type's zero
+    // rather than throwing or shortening the list, so a projection is total
+    // over every list its type admits.
+    var vs: Ty = TRec([{name: "key", ty: TStr}, {name: "v", ty: TInt}]);
+    var holed = Ir.apply(FProject("v"), VList(vs, [mix("a", VInt(2)), mix("b", null), mix("c", VInt(1))]));
+    assert(listVals(holed) == "2,0,1", 'an absent field projects its zero, got ${listVals(holed)}');
+    assert(threw(() -> Ir.apply(FProject("title"), VInt(3))), "project over a non-collection is unreachable, and says so");
+  }
+
+  static function elemTy(v: Null<Val>): String {
+    return switch v {
+      case VList(of, _): Ir.tyName(of);
+      case _: "not a list";
+    }
+  }
+
+  static function listVals(v: Null<Val>): String {
+    return switch v {
+      case VList(_, items): [for (it in items) switch it {
+        case VStr(s): s;
+        case VInt(i): Std.string(i);
+        case VBool(b): b ? "true" : "false";
+        case VList(_, _) | VRec(_): "?";
+      }].join(",");
+      case _: "not a list";
+    }
+  }
+
+  // The same three seats for sort. A derived list cell over a sorted list is
+  // the shape that reaches apply: gate 2 types it (check returns the source
+  // list type), no edge can carry it because its output is a list and every
+  // slot wants a str, and eval walks it through apply. Before this case
+  // existed the document below passed both gates and threw here, which is the
+  // broken intermediate state D105 refuses.
+  static function sortCell() {
+    var app: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(TODO),
+          init: VList(TODO, [todo("c", "b", false), todo("a", "a", false), todo("b", "b", true)])},
+        {id: "up", ty: TList(TODO), init: null, from: XFn(FSort("title", Up), XCell("list"))},
+        {id: "down", ty: TList(TODO), init: null, from: XFn(FSort("title", Down), XCell("list"))}
+      ],
+      root: {id: "t", k: NText("")},
+      edges: []
+    };
+    switch Ir.check(FSort("title", Up), TList(TODO)) {
+      case COk(t): assert(Ir.eqTy(t, TList(TODO)), "sort keeps the list type");
+      case CRefusal(m): assert(false, 'sort refused: $m');
+    }
+    var rt = Eval.init(app);
+    assert(listKeys(rt.cells.get("up")) == "a,c,b", 'a derived sort cell holds the order, got ${listKeys(rt.cells.get("up"))}');
+    assert(listKeys(rt.cells.get("down")) == "c,b,a", 'sort down reverses the field, got ${listKeys(rt.cells.get("down"))}');
+    assert(listKeys(rt.cells.get("list")) == "c,a,b", "the source list keeps its authored order");
+    assert(threw(() -> Ir.apply(FSort("title", Up), VInt(3))), "sort over a non-collection is unreachable, and says so");
+  }
+
+  static function listKeys(v: Null<Val>): String {
+    return switch v {
+      case VList(_, items): keys(items);
+      case _: "not a list";
+    }
+  }
+
+  // The three seats that name count must agree: gate 2 types it (check),
+  // the wire reads it (readFn/fns), and apply computes it. A derived int cell
+  // over a list is the one shape that reaches apply, since every edge carrying
+  // count is refused by the output-vs-slot rule.
+  static function countCell() {
+    var app: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(TStr), init: VList(TStr, [VStr("a"), VStr("b"), VStr("c")])},
+        {id: "n", ty: TInt, init: null, from: XFn(FCount, XCell("list"))}
+      ],
+      root: {id: "t", k: NText("")},
+      edges: []
+    };
+    var rt = Eval.init(app);
+    assert(iOf(rt.cells.get("n")) == 3, 'a derived count cell holds the length, got ${rt.cells.get("n")}');
+
+    var empty: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(TStr), init: VList(TStr, [])},
+        {id: "n", ty: TInt, init: null, from: XFn(FCount, XCell("list"))}
+      ],
+      root: {id: "t", k: NText("")},
+      edges: []
+    };
+    assert(iOf(Eval.init(empty).cells.get("n")) == 0, "an empty list counts zero");
   }
 
   // Stable: items the field cannot distinguish keep their authored order.
@@ -527,6 +690,18 @@ class TestIr {
     assert(keys(items) == "c,a,b", "sorting leaves the authored list alone");
     assert(keys(Ir.sortItems([], "title", Up)) == "", "an empty list sorts to an empty list");
     assert(keys(Ir.sortItems(items, "colour", Up)) == "c,a,b", "an absent field distinguishes nothing");
+
+    // Totality, which is the property byte parity rests on: across shapes the
+    // comparator must not answer 0, or the order stops being transitive and
+    // two targets sorting the same list can disagree. bool before int before
+    // str, and an absent field before all of them.
+    var mixed = [mix("s", VStr("a")), mix("i", VInt(9)), mix("b", VBool(true)), mix("n", null), mix("j", VInt(1))];
+    assert(keys(Ir.sortItems(mixed, "v", Up)) == "n,b,j,i,s",
+      'a mixed field orders by shape then value, got ${keys(Ir.sortItems(mixed, "v", Up))}');
+    // Reversing the whole comparison is the same total order read backwards,
+    // so every pair that was ordered stays ordered.
+    assert(keys(Ir.sortItems(mixed, "v", Down)) == "s,i,j,b,n",
+      'down is the same order reversed, got ${keys(Ir.sortItems(mixed, "v", Down))}');
   }
 
   static function todo(k: String, title: String, done: Bool): Val {
@@ -534,6 +709,15 @@ class TestIr {
     m.set("done", VBool(done));
     m.set("key", VStr(k));
     m.set("title", VStr(title));
+    return VRec(m);
+  }
+
+  // A record whose sort field carries whichever shape the case needs, absent
+  // when the value is null.
+  static function mix(k: String, v: Null<Val>): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(k));
+    if (v != null) m.set("v", v);
     return VRec(m);
   }
 

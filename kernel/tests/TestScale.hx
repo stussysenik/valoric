@@ -26,6 +26,7 @@ class TestScale {
     goldenStyled();
     goldenTracker();
     emission();
+    scenarios();
     crossChecks();
 
     Sys.println('$passed passed, $failed failed');
@@ -384,6 +385,54 @@ class TestScale {
     assert(missing.length == 0, 'every emitted var exists in ds/valoric.css, missing: ${missing.join(",")}');
   }
 
+  // The declaration each range property emits, byte for byte, and the one
+  // ordering constraint the shorthand imposes.
+  static function scenarios() {
+    inline function css(s: Style) return Scale.cssOf(s);
+
+    assert(css({border: Some({w: SkThick, p: PInk(Ik100)})})
+      == "border:var(--stroke-thick) solid var(--ink-100)",
+      'a border emits width, style and paint, got ${css({border: Some({w: SkThick, p: PInk(Ik100)})})}');
+    // The spec writes this scenario over `PRole(CrHairline)`; ColorRole has no
+    // such member (ten roles, and the paint count is asserted at 39), so the
+    // stroke half is proven over an existing paint. Recorded in NOTES.
+    assert(css({border: Some({w: SkHair, p: PInk(Ik30)})})
+      == "border:var(--stroke-hair) solid var(--ink-30)",
+      'a hairline rule emits the hair stroke, got ${css({border: Some({w: SkHair, p: PInk(Ik30)})})}');
+    assert(css({shadow: Some(ElHard)}) == "box-shadow:var(--elev-hard)", "hard elevation emits its token");
+    assert(css({measure: Some(MeText)}) == "max-width:var(--measure-text)", "measure emits a max-width token");
+    assert(css({measure: Some(MeFull)}) == "max-width:var(--measure-full)",
+      "full is a member, not an absence");
+    assert(css({align: Some(AlCenter)}) == "align-items:center;text-align:center",
+      'align emits both axes, got ${css({align: Some(AlCenter)})}');
+    // start/end are logical, so an RTL document mirrors with no second pass.
+    assert(css({align: Some(AlEnd)}) == "align-items:flex-end;text-align:end",
+      'end is writing-mode relative, got ${css({align: Some(AlEnd)})}');
+    assert(css({align: Some(AlStart)}) == "align-items:flex-start;text-align:start",
+      'start is writing-mode relative, got ${css({align: Some(AlStart)})}');
+    assert(css({step: Some(Ts7)}) == "font:var(--type-7)", "a display step emits its token reference");
+    for (n in ["72", "76"])
+      assert(css({step: Some(Ts7)}).indexOf(n) == -1, 'no size numeral in the display declaration ($n)');
+
+    // The font shorthand resets family and weight, so an override emitted
+    // before it would be discarded: step precedes all three.
+    var typo = css({step: Some(Ts6), family: Some(FaSerif), weight: Some(WtBlack), track: Some(TkTight)});
+    assert(typo == "font:var(--type-6);font-family:var(--type-serif);"
+                 + "font-weight:var(--weight-black);letter-spacing:var(--track-tight)",
+      'the typographic overrides follow the shorthand, got $typo');
+
+    // The hair stroke resolves through the retina token, so the media query
+    // already in the sheet halves it with no second rule.
+    var css5 = "ds/valoric.css";
+    if (!sys.FileSystem.exists(css5)) {
+      Sys.println('NOT PROVEN: --stroke-hair resolves through --hairline-w (${css5} not present)');
+      return;
+    }
+    var sheet = sys.io.File.getContent(css5);
+    assert(sheet.indexOf("--stroke-hair: var(--hairline-w)") >= 0,
+      "--stroke-hair resolves through --hairline-w");
+  }
+
   // Enum names against the live ds/tokens.json, and light-theme totality.
   static function crossChecks() {
     var path = "ds/tokens.json";
@@ -442,9 +491,10 @@ class TestScale {
              '$r tone set equality: ds=${keys.join(",")} paints=${tones.join(",")}');
     }
 
-    // Set equality: stroke vs ds/tokens.json border scale
-    if (Reflect.fields(data).indexOf("border") >= 0) {
-      var borderKeys = Reflect.fields(Reflect.field(data, "border"));
+    // Set equality: stroke vs the ds/tokens.json stroke group. The group is
+    // named `stroke`; reading `border` here made the leg unreachable.
+    if (Reflect.fields(data).indexOf("stroke") >= 0) {
+      var borderKeys = Reflect.fields(Reflect.field(data, "stroke"));
       borderKeys.sort(Reflect.compare);
       var strokeNames = [for (s in Scale.strokes) Scale.strokeName(s)];
       strokeNames.sort(Reflect.compare);

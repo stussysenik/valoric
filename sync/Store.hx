@@ -87,10 +87,56 @@ class Store {
     return root + "/" + c + "/ledger";
   }
 
+  // The index: every creation the root holds, ascending by id. Derived at read
+  // time from the stored ledgers — a manifest file would be a second source of
+  // truth for which projects exist, and it would drift from the ledgers that
+  // are the projects. A directory with no readable versions.jsonl is omitted,
+  // because a listing that invents projects from stray directories is worse
+  // than one that omits them.
+  public static function list(root: String): Array<Proj> {
+    if (!sys.FileSystem.exists(root)) return [];
+    var ids = [for (c in sys.FileSystem.readDirectory(root))
+                 if (sys.FileSystem.exists(dir(root, c) + "/versions.jsonl")) c];
+    // Explicit byte order: directory enumeration order is not a contract, and
+    // the served bytes must be identical on every platform.
+    ids.sort(bytewise);
+    return [for (c in ids) {
+      var vs = versionsOf(root, c);
+      // A creation mid-push has versions and no HEAD yet. It lists with an
+      // empty head rather than throwing and hiding the whole index.
+      new Proj(c, try head(root, c) catch (_) "", vs.length);
+    }];
+  }
+
+  public static function bytewise(a: String, b: String): Int {
+    var n = a.length < b.length ? a.length : b.length;
+    for (i in 0...n) {
+      var x = a.charCodeAt(i), y = b.charCodeAt(i);
+      if (x != y) return x < y ? -1 : 1;
+    }
+    return a.length == b.length ? 0 : (a.length < b.length ? -1 : 1);
+  }
+
+  // Every pack a stored creation holds, in file order — which the closure
+  // invariant makes topological, so a receiver appending them never meets a
+  // parent it lacks. One construction with `packs`: a whole-creation pull and
+  // a divergent-suffix push must send identical bytes for the same version.
   public static function packsOf(root: String, c: String): Array<Pack> {
     var led = dir(root, c);
-    return pack(kernel.events.Events.load(led + "/events.jsonl").events,
-                Ledger.loadVersions(led + "/versions.jsonl"));
+    var versions = Ledger.loadVersions(led + "/versions.jsonl");
+    return packs([for (v in versions) v.v], versions,
+                 kernel.events.Events.load(led + "/events.jsonl").events);
+  }
+
+  // The resume query, read from the creation's own trail. One fold — Step's —
+  // never a second implementation. The store supplies the query and no
+  // scheduler: re-running the unfinished tail is the caller's act.
+  public static function steps(root: String, c: String): Array<Step> {
+    return Step.trail(kernel.events.Events.load(dir(root, c) + "/events.jsonl").events);
+  }
+
+  public static function openStep(root: String, c: String): Int {
+    return Step.open(kernel.events.Events.load(dir(root, c) + "/events.jsonl").events);
   }
 
   public static function versionsOf(root: String, c: String): Array<Version> {
@@ -108,35 +154,6 @@ class Store {
     var known = byId(versionsOf(root, c));
     if (!known.exists(h)) throw 'head: $h not stored';
     Ledger.saveHead(dir(root, c) + "/HEAD", h);
-  }
-
-  // The stored creations, sorted, so two starts over the same directory print
-  // the same bytes.
-  public static function creations(root: String): Array<String> {
-    if (!sys.FileSystem.exists(root)) return [];
-    var cs = [
-      for (f in sys.FileSystem.readDirectory(root))
-        if (sys.FileSystem.exists(dir(root, f) + "/versions.jsonl")) f
-    ];
-    cs.sort(Reflect.compare);
-    return cs;
-  }
-
-  // Fold the stored ledger to the head's state. The genesis of every creation
-  // is the empty object: a document exists only as the ops that built it, so
-  // the three files are self-contained and the server needs no side channel.
-  public static function state(root: String, c: String): String {
-    var led = dir(root, c);
-    var evs = kernel.events.Events.load(led + "/events.jsonl").events;
-    var versions = Ledger.loadVersions(led + "/versions.jsonl");
-    var h = Ledger.loadHead(led + "/HEAD");
-    if (h == "") {
-      var ls = leaves(versions);
-      if (ls.length != 1) throw 'creation $c: no head and ${ls.length} leaves';
-      h = ls[0];
-    }
-    var snap = Ledger.state(JsonValue.objectV(new Map()), versions, Ops.coalesce(evs), h);
-    return Canonical.serialize(snap.state);
   }
 
   // Verified append in arrival order. Every op id and version hash is
@@ -208,4 +225,42 @@ class Store {
     return "";
   }
   #end
+}
+
+// One index entry. Not a sixth wire record: the index is served the way the
+// boundary is, as a canonical JsonValue, so the closed five stay five. `head`
+// is an omitted key when absent, never a sentinel — the ledger's law.
+class Proj {
+  public var c: String;
+  public var head: String;
+  public var n: Int;
+
+  public function new(c: String, head: String, n: Int) {
+    this.c = c; this.head = head; this.n = n;
+  }
+
+  public function toJson(): JsonValue {
+    var m = new Map<String, JsonValue>();
+    m.set("c", JsonValue.stringV(c));
+    if (head != "") m.set("head", JsonValue.stringV(head));
+    m.set("n", JsonValue.intV(n));
+    return JsonValue.objectV(m);
+  }
+
+  // One reader, the same path-qualified refusals the wire records use — Wire's
+  // helpers are the only place a shape is checked in this subsystem.
+  public static function of(j: JsonValue, path: String): Proj {
+    var m = Wire.obj(j, path, ["c", "n"], ["head"]);
+    return new Proj(Wire.str(m.get("c"), Wire.at(path, "c")),
+                    m.exists("head") ? Wire.str(m.get("head"), Wire.at(path, "head")) : "",
+                    Wire.num(m.get("n"), Wire.at(path, "n")));
+  }
+
+  public static function list(j: JsonValue, path: String): Array<Proj> {
+    return [for (i => e in Wire.arr(j, path)) of(e, Wire.ix(path, i))];
+  }
+
+  public static function json(ps: Array<Proj>): JsonValue {
+    return JsonValue.arrayV([for (p in ps) p.toJson()]);
+  }
 }

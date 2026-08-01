@@ -3,6 +3,7 @@ package tests;
 import kernel.ir.Ir;
 import kernel.ir.Ser;
 import kernel.ir.Parse;
+import kernel.ir.Sect;
 import kernel.ir.Repair;
 import kernel.eval.Eval;
 
@@ -37,11 +38,7 @@ class Parity {
     say('corpus digest $acc');
 
     say("--- corpus docs ---");
-    say('# board.json\n${Ser.serializeApp(parse("kernel/corpus/board.json"))}');
-    say('# feed.json\n${Ser.serializeApp(parse("kernel/corpus/feed.json"))}');
-    say('# gallery.json\n${Ser.serializeApp(parse("kernel/corpus/gallery.json"))}');
-    say('# menu.json\n${Ser.serializeApp(parse("kernel/corpus/menu.json"))}');
-    say('# todos.json\n${Ser.serializeApp(parse("kernel/corpus/todos.json"))}');
+    for (n in corpus()) say('# ${n}.json\n${Ser.serializeApp(parse('$DIR/${n}.json'))}');
 
     say("--- refusals ---");
     for (line in refusals()) say(line);
@@ -56,8 +53,153 @@ class Parity {
     for (line in exprRefusals()) say(line);
     say(Fix.stateBytes(Eval.init(Fix.tip())));
 
+    say("--- sort ---");
+    say(sorted());
+
+    say("--- project ---");
+    say(projected());
+
+    say("--- weld ---");
+    for (line in welds([])) say(line);
+
+    say("--- weld order ---");
+    for (line in orders()) say(line);
+
     say("--- trace ---");
     for (line in Trace.run()) say(line);
+  }
+
+  // A page grown one section at a time, and one weld that is refused. The
+  // determinism claim about welding is asserted here rather than stated: every
+  // position is computed and the three targets must agree on the bytes. The
+  // section list is read from the corpus, so a fifth section changes this block
+  // with no edit to it.
+  static function welds(order: Array<String>): Array<String> {
+    var names = ranked(order);
+    var page = welded(names);
+    var out = [Ser.serializeApp(page)];
+    // The same section twice: its node ids are already standing, so the second
+    // weld is refused by name and the page is unchanged.
+    out.push(switch Sect.weld(page, parse('$DIR/${names[0]}.json'), 0) {
+      case PApp(_): "ACCEPTED";
+      case PRefusal(r): r.render();
+    });
+    return out;
+  }
+
+  // The sequence the 2026-08-02 demo narrates. It is a property of the page
+  // being assembled, not of any document: an archetype states what parts an
+  // application has, never what rank they take, so the sequence is the
+  // caller's and lives at the call site.
+  static final DEMO = ["sect/hero", "sect/feat", "sect/hours", "sect/foot"];
+
+  // Two pages, and the band ids of each in position order. Corpus order first
+  // — the page `--- weld ---` above serializes, so the two blocks cannot
+  // disagree — then the demo's. A section the caller does not name is welded
+  // after the ones it did, never dropped: a dropped section is a corpus
+  // document that stops being gated, and `price` standing last in both lines
+  // is that rule holding.
+  // Each line carries the name of the sequence that produced it, so a golden
+  // diff reads as the ordering law breaking rather than as two bare id lists.
+  static function orders(): Array<String> {
+    var seqs = [{name: "corpus", seq: ([]: Array<String>)}, {name: "demo", seq: DEMO}];
+    return [for (o in seqs) '${o.name} ${bands(welded(ranked(o.seq)))}'];
+  }
+
+  // The caller's sequence first, in the sequence it gave, then whatever the
+  // corpus holds that it did not name. A name outside the corpus ranks
+  // nothing — the sequence states rank, it cannot state existence.
+  static function ranked(order: Array<String>): Array<String> {
+    var all = [for (n in corpus()) if (n.substr(0, 5) == "sect/") n];
+    var out: Array<String> = [];
+    for (n in order) if (all.indexOf(n) >= 0 && out.indexOf(n) < 0) out.push(n);
+    for (n in all) if (out.indexOf(n) < 0) out.push(n);
+    return out;
+  }
+
+  static function welded(names: Array<String>): App {
+    var page: App = {v: 0, cells: [], edges: [],
+      root: {id: "page", k: NStack(DV, Sections, [])}};
+    for (n in names) {
+      page = switch Sect.weld(page, parse('$DIR/$n.json'), 99) {
+        case PApp(a): a;
+        case PRefusal(r): throw 'weld $n refused: ${r.render()}';
+      }
+    }
+    return page;
+  }
+
+  // What a reader of the page sees top to bottom: the kids ordered by the
+  // position each weld computed, never by the order they arrived in.
+  static function bands(page: App): String {
+    return switch page.root.k {
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): {
+        var ks = kids.copy();
+        ks.sort((a, b) -> a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
+        [for (e in ks) e.id].join(" ");
+      }
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): "";
+    }
+  }
+
+  // The corpus is one list with one home, and the home is the directory. Three
+  // gate fixtures read it — this file, `tests.Emitted` and `tests.TestCorpus` —
+  // so a document dropped into kernel/corpus/ is serialized here, emitted to
+  // every registered target, and page-counted, with no list anywhere to keep in
+  // step. Three hand-written renderings of this list disagreed the moment a
+  // sixth document reached two of them.
+  //
+  // The read lives in this file because it is the only one of the three that
+  // must compile for JS as well as for C++ and eval, and `sys.FileSystem` does
+  // not exist on the JS target.
+  public static final DIR = "kernel/corpus";
+
+  // The read descends exactly one level, so a part-sized document in
+  // kernel/corpus/sect/ is named `sect/hero` and reaches the same three
+  // fixtures a whole document does. A second level is not read.
+  //
+  // `lang/` is under this directory and is not corpus: it holds locale bundles
+  // for the served page (tasks/Pub.hx, tests.TestSite), which are not `App`
+  // documents and parse to a refusal. Named here so the descent stays a rule
+  // rather than a guess — see Q-sect-2 in openspec/changes/sect/NOTES.md, whose
+  // repair is to move that directory out from under the corpus.
+  static final NONDOC = ["lang"];
+
+  public static function corpus(): Array<String> {
+    var names = jsonNames(DIR, "");
+    for (d in subdirs(DIR)) if (NONDOC.indexOf(d) < 0) for (n in jsonNames('$DIR/$d', '$d/')) names.push(n);
+    // Directory order is the filesystem's and differs across targets and
+    // machines; byte parity between cpp and js is a hard requirement, so the
+    // order is stated here rather than inherited.
+    names.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    return names;
+  }
+
+  static function jsonNames(dir: String, prefix: String): Array<String> {
+    var names: Array<String> = [];
+    for (f in readDir(dir)) if (f.length > 5 && f.substr(-5) == ".json") names.push(prefix + f.substr(0, f.length - 5));
+    return names;
+  }
+
+  static function subdirs(dir: String): Array<String> {
+    var out: Array<String> = [];
+    for (f in readDir(dir)) {
+      #if js
+        var isDir: Bool = js.Syntax.code("require('fs').statSync({0}).isDirectory()", '$dir/$f');
+      #else
+        var isDir = sys.FileSystem.isDirectory('$dir/$f');
+      #end
+      if (isDir) out.push(f);
+    }
+    return out;
+  }
+
+  static function readDir(dir: String): Array<String> {
+    #if js
+      return js.Syntax.code("require('fs').readdirSync({0})", dir);
+    #else
+      return sys.FileSystem.readDirectory(dir);
+    #end
   }
 
   static function readFile(path: String): String {
@@ -172,6 +314,79 @@ class Parity {
       });
     }
     return out;
+  }
+
+  // A document that sorts, evaluated and written back through the one value
+  // writer. This is the leg that holds the ordering rule to bytes: Array.sort
+  // is a different algorithm with different stability on cpp and on js, so a
+  // comparator that ever answered 0 for two distinct items would put this
+  // block's two derived lists in a different order on each target and the
+  // diff below would open. Ties (two rows sharing a title) and a field the
+  // record does not carry are both present, since those are the two cases a
+  // partial comparator gets away with in a single-target test.
+  static function sorted(): String {
+    var elem: Ty = TRec([{name: "key", ty: TStr}, {name: "rank", ty: TInt}, {name: "title", ty: TStr}]);
+    var rows = [
+      row("c", 2, "beta"), row("a", 1, "alpha"), row("d", 2, "beta"), row("b", 3, "gamma")
+    ];
+    var app: App = {
+      v: 0,
+      cells: [
+        {id: "rows", ty: TList(elem), init: VList(elem, rows)},
+        {id: "up", ty: TList(elem), from: XFn(FSort("title", Up), XCell("rows"))},
+        {id: "down", ty: TList(elem), from: XFn(FSort("rank", Down), XCell("rows"))},
+        {id: "gone", ty: TList(elem), from: XFn(FSort("colour", Up), XCell("rows"))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    var rt = Eval.init(app);
+    // The derived values are placed as state so Ser renders them: a derived
+    // cell states its origin, not its value, and this block exists to compare
+    // the value.
+    var out = Ir.copyApp(app);
+    for (c in out.cells) if (c.from != null) {
+      c.from = null;
+      c.init = Eval.cellVal(rt, c.id);
+    }
+    return Ser.serializeApp(out);
+  }
+
+  // A document that projects, over the same rows. The leg this holds to bytes
+  // is the element type: a projection answers a list of the field's type, not
+  // of the source's, so the written value changes shape as well as content and
+  // both targets must agree on it. Source order is kept, which is what makes a
+  // projection free of the ordering rule the block above needs.
+  static function projected(): String {
+    var elem: Ty = TRec([{name: "key", ty: TStr}, {name: "rank", ty: TInt}, {name: "title", ty: TStr}]);
+    var rows = [
+      row("c", 2, "beta"), row("a", 1, "alpha"), row("d", 2, "beta"), row("b", 3, "gamma")
+    ];
+    var app: App = {
+      v: 0,
+      cells: [
+        {id: "rows", ty: TList(elem), init: VList(elem, rows)},
+        {id: "titles", ty: TList(TStr), from: XFn(FProject("title"), XCell("rows"))},
+        {id: "ranks", ty: TList(TInt), from: XFn(FProject("rank"), XCell("rows"))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("")}
+    };
+    var rt = Eval.init(app);
+    var out = Ir.copyApp(app);
+    for (c in out.cells) if (c.from != null) {
+      c.from = null;
+      c.init = Eval.cellVal(rt, c.id);
+    }
+    return Ser.serializeApp(out);
+  }
+
+  static function row(key: String, rank: Int, title: String): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(key));
+    m.set("rank", VInt(rank));
+    m.set("title", VStr(title));
+    return VRec(m);
   }
 
   static function exprRefusals(): Array<String> {

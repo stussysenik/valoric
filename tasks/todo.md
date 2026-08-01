@@ -473,3 +473,20 @@ Preflight `verify.sh` ALL GATES PASSED (waves 1-3), first render 40.6ms, Haxe 4.
   1598/0, tokens 82/0, projection 284/0, first render 21.3 ms; `ds/verify_ds.sh`
   ALL GATES PASSED; `openspec validate workspace --strict` valid. Next unit: 4.4,
   the Run verb in the Logic toolbar.
+
+## Batch 14 — seat C record (2026-08-01, PM/QA-attended, main)
+
+Single-seat record session; the day's deliverable was the demo runbook.
+
+| Unit | Verdict | Numbers |
+|---|---|---|
+| 1. Steel thread re-proven | PASS, no fix needed | `bash sync/verify_ship.sh` EXIT=0, **36 PASS / 0 FAIL** |
+| 2. summon 6.1 relay fold | FOLD WRITTEN, **NOT TICKED** | gate `tasks/verify_layout.sh` red 4x, proven pre-existing at HEAD (throwaway worktree); reds name root `backend/` `run/` `MUST.md` `exe.sh` + stray untracked `--class-path/` (01:32) — outside seat C's write set |
+| 3. clock task 7 | **TICKED** | spec half already done at HEAD (f87697e, Play+Timeline bullets point at `motion-clock`); corrected the residual understatement in `workspace/tasks.md` 5.5 NAMED LIMIT against ui/Project.hx:259/274/286/713 + ui/Shell.hx:426/433/2253 |
+| 4. Demo runbook | WRITTEN | `DOCS/DEMO-2026-08-02.md` — 4 beats (sentence→sections; refusal by name; price edit; URL serves) each naming its gate + the NOT PROVEN golem-live-ask with its honest alternative (offline replay via transcripts; one served page with a key closes it) |
+| 5. palette task 7 | **NOT TICKED** | gate is root `verify.sh` (user's instrument — launches Valoric.app); `ds/verify_ds.sh` exit 0 run as subsystem evidence; reason in palette/NOTES.md |
+
+Open and reported, not mine to close: layout gate reds (see unit 2), the
+stray `--class-path/` directory at the root, `DOCS/lint.sh`'s two
+pre-existing FAILs (DECISIONS.md Q5 append-only; demo stale — bin/ built
+by another seat). Nothing committed, nothing staged.

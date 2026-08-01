@@ -1,6 +1,7 @@
 package golem;
 
 import golem.Golem;
+import kernel.golem.Provider;
 
 // The generation scorecard: N prompts through create + bounded repair, one line
 // each, then a pass rate. This is the only honest answer to "is generation
@@ -34,12 +35,12 @@ class Score {
   static inline var BAR = 7;
 
   static function main() {
-    var k = Golem.key();
-    if (k == "") {
-      Sys.println("SKIP: CEREBRAS_API_KEY is not set — the scorecard needs a provider.");
-      Sys.exit(0);
+    var p: Provider;
+    var k: String;
+    switch Golem.pick() {
+      case PNone(why): Sys.println('SKIP: $why — the scorecard needs a provider.'); Sys.exit(0); return;
+      case PGot(got, gotKey): p = got; k = gotKey;
     }
-    var p = Golem.CEREBRAS;
     var shot = Golem.shots(SHOTS);
     // Canonical bytes of every example, so a proposal that merely returns one
     // is caught by string equality rather than by reading the output. Retrieval
@@ -47,7 +48,7 @@ class Score {
     // the examples are in the prompt, and the prompts resemble them.
     var copies = [for (s in SHOTS) StringTools.trim(sys.io.File.getContent(s))];
 
-    Sys.println('provider ${p.name}  model ${p.model}  cap ${p.cap}');
+    Sys.println('provider ${Reg.name(p.kind)}  model ${p.model}  cap ${p.cap}');
     Sys.println('${PROMPTS.length} prompts, create + at most 2 repairs each\n');
 
     var pass = 0;

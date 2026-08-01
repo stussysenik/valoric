@@ -973,3 +973,68 @@ is a typed graph, so every mechanism above is a projection it can afford and the
   mechanics, Lean→C compilation and its ABI, proof-artifact hashing, realistic LLM
   proof-completion rates and their cost — must come from the sources before any `proof`
   task cites them.
+
+## Designers in the terminal — the 2026 field evidence (feeds: ship, emit, golem, D53/D86/D105/D108)
+
+Provenance note: the raw YouTube/Spotify audio for these shows is not machine-readable
+from here (no transcript endpoint; `metacast` 403s, YouTube returns chrome only). What
+follows is distilled from the **published written artifacts** of the same shows — the
+Dive Club field report, the Lenny's/How-I-AI write-up, and episode notes. Anything that
+needs a verbatim quote from the audio is filed `queued` below, not asserted.
+
+- **Dive Club — 2026 AI Design Field Report** (dive.club/ideas/2026-ai-design-field-report,
+  Ridd) — `read 2026-08-01`
+  Takeaway: the migration is real and the tools named are Claude Code and Cursor, over
+  the standalone prototyping tools — teams start from the current app rather than
+  recreating production UI. The costs it names are all *infrastructure*, not intelligence:
+  **"the new localhost problem"** — the work moved off a shareable Figma URL back onto a
+  local machine, so sharing a coded prototype and collecting feedback is "surprisingly
+  tricky" again; and a standing tax of "environment variables, local databases, linting,
+  deploys, etc." that designers on larger teams need an engineer to clear. A second split:
+  at startups designers ship PRs daily, at large companies handoff survives AI adoption
+  intact, because there is no path from the prototype to production.
+  Spec-impact: this is the strongest external case for `ship` — a creation that is a URL
+  and never a localhost is not a nicer deploy, it is the removal of the entire named
+  friction class (no env file, no database, no lint step, no build to break). It also
+  reframes `emit` (D108): emitting React/Svelte/Vue means the prototype *is* the
+  production artifact, which is the "fork gap" answered structurally rather than by
+  handoff docs.
+
+- **How I AI / Lenny's — Notion's design team prototypes in Claude Code**
+  (lennysnewsletter.com, Brian Lovin) — `read 2026-08-01`
+  Takeaway: a shared Next.js "playground" repo where designers turn Figma frames into
+  running code, because — their words — you cannot design in Figma what the thing will
+  actually feel like; loading states, screen sizes and interactions stay invisible until
+  code exists. Two mechanisms worth stealing. (1) The failure they hit repeatedly is the
+  model **inventing names that do not exist in the design system** (wrong icon names), and
+  their fix is a lookup Skill plus a self-correction loop. (2) The operating rule: when the
+  model asks you to do something, teach it to do that thing itself, rather than doing it by
+  hand.
+  Spec-impact: (1) is direct outside evidence for the Determinism Principle and D53 — a
+  closed ~100-word lexicon plus `Emit`'s exhaustive match means an invented name is a
+  refusal at the grammar, not a runtime bug a Skill has to patch around; the industry is
+  currently paying for this with retrieval where we pay for it with a type. (2) is D106
+  restated from the outside: the instrument is the deliverable. Their "invisible until code
+  exists" is exactly D105 totality-of-preview and D86 (the served page runs) — our claim is
+  that there is no state where the preview is unavailable, which is a stronger promise than
+  a playground repo can make.
+
+- **Dive Club — "Designer's toolkit for Claude Code"** (Kyle Zantos, UX Tools Labs) ·
+  **"Meaghan Choi — Designing Claude Code and what's coming next"** ·
+  **AI & Design — "taste, not coding speed, is the bottleneck"** — `queued 2026-08-01`
+  Why queued: the mechanism-level detail lives in the audio and is not fetchable here.
+  What to extract when a human consumes them, and nothing else: the exact shape of Zantos's
+  design-engineering *skill* (what it stores, what it refuses), Choi's account of what the
+  Claude Code surface deliberately *omits*, and whether "taste is the bottleneck" is argued
+  from a mechanism or asserted. Files to `parked` as a SCHOLAR sitting — no spec may cite
+  this bullet until it moves to `read`.
+
+**The convergent reading, stated once so no session re-derives it.** Every pain point the
+field evidence names is a *substrate* pain point, not a model one: sharing, environment,
+deploy, hallucinated names, no route to production. None of them get better with a smarter
+proposer, which is D121 arriving from the outside. Valoric's answer to each is already law
+rather than roadmap — served URL over localhost (`ship`), no environment to configure
+(the kernel is the runtime, D86), a closed lexicon that cannot be hallucinated into (D53),
+and targets that make the prototype the production code (D108). The open question this
+raises is not "what do we build" but **which of those four a stranger can feel in under a
+minute**, and that is a demo question, filed to the PM seat, not a new subsystem.

@@ -220,6 +220,15 @@ Before the steel thread ships, before the studio, before the hypertime — **act
 
 **What it is:** a hosted service where a user describes what they want (a restaurant site, a portfolio, a shop), the golem emits IR, the kernel compiles it to a running page, and the user pays $40/mo to keep it live. BYOK — users bring their own LLM keys (Cerebras, OpenAI, Anthropic), we charge for the substrate.
 
+**Two modes, one product (2026-07-31, user direction).** The offering has exactly two entry points and they converge on the same IR, the same ledger and the same served page — a second mode is a second front door, never a second product.
+
+- **Scan & renovate** — the customer already has a site. She pastes her URL; the scanner reads her *content* (name, hours, address, menu or inventory, photos, contact) and builds IR from it, and the new page assembles beside the old one for comparison. What fails to import is the renovation: tracking scripts, carousels, popups and dead plugins have no node kind to land in, so the grammar removes them by refusing them rather than by taste. The sale is a before/after anyone can judge in one screenshot. First two clients, both live sites: **Strange Ways Comics** (Greensboro NC, Wix, content is in the HTML, sections = calendar, shop, subscriptions/pull list, blog, sell-your-collection, hours) and **Kin No Tori Ramen Bar** (client-rendered SPA — fetching the page yields a title and nothing else, so search, map previews and link unfurls all see an empty document; the structural fix is emission, not an SEO plugin).
+- **Build from zero** — no existing site. The interview (D81) is the front door: the customer describes the place, the golem proposes IR, the grammar disposes, and the page assembles as she answers. The corpus archetypes are the priors that make the first proposal good.
+
+Scan is the cheaper sale (evidence exists before the invoice) and the faster corpus builder (each renovation leaves an archetype). Zero is the larger market. Scan ships first; the two share every downstream unit.
+
+**Scope limit on scan, held deliberately:** it reads **content, not code**. Reverse-engineering arbitrary DOM into layout IR is a research project; extracting text, images, hours and prices from a page is solved. Layout comes from the archetype, never from their old markup.
+
 **Why it works:**
 1. The IR already exists (gate-green, 62/0 types, 117/0 parse, 77/0 eval).
 2. The web seam exists (Site.hx serves self-contained HTML, cpp==js byte parity).
@@ -262,3 +271,328 @@ A sibling project, built **by hand in Haxe outside Valoric**, whose job is to be
 3. **An external-API seam with the billing law intact.** Calling Cerebras from inside a creation must keep "failures unrepresentable ≠ failures unbilled by *us*" honest — typed connector, schema-gated response, refusal recorded as a ledger event.
 4. **Offline-first PWA emission** (manifest + service worker + IndexedDB persistence of ledger and content store) as a projection/backend concern, free to every creation.
 5. **A typography-only profile.** The app's iA-Writer monochrome discipline (zero hues, feedback via weight/strikethrough/inversion) should be expressible as a typed scale choice — proof the design-token algebra can encode restraint, not just capability.
+
+## 17 · The body — four registers
+
+The factory's memory is one body with five registers, linted like code
+(`DOCS/lint.sh`) and rendered three ways (`status.sh`'s board, the README's
+live regions, `DOCS/SALES.md`). A fact belongs to exactly one register:
+`direction` (what is built and why — teacher-authored, durable), `record`
+(what was decided or learned — dated, append-only), `state` (what is true now
+— derived by `tasks/Body.hx`, never authored), `demo` (what can be shown —
+a URL and a build date, valid while the artifact is fresh), `sales` (what a
+buyer needs to know — the problem and the offering, teacher-authored,
+durable; rendered as the head of `DOCS/SALES.md`). Regions between
+`<!-- gen:NAME -->` markers are derived; everything else in this section is
+authored. A hand-typed number or status is a lint failure.
+
+### 17.1 Direction register
+
+Authored rows: one per capability, what it is and why. The status column of
+the rendered register is always computed from evidence — gate script named,
+gate result on record, tasks complete — never typed.
+
+<!-- register:direction -->
+| Capability | What it is and why |
+|---|---|
+| `body` | the factory's memory — one body, four registers, linted like code |
+| `canvas` | where the app is seen — spatial render, backend seam |
+| `clock` | time becomes a value — Play advances one named cell |
+| `console` | the line that talks to the running app — live code projection |
+| `data` | collections in the algebra — the aggregate type |
+| `emit` | the outbound half — one IR to React, Next, Svelte, Vue and the served page |
+| `expr` | the IR learns to compute — expressions, integer arithmetic |
+| `face` | the look — tokens, emitter, lint |
+| `golem` | the proposer seam — provider as a registry entry |
+| `graft` | precision placement — camera, pan, guides, alignment |
+| `grain` | the intent continuum |
+| `intake` | the interview is the front door |
+| `kernel` | the brain that proves — IR types, parser, repair, evaluator |
+| `ledger` | the book that remembers — canonical format, append-only store, version DAG |
+| `mac` | the first shipped artifact — a real macOS app |
+| `morph` | a second prompt reshapes the app without discarding the work |
+| `nav` | screens, routes, and back, without a second state channel |
+| `palette` | a creation has colour of its own |
+| `place` | the canvas gets a camera — scene, pan, fit, guides |
+| `proof` | Lean as the proof channel — the checker, proven |
+| `range` | the style algebra — modes, images, grids |
+| `scale` | taste as a type — typed scale into the IR |
+| `ship` | sync, one-click deploy, the paid tier |
+| `studio` | many projects — project store, per-project preview |
+| `summon` | the golem in the face — the generative round trip |
+| `tile` | layout tiles — split and snap as a workspace page |
+| `workspace` | the workbench — Resolve page model, device frames, logic graph |
+<!-- /register:direction -->
+
+<!-- gen:direction -->
+| Capability | What it is and why | Gate | Status |
+|---|---|---|---|
+| `body` | the factory's memory — one body, four registers, linted like code | `DOCS/lint.sh` · `body_gate` | **specced** — 8/8 tasks |
+| `canvas` | where the app is seen — spatial render, backend seam | `ui/verify_canvas.sh` · `canvas` | **specced** — 9/10 tasks |
+| `clock` | time becomes a value — Play advances one named cell | `ui/verify_canvas.sh` · `canvas_clock` | **specced** — 6/7 tasks |
+| `console` | the line that talks to the running app — live code projection | — | **specced** — 0/33 tasks |
+| `data` | collections in the algebra — the aggregate type | `kernel/verify_corpus.sh` | **specced** — 29/29 tasks |
+| `emit` | the outbound half — one IR to React, Next, Svelte, Vue and the served page | `kernel/verify_emit.sh` · `emit` | **built** — 16/16 tasks |
+| `expr` | the IR learns to compute — expressions, integer arithmetic | — | **specced** — 12/12 tasks |
+| `face` | the look — tokens, emitter, lint | `ds/verify_ds.sh` · `face_tokens` | **specced** — 5/5 tasks |
+| `golem` | the proposer seam — provider as a registry entry | `kernel/verify_golem.sh` · `golem_seam` | **built** — 14/14 tasks |
+| `graft` | precision placement — camera, pan, guides, alignment | — | **specced** — 8/13 tasks |
+| `grain` | the intent continuum | — | **specced** — 0/13 tasks |
+| `intake` | the interview is the front door | — | **specced** — 0/12 tasks |
+| `kernel` | the brain that proves — IR types, parser, repair, evaluator | `kernel/verify_ircore.sh` · `ircore` | **built** — 8/8 tasks |
+| `ledger` | the book that remembers — canonical format, append-only store, version DAG | `kernel/verify_m10.sh` · `ledger_canonical` | **built** — 9/9 tasks |
+| `mac` | the first shipped artifact — a real macOS app | `mac/verify_mac.sh` · `mac_shell` | **built** — 7/7 tasks |
+| `morph` | a second prompt reshapes the app without discarding the work | `kernel/verify_morph.sh` · `morph` | **built** — 9/9 tasks |
+| `nav` | screens, routes, and back, without a second state channel | `ui/verify_canvas.sh` · `nav` | **specced** — 10/10 tasks |
+| `palette` | a creation has colour of its own | — | **specced** — 6/7 tasks |
+| `place` | the canvas gets a camera — scene, pan, fit, guides | — | **specced** — 9/12 tasks |
+| `proof` | Lean as the proof channel — the checker, proven | — | **specced** — 0/10 tasks |
+| `range` | the style algebra — modes, images, grids | `kernel/verify_range.sh` | **specced** — 8/8 tasks |
+| `scale` | taste as a type — typed scale into the IR | `kernel/verify_scale.sh` · `scale_retarget` | **built** — 6/6 tasks |
+| `ship` | sync, one-click deploy, the paid tier | `sync/verify_ship.sh` · `ship_sync` | **built** — 9/9 tasks |
+| `studio` | many projects — project store, per-project preview | `sync/verify_ship.sh` · `studio` | **specced** — 6/6 tasks |
+| `summon` | the golem in the face — the generative round trip | — | **specced** — 12/13 tasks |
+| `tile` | layout tiles — split and snap as a workspace page | — | **specced** — 0/0 tasks |
+| `workspace` | the workbench — Resolve page model, device frames, logic graph | `ui/verify_canvas.sh` · `workspace_surfaces` | **specced** — 34/43 tasks |
+<!-- /gen:direction -->
+
+### 17.2 State register
+
+What is true right now, derived every run. No figure here is typed.
+
+<!-- gen:state -->
+| | |
+|---|---|
+| Wave | **4 of 5** |
+| Tasks | **249 done · 57 open** (81% of implementable) |
+| Gates | **83 of 94 passing** |
+| State recorded | 2026-08-01T01:47+0200 |
+| Blocked | no |
+| Commits | **52** |
+<!-- /gen:state -->
+
+### 17.3 Record register
+
+What was decided or learned, dated and append-only. The register folds the
+sources below; the lint holds each against `HEAD` and refuses deletion or
+rewrite. An uncertainty is filed as an open question carrying the one sitting
+that closes it — never as prose nobody queries.
+
+| Source | Role |
+|---|---|
+| [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md) | the decision ledger — `proposed | contested | agreed`, only the user promotes |
+| [`DOCS/READINGS.md`](DOCS/READINGS.md) | the scholar's ledger — literature distilled, sources cited |
+| [`tasks/session.log`](tasks/session.log) | every session, one line, append-only |
+| [`tasks/lessons.md`](tasks/lessons.md) | lessons — dated corrections and rules |
+| [`DOCS/journal.md`](DOCS/journal.md) | the product journal — dated state of the factory |
+| [`DOCS/DEMO-2026-08-02.md`](DOCS/DEMO-2026-08-02.md) | the demo interview script — every beat names its gate, dated for the 2026-08-02 showing |
+| [`DOCS/FACTORY.md`](DOCS/FACTORY.md) | the operating manual — roles, records, queue, gates |
+| [`DOCS/HANDOFF.md`](DOCS/HANDOFF.md) | handoffs between machines and sittings |
+| [`DOCS/STUDY-canvas-class.md`](DOCS/STUDY-canvas-class.md) · [`DOCS/STUDY-tldraw.md`](DOCS/STUDY-tldraw.md) | scholar passes — canvas-class research, tldraw engineering |
+| [`DOCS/CANON.md`](DOCS/CANON.md) · [`DOCS/07-25-2026.md`](DOCS/07-25-2026.md) · [`DOCS/2026-07-25-conviction-memo.md`](DOCS/2026-07-25-conviction-memo.md) · [`DOCS/2026-07-26-final-take.md`](DOCS/2026-07-26-final-take.md) · [`DOCS/2026-07-26-thesis-roadmap.md`](DOCS/2026-07-26-thesis-roadmap.md) · [`DOCS/2026-07-27-investor-note.md`](DOCS/2026-07-27-investor-note.md) · [`DOCS/2026-07-30-audit.md`](DOCS/2026-07-30-audit.md) | superseded records — retained as evidence, folded only by history |
+
+State and tooling records:
+
+| Source | Role |
+|---|---|
+| [`tasks/state.json`](tasks/state.json) | factory state — the queue, the gates, the accounting |
+| [`tasks/loop.md`](tasks/loop.md) | the unattended contract — one unit per process |
+| [`tasks/tandem.md`](tasks/tandem.md) | the tandem dispatch — seats, contracts, hazards |
+| [`tasks/todo.md`](tasks/todo.md) | the review queue |
+| [`tasks/night.sh`](tasks/night.sh) · [`tasks/night.kdl`](tasks/night.kdl) · [`tasks/night.out`](tasks/night.out) | the night runner and its watch |
+| [`tasks/dispatcher.sh`](tasks/dispatcher.sh) · [`tasks/timeline.sh`](tasks/timeline.sh) | the queue picker and the timeline |
+| [`tasks/verify_layout.sh`](tasks/verify_layout.sh) | the layout gate — one language set, one place per category |
+| [`tasks/Readme.hx`](tasks/Readme.hx) · [`tasks/Body.hx`](tasks/Body.hx) · [`tasks/Pub.hx`](tasks/Pub.hx) · [`tasks/Pin.hx`](tasks/Pin.hx) · [`tasks/Sites.hx`](tasks/Sites.hx) | the tools — rundown, body, publish, pins, corpus |
+| [`DOCS/VALORIC.mdx`](DOCS/VALORIC.mdx) | this body — the single entry point, and the rendering of all of the above |
+
+<!-- gen:record -->
+The record register is a fold of the append-only sources; the lint
+holds each source against HEAD and refuses deletion or rewrite — a
+superseding entry retains the original verbatim.
+
+| Source | Role | On record |
+|---|---|---|
+| `DOCS/DECISIONS.md` | decisions | 134 rows · **21** agreed · **6** contested · **1** superseded · **106** proposed |
+| `DOCS/READINGS.md` | readings | **18** entries |
+| `tasks/session.log` | sessions | **136** lines · latest: 2026-08-01T03:05+0200 TEACHER/DIRECTION sales register landed: the body grows a fifth reg… |
+| `tasks/lessons.md` | lessons | **12** dated entries |
+| `DOCS/journal.md` | product journal | **9** dated entries |
+
+**Open questions** — an uncertainty is a shape: question, date, holder,
+and the one sitting that closes it.
+
+| Question | Date | Holder | Closing act |
+|---|---|---|---|
+| D93 (the executor is fungible: rigor lives in the records and gates, never the mode… | 2026-07-30 | — | DECIDE |
+| D86 (dynamism: a served creation runs, its runtime is the kernel it was made with)… | 2026-07-30 | session = project | DECIDE |
+| SHIP BLOCKER RESOLVED AT SPEC LEVEL 2026-07-29 (teacher). The version-hash recipe i… | 2026-07-29 | teacher | DECIDE |
+| workspace 3.7 spec text CORRECTED 2026-07-29 (teacher). The sentence was wrong, not… | 2026-07-29 | teacher | DECIDE |
+| workspace 5.4 Play: NAMED 2026-07-29 (teacher) as the new `clock` change (proposal… | 2026-07-29 | teacher | DECIDE |
+| canvas task 10 live review, D24 scan test, all face judgment. The loop may NEVER ma… | — | — | REVIEW |
+| commit review: waves 1-3 artifacts (baseline 3942d66) | — | baseline 3942d66 | REVIEW |
+| D20 escalation: hand-rolled chrome vs library fork, if the face fails review a seco… | — | — | DECIDE |
+| GTM/sales/growth playbooks: speculative now, or held until pricing is agreed | — | — | DECIDE |
+| kernel NOTES N2 non-monotonic type ladder; N6 perf superset; N7 reference parity is… | — | — | DECIDE |
+| P5 procedural gap: VALORIC.mdx claims SDF/procgen, no wave schedules it, BkCanvas2d… | — | — | DECIDE |
+| CG-pioneers + Honeypot documentary pass. Requires viewing; no headless unit can do… | — | — | SCHOLAR |
+| designer-process pass (D49): Schön The Reflective Practitioner, Double Diamond, des… | — | D49 | SCHOLAR |
+| Rive pass (D75, Q7): the .riv format, the small client runtime, and above all the a… | — | D75, Q7 | SCHOLAR |
+| root verify.sh: the only run that launches Valoric.app and proves the binary stays… | — | — | DEVICE |
+| the served pages, web fit (FILED FROM next 2026-07-31 by the PM; it was printing as… | 2026-07-31 | base, essential, brutal, clay, editorial | REVIEW |
+| the inspector edits, and the drag has a threshold (FILED FROM next 2026-07-31 by th… | 2026-07-31 | FILED FROM next 2026-07-31 by the PM, s… | REVIEW |
+| "one verify_*.sh per subsystem" (CLAUDE.md, Tooling & Layout) is contradicted by th… | 2026-07-30 | CLAUDE.md, Tooling & Layout | DECIDE |
+| Q-golem-1 2026-07-30 (agent A, teacher/user to close). Does `Gate` grow a third bra… | 2026-07-30 | agent A, teacher/user to close | DECIDE |
+| AMove's key cannot name a clicked row, FILED 2026-07-31T19:22+0200 by PM/QA on seat… | 2026-07-31 | D108 | DECIDE |
+| ship 5b spec wording, FILED 2026-07-31 by PM/QA on seat C's finding. specs/sync-dep… | 2026-07-31 | no `sync` module imports `kernel.ir` or… | DECIDE |
+| Q-golem-2 2026-07-30 (agent A, user to close). The Cerebras model id pinned in kern… | 2026-07-30 | agent A, user to close | DEVICE |
+<!-- /gen:record -->
+
+### 17.4 Demo register
+
+What can be shown: a noun, the capability it proves, the artifact, the source
+it is built from, and a URL reachable from a served build. The build date is
+derived from the artifact's mtime. The lint refuses a missing or stale
+artifact — a demo older than its source is worse than none — and reports
+`NOT PROVEN:` rather than failing when `bin/` is absent.
+
+<!-- register:demo -->
+| Noun | Proves | Artifact | From | URL |
+|---|---|---|---|---|
+| The served pages | `kernel` | bin/site/index.html | kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json | http://127.0.0.1:8011/bin/site/ |
+| The workbench | `workspace` | bin/canvas.js | ui/*.hx ui/tests/*.hx ds/tokens.json | http://127.0.0.1:8011/bin/dom.html?selftest |
+| The served runtime | `kernel` | bin/kernel.js | kernel/*.hx kernel/*/*.hx | http://127.0.0.1:8011/bin/kernel.js |
+<!-- /register:demo -->
+
+<!-- gen:demo -->
+| Noun | Proves | Artifact | From | URL | Built |
+|---|---|---|---|---|---|
+| The served pages | `kernel` | `bin/site/index.html` | `kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json` | http://127.0.0.1:8011/bin/site/ | 2026-07-31 23:11 |
+| The workbench | `workspace` | `bin/canvas.js` | `ui/*.hx ui/tests/*.hx ds/tokens.json` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-01 03:21 |
+| The served runtime | `kernel` | `bin/kernel.js` | `kernel/*.hx kernel/*/*.hx` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-01 03:12 |
+<!-- /gen:demo -->
+
+The sales rendering (`DOCS/SALES.md`) is a third rendering of the same body:
+the sales register's prose over the direction and demo tables, record and
+state hidden, and no capability whose status is not `built` reachable from it.
+
+### 17.5 The sales register
+
+What a buyer needs to know, authored once: the business problem and the
+offering, in plain language. Rendered as the head of `DOCS/SALES.md`, with
+the derived tables as the proof beneath it. The numbers are the wound (§3)
+and the mechanism is the thesis (§1, §18) — said as a pitch, never as a
+capability list.
+
+<!-- register:sales -->
+## The problem — the AI builders charge you to fail
+
+The sub-$50 AI website builders keep 23% of their paying users (gross
+revenue retention), and their own forums say why. Complaint #1 everywhere is
+**paying for failures**: half of Bolt's tokens burn on error messages, and
+Figma Make charges 75 credits for a prompt it fails. Complaint #2 is
+**regeneration roulette**: every edit risks breaking the last feature that
+worked — the app that was 80% done breaks at 90%, and the next fix is another
+prompt, and another charge. In the 2026 AI-in-Design survey (900+ designers):
+the average toolstack grew from 3 to 7 tools in a year, and half of
+respondents ship AI code to production.
+
+The incumbents cannot repair this, because it is their cost structure, not
+their bug: probabilistic generation is what they sell. Since their 2025
+peaks, traffic is down — Lovable −40%, v0 −64%, Bolt −27%.
+
+The buyer is the iteration victim: used Lovable, v0 or Bolt, got 80% of the
+way, watched the AI break it — and now pays a monthly fee for a website that
+must stay alive after creation. A comic shop with a menu, hours and a pull
+list does not have a team; it has a website that must not randomly break.
+
+## The offering — a compiler, not a generator
+
+Valoric builds websites as one typed document. The AI proposes; the grammar
+decides. What the grammar cannot say does not exist — a broken layout, a
+hallucinated button, a deleted feature — so an invalid page is
+**unrepresentable**: it cannot be generated, and it cannot be billed. The
+sentence no incumbent can say: *you cannot be billed for a failure —
+failures are unrepresentable.*
+
+Two doors into the same product:
+
+- **Scan & renovate.** The customer has a site. She pastes its URL; Valoric
+  reads its content — name, hours, menu or inventory, prices, photos, contact
+  — and builds a new page from it, assembled beside the old one for
+  comparison. What does not import is what she does not want: tracking
+  scripts, carousels, popups and dead plugins have no place in the grammar,
+  so the grammar removes them by refusing them. The sale is a before/after
+  anyone can judge in one screenshot.
+- **Build from zero.** An interview, not a prompt: the customer answers
+  questions about the place, and the page assembles as she answers — one
+  section at a time, each section checked before the next one exists.
+
+Either door lands on the same object: a live URL, nothing to install,
+nothing to configure. Every change ever made is a stored event — undo,
+replay and the full history are reads, not features — and an edit cannot
+produce an invalid page, because invalid states never compile. The same code
+that runs the editor runs the served page, byte for byte: what a client sees
+is exactly what was built.
+
+The substrate is free and open source. The paid tier is a flat **$40/mo,
+no credits, no metered failures** — bring your own model key if you prefer.
+The first two engagements on the scan door are a comic shop and a ramen bar —
+Strange Ways Comics (Greensboro, NC) and Kin No Tori Ramen Bar — both live
+sites today.
+
+_Proof follows: what exists today is gated, and what is not listed is not
+ready — there is no other sentence for it._
+<!-- /register:sales -->
+
+## 18 · The Haxe Moat (2026-08-01)
+
+The 2026 field evidence (`DOCS/READINGS.md` § *Designers in the terminal*) names four
+costs designers are paying right now: the prototype went back to a local machine and got
+hard to share; env vars, databases, linting and deploys need an engineer to clear; the
+model invents component and icon names that do not exist; and there is still no route
+from the prototype to production. **Not one of those is an intelligence problem.** They
+are all consequences of the same structural fact — every competing tool is written in
+TypeScript and emits TypeScript, so the artifact it produces needs the same Node
+environment the editor needs, and the four taxes follow from that identity by force.
+
+Haxe breaks the identity, and that is the moat.
+
+**One source, every target, byte-identical.** The kernel compiles to JS *and* C++ *and*
+JVM *and* Python from one tree, and the gate already asserts `js == cpp` — the same
+evaluator that decides a creation inside the editor is the one that runs inside the
+served page and inside the Mac app. Four consequences, each of which cancels one of the
+four costs above:
+
+1. **There is nothing to install, because there is nothing to configure.** The served
+   creation embeds the kernel as JS. No `npm install`, no `.env`, no database, no build
+   to break — the environment tax is not automated away, it never exists. A URL replaces
+   a localhost, which is the field report's loudest complaint answered by construction.
+2. **TypeScript is a backend of this compiler, not the language it is written in**
+   (D108). React, Svelte, Vue and Next are rows in a registry. A tool written in
+   TypeScript can only emit the one language it is; we emit all of them, so the
+   prototype *is* the production artifact and the handoff has no work left to do.
+3. **Native is free, so the decade ambition is reachable at all.** The same source is a
+   Mac app today. A browser-hosted TypeScript builder cannot ship one without a second
+   product — which is why the Figma+Framer+Rive+Resolve ambition is a schedule for us and
+   a rewrite for them.
+4. **The grammar can refuse a hallucination because we own the compiler.** Algebraic
+   types with an exhaustive match and no default branch mean an invented name is a
+   compile error, not a runtime surprise. The industry currently pays for this with
+   retrieval — a lookup Skill that reminds the model which icons exist. We pay for it
+   with a type, once. That is the Determinism Principle with a mechanism under it.
+
+**The moat is that it is unfashionable.** Nothing above is secret and none of it is
+patentable; it is simply not reachable from a TypeScript codebase without a rewrite
+nobody funds. A competitor can copy any feature on this list in a quarter and still not
+have the property that produces them, because the property is the compiler and the
+compiler is the whole tree. Switching cost is the only durable moat a small team gets,
+and here it points the right way for once — theirs, not ours.
+
+**What it costs, stated once so it is not rediscovered as a surprise.** A small talent
+pool, and no Figma-class chrome library in the ecosystem — which is exactly the standing
+D20 escalation and D130, already priced and already the user's to close. The moat and the
+bill are the same fact.
+
+Links: `DOCS/DECISIONS.md` D1 (Haxe everywhere), D108 (targets are rows), D129 (the Haxe
+ecosystem enters as target rows), D130 (HaxeUI is the D20 escalation), D86 (a served
+creation runs), D53 (the closed lexicon), D121 (a faster proposer is not a correct one).

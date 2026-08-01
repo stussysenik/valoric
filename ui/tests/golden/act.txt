@@ -1,0 +1,23 @@
+INERT 100%
+INERT Align Bottom
+INERT Align Center
+INERT Align Left
+INERT Align Middle
+INERT Align Right
+INERT Align Top
+INERT Button
+INERT Each
+INERT Field
+INERT Fit
+INERT Html
+INERT Next
+INERT Pan
+INERT Preview
+INERT React
+INERT Reset
+INERT Screens
+INERT Svelte
+INERT Vue
+INERT Zoom In
+INERT Zoom Out
+INERT Zoom Selection

@@ -34,14 +34,14 @@ class Stub implements Target {
   // and the trace would stop being the walk's own sequence.
   public function tree(unit: String): Array<Unit> return [{path: "stub" + ext(), body: unit}];
 
-  public function stack(dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String return log("stack");
-  public function text(content: String, bound: Null<String>, st: Style): String return log("text");
-  public function button(label: String, bound: Null<String>, on: String, row: Bool, st: Style): String return log("button");
-  public function input(cell: CellId, placeholder: String, st: Style): String return log("input");
-  public function each(src: String, kids: Array<String>, st: Style): String return log("each");
-  public function img(src: String, alt: String, st: Style): String return log("img");
-  public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String return log("grid");
-  public function screen(at: CellId, kids: Array<kernel.emit.Target.Screen>, st: Style): String return log("screen");
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String return log("stack");
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String return log("text");
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String return log("button");
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String return log("input");
+  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String return log("each");
+  public function img(id: NodeId, src: String, alt: String, st: Style): String return log("img");
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String return log("grid");
+  public function screen(id: NodeId, at: CellId, kids: Array<kernel.emit.Target.Screen>, st: Style): String return log("screen");
 
   public function set(cell: CellId, to: Val): String return log('set:$cell');
   public function toggle(p: Path): String return log("toggle");

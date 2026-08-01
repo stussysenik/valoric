@@ -37,6 +37,14 @@ typedef Hit = {id: NodeId, x: Int, y: Int, w: Int, h: Int};
   public var into: Bool;
 }
 
+// One motion-carrying part: the thing the Timeline draws a row for and the
+// inspector shows a motion row on. It holds no motion of its own — it is a
+// reading of the edges, made once so two surfaces cannot answer differently.
+@:structInit class Track {
+  public var id: NodeId;
+  public var name: String;
+}
+
 // The logic the document holds, as data: what it carries, what touches it,
 // and the relations between the two. Read from the same App the artboard
 // draws, so the two pages cannot state different logic.
@@ -71,7 +79,7 @@ class Project {
     return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
   }
 
-  public static function overlay(rt: Rt, hits: Array<Hit>, sel: Null<NodeId>, drag: Null<{id: String, px: Int, py: Int}>, vw: Int, vh: Int, m: Measure): Frame {
+  public static function overlay(rt: Rt, hits: Array<Hit>, sel: Null<NodeId>, drag: Null<{id: String, px: Int, py: Int}>, land: Null<Hit>, vw: Int, vh: Int, m: Measure): Frame {
     var cmds: Array<DrawCmd> = [];
     if (sel != null) {
       for (h in hits) {
@@ -103,6 +111,11 @@ class Project {
         paint(rt, cmds, l, null);
         cmds.push(DAlpha(false));
       }
+    }
+    // Over the ghost, never under it: the bar is the outcome and the ghost is
+    // only what the hand is holding.
+    if (land != null) {
+      cmds.push(DRect(land.x, land.y, land.w, land.h, CGrammar, null, RNone));
     }
     return {w: vw, h: vh, cmds: cmds};
   }
@@ -235,6 +248,60 @@ class Project {
           break;
         }
     return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
+  }
+
+  // --- motion ---------------------------------------------------------------
+
+  // Motion is not a property a part carries: a part moves iff an edge sources
+  // one of its slots from the clock cell. One hop over the edges the document
+  // already holds, read at render time — so removing the edge removes the
+  // motion, with no flag and no second list to keep in step.
+  public static function moves(rt: Rt, id: NodeId): Bool {
+    var c = rt.app.clock;
+    if (c == null) return false;
+    for (e in rt.app.edges) {
+      if ((e.dst : String) != (id : String)) continue;
+      switch e.src {
+        case SCell(src): if ((src : String) == (c : String)) return true;
+        case SField(_):
+      }
+    }
+    return false;
+  }
+
+  // The Timeline's rows, in document order. The row is the part, not the
+  // binding, so a part the clock feeds twice stands once.
+  public static function tracks(rt: Rt): Array<Track> {
+    var out: Array<Track> = [];
+    for (n in order(rt.app)) if (moves(rt, n.id)) out.push({id: n.id, name: Say.kind(n)});
+    return out;
+  }
+
+  static final MARKS = 5;
+
+  // The ruler reads the clock: the leading mark is the cell's value now and
+  // the rest follow it by the motion step, so the numbers on screen are the
+  // document's value and not a scale drawn beside it. A document naming no
+  // clock keeps the marks and carries no value.
+  public static function ruler(rt: Rt): Array<String> {
+    var c = rt.app.clock;
+    if (c == null) return [for (i in 0...MARKS) ""];
+    var v = switch Eval.cellVal(rt, c) { case VInt(i): i; case _: 0; };
+    var s = stepMs();
+    return [for (i in 0...MARKS) '${v + i * s} ms'];
+  }
+
+  // The step between marks, in the unit the ruler prints. Read off the token
+  // file the face is built from, so the ruler's spacing is the same duration
+  // the chrome animates in.
+  static var ms: Int = -1;
+
+  static function stepMs(): Int {
+    if (ms < 0) {
+      var tk: Dynamic = haxe.Json.parse(haxe.Resource.getString("tokens"));
+      ms = Std.parseInt(Reflect.field(Reflect.field(tk, "motion"), "slow"));
+    }
+    return ms;
   }
 
   // --- geometry -----------------------------------------------------------
@@ -520,6 +587,30 @@ class Project {
     return null;
   }
 
+  // What the camera has to frame: every part's box unioned with the device
+  // frame's own, in scene pixels. `Fit` is the only reason this exists, and it
+  // is here rather than in `Shell` because a fit computed from the DOM would be
+  // a second layout of a scene the projection already laid out.
+  //
+  // `null` is the empty extent, and it is a distinct value rather than a zero
+  // box: a zero box at the origin is a real one-pixel scene at (0,0), and a
+  // camera asked to frame it would zoom to 640% on nothing. An act with nothing
+  // to do returns nothing, and the caller is inert.
+  public static function extent(hits: Array<Hit>, fw: Int, fh: Int): Null<Hit> {
+    var x0 = 0, y0 = 0, x1 = 0, y1 = 0, any = false;
+    if (fw > 0 && fh > 0) { x1 = fw; y1 = fh; any = true; }
+    for (h in hits) {
+      if (h.w <= 0 || h.h <= 0) continue;
+      if (!any) { x0 = h.x; y0 = h.y; x1 = h.x + h.w; y1 = h.y + h.h; any = true; continue; }
+      if (h.x < x0) x0 = h.x;
+      if (h.y < y0) y0 = h.y;
+      if (h.x + h.w > x1) x1 = h.x + h.w;
+      if (h.y + h.h > y1) y1 = h.y + h.h;
+    }
+    if (!any) return null;
+    return {id: cast "", x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+  }
+
   // Document order (parents before children) — the order the accessible list
   // and keyboard traversal walk the stage in.
   public static function order(doc: App): Array<Node> {
@@ -614,6 +705,12 @@ class Say {
   // which is the whole reason the vocabulary is data.
   public static function rows(rt: Rt, n: Node): Array<{name: String, val: String, kind: String, ?opts: Array<String>}> {
     var out = kindRows(rt, n);
+    // The motion row is the Timeline row seen from the other surface: the same
+    // one-hop edge read, reading the same value the ruler leads with. Named
+    // `Clock` because `Motion` is already the style algebra's duration axis
+    // below, and one word may name one concept (D53).
+    if (Project.moves(rt, n.id))
+      out.push({name: "Clock", val: Project.ruler(rt)[0], kind: "readonly"});
     for (p in kernel.scale.Scale.props)
       out.push({name: p.name, val: p.get(n.style), kind: "enum", opts: p.opts});
     return out;

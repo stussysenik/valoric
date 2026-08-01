@@ -39,23 +39,38 @@ screen. It runs once, at the end.
       legal attachment shows the refusal sentence, adds no node, and leaves the
       version unchanged.
 
-- [ ] 5. `ui/Edit.hx` + `ui/Shell.hx` — drag from node to node proposes one
+- [x] 5. `ui/Edit.hx` + `ui/Shell.hx` — drag from node to node proposes one
       edge through `Ops.applyOp`; gate 2 refuses illegal ones with no state
       change; release on empty lattice resolves as a move; a press inside the
       movement threshold stays a selection. Test: all four outcomes, plus edge
       count and version unchanged on refusal.
+      Evidence 2026-08-01: `Edit.wire` + `TestEdit.wires()`, all four outcomes.
+      `TestEdit 9229/0 → 9349/0` (exit 0, watched). `ui.Main --js` compiles with
+      the `Pick.wire` binding. Ablations: drop the fn type search → `the legal
+      wire refused: edges[1].fn: id-str wants a str source, cell "count" holds
+      int`; pre-judge the taken slot inside `wire` → `the illegal wire is
+      proposed, not pre-judged`. NOT PROVEN by an interp gate: the pointer
+      gesture itself — `pick()` is `#if js`, so its proof is
+      `ui/verify_canvas.sh`'s harness, not run here.
 
 - [ ] 6. `ui/Shell.hx` — the palette's input selects a part by exact node id
       over the command registry. An unmatched name leaves the selection and
       renders no error string. Test: `cnt` selects `cnt`; a node's visible text
       does not address it; an unknown name is inert.
 
-- [ ] 7. `ui/Main.hx` — the document comes from the ledger, with an empty
+- [x] 7. `ui/Main.hx` — the document comes from the ledger, with an empty
       document when the ledger holds none. Remove the `"counter"` resource as a
       document source. Test: no `ui/` module names `counter` or a
       `kernel/tests/golden/` path as a document source (grep); an empty ledger
       opens a document whose part count reads `0` with no chrome string about
       emptiness; a part placed into the empty document survives a reload.
+      Landed 2026-08-01 (seat C): `ui.tests.TestMain --interp` **21/0**,
+      `ui.Main --js` compiles, `LINT_DIRS=ui ds/lint.sh` OK, three ablations
+      red. `ui/Main.hx` names no `counter` and no golden path (grep 0).
+      **Not closed by this seat:** `ui/Shell.hx:2776` still reads the `counter`
+      resource (self-test candidate, seat B's file), and the strip's `#cnt`
+      reads `1` on an empty document because `Project.order` counts the root
+      frame — see NOTES.
 
 - [ ] 8. `ui/Shell.hx` — one page declaration; the rail, the menu groups and the
       positional ⌘n chords all derive from it. Test: nth rail button, nth menu
@@ -63,15 +78,50 @@ screen. It runs once, at the end.
       yields a fourth button, a fourth menu item and a working ⌘4 with no other
       source change; exactly one array literal enumerates the pages (grep).
 
-- [ ] 9. `ui/Shell.hx` — replace the native `select` device control
+- [x] 9. `ui/Shell.hx` — replace the native `select` device control
       (`:1085`) with a drawn control on the density scale, and remove the host
       scrollbar and default focus ring from every region. Test: no `select`
       element is created anywhere in `ui/` (grep); the preset commits in one
       gesture and its label carries its value; an overflowing panel scrolls
       inside an unchanged box with no host scrollbar; a keyboard-focused control
       draws its own focus state.
+      Landed 2026-08-01 (batch 12 seat B). `TestShell` **12568/0 → 13655/0**,
+      exit 0, watched. `ui.Main --js` compiles. All three native `select`s are
+      gone from `ui/Shell.hx` — the toolbar preset, the target picker in the
+      Publish popover, and the inspector's enum row — replaced by one `dial`:
+      a drawn button on `.cmd` (24px box, 11px label, hairline, radius m) whose
+      width is `slot(name)`, a function of the name alone. One press commits
+      `next(scale, cur)`; the label is the value in force.
+      **The overlap defect is closed at its cause**: `slot("Device")` is
+      `pickWidth(devs())` = the widest word the scale can hold, rounded onto
+      the 8u lattice, so `Rulers` can no longer stand over a device name
+      clipped to `esktop`. The old guard (`widgets`/`rigid`) was a tautology —
+      `rigid(n) == widgets.indexOf(n) >= 0` — and could not go red for the real
+      reason; it is replaced by `slot`/`says` and the dump-toggle-dump leg.
+      **Publish twice**: verified as a *deliberate* second placement across two
+      surfaces (toolbar + rail), not a duplicate inside one — `dupes(railbar())`
+      and `dupes(toolbar(..))` were both correctly zero. The eye reads a screen,
+      not a surface, so the law is widened: `Shell.face(p, peek, b)` is toolbar
+      ++ rail and `dupes` is counted on it. `Publish` is dropped from `railbar()`
+      (it stands on every page's toolbar already); the rail is page tabs alone.
+      Ablations watched go red, then reverted:
+      · `slot("Device")` → `Tok.wb("ctl")` → 3 FAIL, `D68.1: "Desktop" does not
+        fit the box the bar gives the preset`
+      · the dump sized by the value (`pickWidth([s.frame])`) → 1 FAIL, `D68: the
+        screen re-laid out when the preset became Phone`
+      · `next` → `return cur` → 4 FAIL, `the preset did not move at phone`
+      · `Publish` back in `railbar()` → 12 FAIL, `Design puts Publish on screen
+        twice`
+      · the host-widget scan, before the fix → 5 FAIL naming `ui/Shell.hx` and
+        `ui/HarnessEdit.hx`
+      **Not closed by this seat** (see NOTES): the host scrollbar rule lives in
+      `ui/index.html`, outside this seat's write set — the default focus ring is
+      already gone there (`:focus-visible { outline: 0; box-shadow:
+      var(--focus-ring) }`, `index.html:432`) but `scrollbar-width: none` is not
+      set on the scrolling regions. `ui/HarnessEdit.hx` still creates a native
+      select; the scan prints `NOT PROVEN:` naming it rather than hiding it.
 
-- [ ] 10. `ui/Shell.hx` — node drags quantised to `Tok.unit()`, so a released part
+- [x] 10. `ui/Shell.hx` — node drags quantised to `Tok.unit()`, so a released part
       sits where a re-run would put it (D68 rule 4). Test: a drag released between
       two unit multiples commits to the nearest one and reproduces on re-run.
       The **viewport acts moved to `place`** (D35 agreed 2026-07-30). `Pan`, `Fit`,
@@ -79,6 +129,10 @@ screen. It runs once, at the end.
       here: they need a scene transform, and `st.zoom` is a CSS scale on a DOM box.
       Building them against that scale is work `place` deletes. Leave `Zoom In`/
       `Zoom Out` exactly as they are.
+      Gate: `Edit.snap`, `ui.tests.TestEdit.lattice` — 9331 passed / 0 failed,
+      printed 2026-08-01; ablated to `return v` → 31 failures. The arithmetic
+      predated this unit (`Shell.hx:1115`); the seam and the proof did not. The
+      gesture itself is NOT PROVEN — it is `#if js` and needs the browser gate.
 
 - [ ] 11. `ui/Shell.hx` — the frame rendering as one closed value on `St`:
       `device` (bezel from `Tok.bezelBand()`/`Tok.bezelRadius()`) or `screen`

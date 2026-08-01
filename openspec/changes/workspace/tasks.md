@@ -437,6 +437,14 @@
       ledger gains a version, `Ser.serializeApp` does not move, and both
       other toolbars are required to lack it. Falsified: building the
       control on every page turned the verdict red by name.
+
+      FLAGGED 2026-08-01 (seat C audit) — the act stands (`case "Reset":
+      into(Eval.init(rt.app), "reset")`, ui/Shell.hx:933) but the genesis
+      compare this box claims died with `valOf`: `grep -rn valOf` over *.hx
+      -> 0. `live()` (ui/Shell.hx:3624) is hard-bound to `rt`, and the `run`
+      selftest (ui/Shell.hx:2888) takes `base = live()` AFTER pressing Reset,
+      so it compares Reset against Reset's own last answer rather than
+      against the document. `run` is one of the eight standing red selftests.
 - [x] 4.5 Inspector panel (right): read-only properties, same component as
       Design page inspector — one definition, three placements: `panes(p)[1]`
       is `Inspector` on all three pages, `pane()` builds the panel and
@@ -458,7 +466,7 @@
       branch in `buildPage()`) and the served `frame` verdict (crosses to
       Motion since task 3.2) were both already proven green. Closed on
       2026-07-27: 5.2 was satisfied by the tree before its checkbox existed.
-- [x] 5.3 Timeline panel (bottom, resizable): time ruler with real time
+- [ ] 5.3 Timeline panel (bottom, resizable): time ruler with real time
       values; one track row per motion-carrying node; zero motion nodes
       shows ruler + track column header + zero rows (structure, no sentence);
       panel resizable between `workbench.timeline.min` and `.max` — 5 unit
@@ -503,6 +511,33 @@
       Falsified twice, both observed red: emptying the header word turned
       `time` red, and widening the floor to 0 turned both the served verdict
       and the `sizes()` unit assert red.
+      UN-TICKED 2026-08-01 (seat A, batch 9) — **merge regression, not a false
+      claim.** Agent C's artifact was real: `git show c4cf0c3:ui/Shell.hx |
+      grep -c buildTimeline` prints `2`. The merge `c639b1e` (parents
+      `b8afd92` + `c4cf0c3`) resolved `ui/Shell.hx` to the other side and
+      dropped it: the same grep prints `0` at `c639b1e`, at `2b858ea` and in
+      the working tree. `St.tl`, `resizeT`, `tlTok` and `gripH`'s three
+      closures went with it — `gripH()` was left in the tree taking no dock,
+      with an empty `set`, an empty `cur` and an empty `pos`: a dead control
+      against D44 for two days. Nineteen other functions died in the same
+      merge (`boxOf chord group hush hushed landNo of openPal pad perform
+      quiet rgb score shut sift tlTok valOf zoom`); only the timeline ones are
+      repaired here, the rest are unaudited and are this change's open work.
+      RESTORED 2026-08-01 (seat A): `buildTimeline()`, `gripH(dock)`,
+      `resizeT()`, `tlTok()` and `St.tl` are back in `ui/Shell.hx`, the dock
+      hangs off `workspace` after `.body` per the PLACEMENT note above, and
+      the empty `.timeline` div it had been reduced to is gone. Now reading a
+      real document: `.tl-tick` carries `Shell.ruler(rt)` (the clock cell's
+      value, not a token scale) and `.tl-row` carries `Shell.tracks(rt)` — one
+      row for the clock corpus, zero for the counter, under a standing `Track`
+      header. Red-first on the dock's bounds watched `12517 passed, 2 failed`
+      (a drag to 0 closed the dock, a drag to 9000 grew it without bound),
+      green at `12519/0`. `ui.Main --js` compiles clean.
+      STILL OPEN, and why the box is not re-ticked: the served `time` verdict
+      died in the same merge and has not been re-landed, and this seat cannot
+      run the canvas gate (the user's review port 8011 is bound) or observe a
+      served page (D93, no self-grading). The DOM above is compile-proven and
+      unit-proven at the value level only.
 - [ ] 5.4 Play ▶ button in toolbar: advances evaluation time (v0: toggles
       time advance on each frame; no scrubber interaction beyond start/stop) —
       `playing` is a twelfth session field on the one `dup()` copy path,
@@ -532,6 +567,32 @@
       does not exist. The `play` verdict cited above was `put("play", true)`.
       Ticked by f87697e against a self-test verdict that was a hardcoded
       literal; the constant is deleted and the gate now refuses one.
+      BUILT 2026-08-01 (seat A, batch 9) — every artifact the paragraph above
+      named absent now exists, and the NAMED LIMIT above is repealed by the
+      `clock` capability: the kernel carries a clock cell, so Play advances
+      one named cell rather than every `TInt`.
+      `Shell.play(s: St): St` is the one writer — it copies through `dup()`
+      and flips `playing`, and the `case "Play"` handler is `st = play(st)`
+      rather than the in-place `st.playing = !st.playing` it had been, so the
+      toolbar control, the menu row and the palette entry are three readings
+      of one act (D45). `Play` is in `table()` behind `hasClock`; the Motion
+      toolbar control carries `aria-pressed`; `loop()` ticks only under
+      `st.playing && st.page == PMotion && hasClock`, through `span()` →
+      `advance()` → `into(next, "play")`, so every frame of playback leaves a
+      version and the document's bytes never move.
+      `TestShell.verbs()` now exists and covers the toggle as a value: opens
+      stopped, one press starts, a second stops, neither writes back into the
+      state it was read from, the page does not move, `playing` survives a
+      page switch and the round trip, and `Play` is absent from `table()`
+      with `hasClock` false and present exactly once with it true. Red-first
+      watched `12564 passed, 4 failed` against a `play()` that copied without
+      flipping; green at `12568/0`. `ui.Main --js` compiles clean.
+      NOT TICKED, one leg outstanding: the served `play` verdict — the control
+      standing on the Motion toolbar and absent from Design and Logic, pressed
+      twice, with `Ser.serializeApp` equal to the fixture throughout. It is a
+      browser observation this seat may not self-grade (D93) and the canvas
+      gate refuses while the review port is bound. Everything else in this
+      task is on disk and unit-proven.
 - [x] 5.5 Inspector panel (right): read-only motion properties, same
       component pattern — the same one definition as 4.5, not a second: the
       Motion page's right panel is `panes(PMotion)[1]` = `Inspector`, built by
@@ -546,6 +607,19 @@
       5.3's timeline has zero rows), so the Motion inspector shows the same
       rows the other pages show. When a node carries motion, the rows come
       from `Say`, not from a Motion-only panel
+      **CORRECTED 2026-08-01 (clock task 7): the NAMED LIMIT above
+      understates the tree.** The `clock` change's `motion-clock` capability
+      landed: motion-carrying is the one-hop edge read (`Project.moves` — a
+      part moves iff an edge whose `src` is `SCell(app.clock)` targets it, no
+      flag, no stored list), the Timeline's rows are that list (`Project.tracks`,
+      document order, one per part), and the inspector's motion row is the same
+      derivation — `Say.rows` pushes `{name: "Clock", val: Project.ruler(rt)[0]}`
+      (ui/Project.hx:713; the row is `Clock` because `Motion` is already the
+      style algebra's duration axis at kernel/scale/Scale.hx:501). So for a
+      clock-bearing document the timeline draws one `.tl-row` and the
+      inspector shows the clock binding; only a clockless document shows the
+      empty-column structure. The surviving part of the limit is exactly one
+      sentence: the rows come from `Say`, never from a Motion-only panel.
 
 ## 6. Publish
 
@@ -669,7 +743,7 @@
 
 ## 10. Command surfaces & editorial margins (D38/D40, added 2026-07-27)
 
-- [x] 10.1 Command registry: hierarchical string ids for every existing
+- [ ] 10.1 Command registry: hierarchical string ids for every existing
       shell action (`page.*`, `panel.*`, `publish`); rail, toolbar toggles
       and shortcuts re-route through registry dispatch — no behavior change,
       one implementation — BUILT 2026-07-30 (agent B). `Shell.commands(p:
@@ -705,6 +779,16 @@
       is built once at launch (`mac/Host.m`), so it draws the opening page's
       registry and does not follow a page switch — the host needs a rebuild
       seam, which is not this task.
+
+      UN-TICKED 2026-08-01 (seat C audit, D124, counts re-run by PM/QA) —
+      merge c639b1e dropped the id-keyed registry, not only `perform`.
+      `grep -rc "perform(" ui/*.hx` -> 0 in all 12 files (the 18 substring
+      hits are `performance.now`); `grep -rn "group(" ui/*.hx | wc -l` -> 0;
+      `grep -c "registry()" ui/tests/TestShell.hx` -> 0, so the gate this box
+      names does not exist. `Shell.table()` (ui/Shell.hx:513) returns
+      {name, key, menu} with no `id`; `run(cmd)` (:1033) matches `c.name`.
+      Dispatch survives as `run: Void->Void` closures from `act(name)`
+      (:955) — the capability stands, the claim does not.
 - [x] 10.2 Palette (⌘K): one input, fuzzy match over command titles, Enter
       invokes, Esc closes; every registry command reachable; chrome strings
       obey the Face Law — BUILT 2026-07-30 (agent B). `openPal()` builds one
@@ -725,6 +809,42 @@
       `commands(st.page)`, "log" leads with `page.logic`, Enter lands on
       Logic with the box gone, ⌘K + Escape closes bare; shown red by
       dropping the palette out of Escape's path.
+      UN-TICKED 2026-08-01 (PM/QA, batch 11) — **the same merge regression as
+      5.3, one surface over.** Every identifier this entry names is absent
+      from the tree: `grep -c "fuzzy\|score\|sift" ui/Shell.hx
+      ui/tests/TestShell.hx` prints `0` and `0`; `grep -n "openPal" ui/` is
+      empty, while `git show c4cf0c3:ui/Shell.hx | grep -n openPal` prints
+      `573` (the `case "palette":` dispatch) and `1095` (the body). The merge
+      `c639b1e` resolved `ui/Shell.hx` to its other parent and dropped all of
+      it. **What remains is not the same control:** `"Palette"` at
+      `ui/Shell.hx:1549` now maps to `cats(rows)` — a panel pin over
+      categories — so the D38 claim (an Alfred-class typed query over the
+      command registry, every command reachable including the unbound long
+      tail) is unbuilt. Nothing caught it because the pin still renders and
+      still dispatches: D44 is satisfied by a *different* control wearing the
+      name. Re-landing is recoverable in full from
+      `git show c4cf0c3:ui/Shell.hx`.
+
+      RE-LANDED 2026-08-01 (batch 13 seat A; TestShell re-run by PM/QA, not
+      taken on report). One `table()` row `{name:"Commands", key:"k",
+      menu:"View"}` gives the chord, the menu item and the palette entry, so
+      they are three renderings of one row. `score`/`sift` are pure; every
+      palette row dispatches `run(c.name)` — the same call the toolbar makes,
+      so the palette authors nothing on its own path. `TestShell` 13682 ->
+      13920/0. Five ablations watched red: the `Commands` row removed (`the
+      palette is not on ⌘K, got "?"`), `sift`'s sort deleted, `score`'s
+      scattered-match branch, the chord rebound to `z` (`the chord "z" is
+      claimed twice`), and `sift`'s score filter.
+      `Shell.binds` was NOT recreated: the c4cf0c3 keymap was a second array
+      of {chord, cmd} beside the registry, the parallel source D107 forbids.
+      `TestShell.bindings()` gates the `key` column instead — chord grammar,
+      no chord claimed twice in any phase, ⌘1-9, ⌘K, undo/redo, and the
+      palette surviving all three `Bid` phases.
+      NOT PROVEN: every DOM behaviour (`openPal`, the `.pal` box,
+      `run(c.name)`, Escape, outside-dismiss) is `#if js` and no interp
+      assertion reaches it. Its only instrument is the new `pal` selftest leg
+      in ui/verify_canvas.sh, which has never been run — that gate now owes
+      four runs and this leg may make the owner's next one red.
 - [x] 10.3 Default bindings as data `{chord, command}`: ⌘1/⌘2/⌘3 pages,
       ⌘K palette; gate fails a row whose target is not a registry id —
       BUILT 2026-07-30 (agent B). `Shell.binds: Array<{chord, cmd}>` is the
@@ -743,6 +863,14 @@
       NAMED LIMIT: ⇧⌘Z draws no equivalent in the native menu bar —
       `NSMenuItem` takes ⌘ and one key, so a chord with a further modifier
       draws none rather than a shortcut that is not the one bound.
+      PARTIAL LOSS 2026-08-01 (PM/QA, batch 11), box left ticked because the
+      artifact stands: `Shell.binds`, `key()` and `chordKey(id)` are in the
+      tree (`grep -c "binds\|chordKey\|bindings" ui/Shell.hx` prints `12`),
+      but **its proof died in `c639b1e` with 10.2's palette** —
+      `grep -c bindings ui/tests/TestShell.hx` prints `0`, so
+      `TestShell.bindings()` no longer exists and the table is ungated. The
+      ⌘K row in `binds` now aims at a control that is not the palette this
+      entry describes (see 10.2). Re-landing 10.2 must re-land this proof.
 - [x] 10.4 Margin tokens `workbench.margin.*` derived by ratio from the base
       spacing unit; pages consume tokens only; scan test gains the margin
       criterion (edge gutters match tokens, no panel-internal spacing

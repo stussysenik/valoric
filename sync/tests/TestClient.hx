@@ -191,6 +191,19 @@ class TestClient {
     assert(threw(() -> Client.clone(root + "/none", haxe.crypto.Sha256.encode("absent"), call)) != "",
       'a clone of an unstored creation fails at the pull');
 
+    trace("=== list names what the server holds, over the same seam ===");
+    var bare = root + "/bare";
+    sys.FileSystem.createDirectory(bare);
+    assert(Client.list(wire(bare)).length == 0, 'an empty server lists nothing and does not throw');
+    var idx = Client.list(call);
+    assert(idx.length == Store.list(srv).length, 'the client sees what the server stores');
+    assert(idx.length > 0 && idx[0].c == c, 'the pushed creation is listed by its id');
+    assert(idx[0].n == Store.versionsOf(srv, c).length, 'the entry carries the served version count');
+    assert(idx[0].head == Store.head(srv, c), 'the entry carries the served head');
+    var asc = true;
+    for (i in 1...idx.length) if (Store.bytewise(idx[i - 1].c, idx[i].c) > 0) asc = false;
+    assert(asc, 'the client receives the index ascending by c');
+
     trace("");
     trace("NOT PROVEN: the socket — connect, framing over the wire and a second");
     trace("            process are shell-level (sync/verify_ship.sh).");

@@ -35,9 +35,13 @@ class TestEdit {
     relabels();
     morphs();
     threshold();
+    lattice();
     places();
+    wires();
     mints();
     gated();
+    carries();
+    previews();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -97,6 +101,44 @@ class TestEdit {
       case PApp(_): assert(true, "the moved document parses");
       case PRefusal(r): assert(false, 'the moved document is refused: ${r.render()}');
     }
+  }
+
+  // What the drag draws is what the release takes. Over every point of the
+  // artboard: a bar stands exactly when a drop would land, and the gap it
+  // stands in is the gap the resulting document put the part in. A preview
+  // read from a second point is a promise the outcome does not keep, which is
+  // what a part snapping back out of open canvas is.
+  static function previews() {
+    var rt = run();
+    var hs = hits(rt);
+    var before = kids(rt.app);
+    var id = before[0];
+    var rest = before.filter(function(k) return k != id);
+    var root = (rt.app.root.id : String);
+    var checked = 0;
+
+    var y = 0;
+    while (y < VH) {
+      var x = 0;
+      while (x < VW) {
+        var bar = Edit.landing(rt.app, id, x, y, hs);
+        var doc = Edit.drop(rt.app, id, x, y, hs);
+        assert((bar == null) == (doc == null),
+          'the bar and the drop disagree at $x,$y');
+        if (bar != null && (bar.id : String) == root) {
+          var at = kids(doc).indexOf(id);
+          var want = at > 0
+            ? box(hs, rest[at - 1]).y + box(hs, rest[at - 1]).h
+            : box(hs, rest[0]).y;
+          assert(bar.y + bar.h == want + 1,
+            'the bar stands in a different gap than the drop took at $x,$y');
+          checked++;
+        }
+        x += 8;
+      }
+      y += 8;
+    }
+    assert(checked > 0, "no point of the artboard drew a bar");
   }
 
   // The same rule reads a reparent: the innermost stack under the pointer
@@ -224,6 +266,30 @@ class TestEdit {
     assert(Edit.moved(100, 100, 100 + u, 100, u), "a unit across is a move");
     assert(Edit.moved(100, 100, 100, 100 - u, u), "a unit up is a move");
     assert(u > 1, "the threshold is the lattice, not a pixel");
+  }
+
+  // A released drag lands on the lattice. Every coordinate the gesture carries
+  // is the nearest unit multiple, so a part let go between two of them takes
+  // the nearer one and the same gesture run again puts it in the same place.
+  static function lattice() {
+    var u = Tok.unit();
+    assert(Edit.snap(0, u) == 0, "the origin is on the lattice");
+    assert(Edit.snap(u, u) == u, "a multiple is left where it stands");
+    for (v in 0...(u * 4)) {
+      var s = Edit.snap(v, u);
+      assert(s % u == 0, 'the released point $v is off the lattice at $s');
+      var d = v - s;
+      if (d < 0) d = -d;
+      assert(d * 2 <= u, 'the released point $v landed at $s, past the nearer multiple');
+      assert(Edit.snap(s, u) == s, 'the point $v does not reproduce: $s moves again');
+    }
+    // Between two multiples, either side of the midpoint, in both directions
+    // from the origin — the case a truncating quantiser gets wrong.
+    var mid = Std.int(u / 2);
+    assert(Edit.snap(u + mid - 1, u) == u, "just short of the midpoint takes the lower multiple");
+    assert(Edit.snap(u + mid + 1, u) == u * 2, "just past the midpoint takes the upper multiple");
+    assert(Edit.snap(-(u + mid + 1), u) == -(u * 2), "a leftward drag lands on the lattice too");
+    assert(Edit.snap(7, 0) == 7, "no lattice moves nothing");
   }
 
   // --- properties ----------------------------------------------------------
@@ -461,6 +527,78 @@ class TestEdit {
       "a leaf root has no parent to place beside");
   }
 
+  // What a drag between two nodes means. The IR carries no node-to-node edge:
+  // a part writes a value and a part reads one, so the value between them is
+  // the only thing the wire can carry. Four outcomes off one gesture — the
+  // edge, the refusal, the release on empty lattice, and the press that never
+  // moved — and none of them is judged here: the proposal is built and the
+  // kernel's own gate 2 decides.
+  static function wires() {
+    var rt = run();
+    var edges = rt.app.edges.length;
+
+    // The fixture's one text node already has a writer, so a free slot has to
+    // be placed before a legal wire has anywhere to land.
+    var seeded = Edit.place(rt.app, null, "lbl", NText(""));
+    assert(seeded != null, "a text places at the root");
+    var srt = switch Hist.Doc.morph(rt, seeded) {
+      case SOk(r): r;
+      case SRefusal(r): throw 'the seed refused: ${r.render()}';
+    }
+    var h = Hist.Doc.start(srt);
+
+    // 1. The wire. `inc` writes an int cell, `lbl` owns a free text slot, and
+    //    the grammar's own show-int is the one function that types the pair.
+    var w = Edit.wire(srt.app, "inc", "lbl");
+    assert(w != null, "a drag from a writer to a free slot proposes an edge");
+    assert(w.edges.length == edges + 1, "the proposal carries exactly one more edge");
+    var e = w.edges[w.edges.length - 1];
+    assert((e.dst : String) == "lbl", "the edge ends where the drag was released");
+    assert(switch e.src { case SCell(c): (c : String) == "count"; case _: false; },
+      "the edge starts at the value the dragged part writes");
+    switch Hist.Doc.morph(srt, w) {
+      case SOk(next):
+        assert(next.app.edges.length == edges + 1, "the wire became an edge");
+        var h2 = Hist.Doc.step(h, next, "wire");
+        assert(h2.versions.length == 1, "a wire is one version");
+      case SRefusal(r): assert(false, 'the legal wire refused: ${r.render()}');
+    }
+
+    // 2. The refusal. `cnt`'s text slot already has a writer, so the same
+    //    gesture onto it is unrepresentable — and it is gate 2 that says so.
+    var bad = Edit.wire(srt.app, "inc", "cnt");
+    assert(bad != null, "the illegal wire is proposed, not pre-judged");
+    switch Hist.Doc.morph(srt, bad) {
+      case SOk(_): assert(false, "a second writer for one slot became state");
+      case SRefusal(r):
+        assert(r.gate == G2Graph, 'the wire is refused at gate 2, got ${r.gate}');
+        assert(r.path != "", "the refusal names the path it pinched");
+    }
+    assert(srt.app.edges.length == edges, "a refused wire leaves the edge count");
+    assert(h.versions.length == 0, "a refused wire advances no version");
+
+    // A part that writes no value has nothing to send, and a node cannot wire
+    // to itself: neither is a refusal, because neither is a proposal.
+    assert(Edit.wire(srt.app, "cnt", "lbl") == null, "a part that writes nothing sends nothing");
+    assert(Edit.wire(srt.app, "inc", "inc") == null, "a node does not wire to itself");
+    assert(Edit.wire(srt.app, "inc", "gone") == null, "a node not in the tree is no end");
+
+    // 3. Released where no rect covers the point, there is no second node, so
+    //    no wire is proposed and the gesture falls to the move path — a
+    //    dangling edge has no representation to fall to.
+    var g = Project.graph(srt, null, VW, VH, Project.stub());
+    var out = 0;
+    for (hit in g.hits) if (hit.y + hit.h > out) out = hit.y + hit.h;
+    assert(Project.at(g.hits, VW - 1, out + 1) == null,
+      "empty lattice resolves to no node");
+
+    // 4. A press that never left its lattice cell is a selection: the same
+    //    threshold the move reads, so one gesture cannot be both.
+    var u = Tok.unit();
+    assert(!Edit.moved(40, 40, 40 + u - 1, 40, u), "a press inside the threshold stays a press");
+    assert(Edit.moved(40, 40, 40 + u, 40, u), "a press past the threshold is a drag");
+  }
+
   // The write seam gates: a document the grammar refuses never becomes state,
   // and the sentence that comes back is the kernel's own rather than one a
   // surface invented. Two nodes cannot share an id in one tree, and a document
@@ -475,6 +613,54 @@ class TestEdit {
         assert(r.render() != "", "the refusal carries a sentence");
         assert(r.path != "", "the refusal names the path it pinched");
     }
+  }
+
+  // A document states more than its tree: the clock cell it runs on and the
+  // expression a derived cell computes from. An edit rebuilds the document
+  // around a new root, and a rebuild that enumerates fields drops whatever it
+  // forgot to name — silently, because a defaulted field is legal. Every seat
+  // that rebuilds goes through Ir.withRoot, so every seat is checked here.
+  static function carries() {
+    var a: App = {
+      v: 0,
+      cells: [
+        {id: "t", ty: TInt, init: VInt(0)},
+        {id: "n", ty: TInt, init: VInt(2)},
+        {id: "twice", ty: TInt, from: XBin(BMul, XCell("n"), XLit(VInt(2)))}
+      ],
+      edges: [],
+      root: {id: "col", k: NStack(DV, Within, [
+        {id: "cnt", pos: "a0", k: NText("0")},
+        {id: "lbl", pos: "aG", k: NText("x")}
+      ])},
+      clock: "t"
+    };
+
+    function whole(got: Null<App>, at: String) {
+      if (got == null) { assert(false, '$at rebuilt nothing'); return; }
+      assert((got.clock : String) == "t", '$at keeps App.clock');
+      assert(got.cells.length == 3, '$at keeps the cells');
+      assert(got.cells[2].from != null, '$at keeps Cell.from');
+      assert(got.cells[1].init != null, '$at keeps Cell.init');
+    }
+
+    whole(Edit.prop(a, "cnt", "Text", "1"), "a kind row");
+    whole(Edit.prop(a, "col", "Axis", "Horizontal"), "a kind row on the root");
+    whole(Edit.prop(a, "col", "Pad", "page"), "a style row on the root");
+    whole(Edit.prop(a, "cnt", "Pad", "page"), "a style row on a child");
+    whole(Edit.place(a, null, "txt", NText("")), "a placement");
+    whole(Edit.remove(a, "lbl"), "a removal");
+
+    // The drop path rebuilds twice — once to lift the part out, once to put
+    // the receiving stack's children back.
+    var hs = hits(Eval.init(a));
+    var lb = box(hs, "lbl");
+    whole(Edit.drop(a, "cnt", lb.x + 1, lb.y + lb.h - 1, hs), "a drop");
+
+    // The rebuild is a copy: writing the result never reaches the source.
+    var got = Edit.prop(a, "cnt", "Text", "1");
+    got.cells[0].init = VInt(9);
+    assert(Type.enumEq(a.cells[0].init, VInt(0)), "the rebuilt cells are a copy");
   }
 
   static function stack(a: App, id: String): Bool {

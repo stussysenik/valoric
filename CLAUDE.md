@@ -89,6 +89,36 @@ argued as one.
 residue is exactly three things: the lexicon stays closed, `Emit` stays exhaustive
 without a default branch, and no kernel type ships beside the target that wanted it.
 
+## Parametric Law — every property is a named parameter (D127)
+
+**Nothing in a creation is a literal; everything is a parameter** — one row of
+`(name, type, domain, value)` on a node. A colour, a rect, a gap, a type step, a
+duration, a binding: same shape, same grain. **The visual state of an app is exactly
+the vector of those values**, and nothing else is state — which is why undo,
+hypertime (D32), morph, the code view and the served page are all reading one thing.
+
+- **Editing writes the parameter, never the pixels.** A drag, an arrow-key nudge, an
+  inspector field, a palette command and the code view are five instruments over the
+  same row. An instrument that writes anywhere else is a second source of truth
+  (D107) and is the defect, however good it looks.
+- **The domain is where the limits are felt.** A parameter's type carries its legal
+  range, so the cursor cannot reach an illegal value — the constraint arrives as
+  resistance under the hand, not as an error after the fact. Canon 1 at the grain of
+  one property, and the reason D105's totality holds mid-drag.
+- **Generation is translation, not authorship** (extends the Determinism Principle).
+  The proposer's entire job is intention → parameter values: names drawn from the
+  closed lexicon (D53), values inside declared domains, and the grammar decides. A
+  proposal naming a parameter that does not exist is refused by the same exhaustive
+  match that refuses an unknown node kind — there is no free text to hallucinate into.
+- **The lexicon is the interlingua.** Because parameter names come from one closed
+  ~100-word set, one tree translates to every target row, to the graph, to the code
+  view, and back from a sentence. That round trip *is* the product; a parameter only
+  one rendering understands has broken it.
+- **Parametric is not "configurable".** A theme exposes a fixed set of knobs; this
+  exposes the whole document at one grain, which is why a single archetype covers a
+  comic shop and a restaurant without a template per vertical (D109's refusal of the
+  archetype-as-theme, restated as a mechanism).
+
 ## Factory Priorities — autonomous operation, highest-leverage first
 
 The factory operates on its own. The 150k budget is the constraint. Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
@@ -263,8 +293,10 @@ intermediate both compiles and renders a frame.
 
 - **Keystroke/character-level fidelity: everything counts.** Every line, name, and token is justified or absent — no scaffolding, no placeholders, no "temporary" code, no steps beyond the minimum the outcome strictly requires.
 - **Chargeable from day one, no rewrites.** The revenue seams — user-owned ledger, sync, deploy — are designed into the first commit, never retrofitted. Nothing a paying user's data will depend on may be throwaway.
+- **The real thing as it is (user direction 2026-07-31).** What is on disk today *is* the product, judged as though a paying client is using it this afternoon — never a precursor to the real version, never a stage that gets replaced once things are serious. There is no prototype branch, no throwaway mode, no "we'll do it properly later": the later version is this one, improved in place. The test is a question asked of every unit before it opens — *if a client were on this today, would this be the thing I fixed?* A no means the unit is speculative and does not open. This is D44 (displayed = ready) pointed at the whole tree rather than at one surface, and it is why the tree is inspectable by an outsider at any commit.
 - Minimal ≠ small scope; it means the *right enough* steps: the fewest correct lines that fully solve the exact problem (Determinism Principle: specificity is law).
-- **MATLAB feel**: code grows in small, interactively verified increments — write a step, run it, inspect the state, then take the next; every structural claim checked in a test/REPL before it hardens. No accelerated risky decisions; deliberate beats fast.
+- **MATLAB feel — and it is precisely a Lisp image** (D125): code grows in small, interactively verified increments — write a step, run it, inspect the state, then take the next; every structural claim checked in a test/REPL before it hardens. No accelerated risky decisions; deliberate beats fast. The property borrowed from Common Lisp and Smalltalk is not syntax but **liveness**: a running system you modify in place, where program and representation are the same data. `state = fold(ledger)`, `haxe --interp` at ~0.1s, and D105's totality-of-preview are that image re-derived — so the loop is interactive from day one, never batch.
+- **Bootstrap is allowed, and it is the first move — not scope creep** (D125). The hard part is connection, and the thing you need to connect frequently does not exist yet; building it is the work, not a detour from it. This is D106 (instrument-first) generalised from devtools to capability: build the instrument you need, and it *is* the gate that proves the unit. The line that keeps this from licensing sprawl: the tool must be the thing the current unit's gate asserts on. A tool built beside a gate rather than as one is chrome, and pays D43's price.
 - **Cost-per-km (D43, hard rule)**: spend is fuel, progress is distance. Every unit of spend — tokens, dollars, minutes, energy — buys kilometres of verified product; the runway is fixed, so the lever is *lowering cost per km*, never burning faster. Every session, unit, and night-run is judged by km travelled per unit spent (a ledger/state query, D43's observability turned on ourselves); a cheaper route that arrives is always chosen over a faster burn that might. Olympiad stakes: every keystroke counts.
 - **Two-day startup (D54)**: the affordable window is ~two days of agent spend per push — once laws are locked, agents run and the product *is* the verified build-out at the wall. D44 keeps the cut clean (displayed = ready), so stopping at the wall yields a whole, smaller product — never a half-wired larger one. The wall never licenses skipping gates; it prices what gets attempted.
 - **Everything is a loadable (D55)**: except the barebones organs (kernel, ledger, grammar), capability ships as data through a registry — backends, solvers, archetypes, profiles, assets. Standard formats (.jpg/.png/.gif) embed as typed asset nodes referencing bytes; no parallel asset pipeline. The frame is a game engine: engine-grade optimization (D45) is table stakes.
@@ -300,8 +332,17 @@ Send the finished thought, not the road to it. Thinking happens before the reply
 - **Do not narrate what you are about to do and then do it.** Do it, then state the result.
 - Bullets and short paragraphs, one load-bearing conclusion each — never walls of prose. A number, a path, or a name beats an adjective.
 - Default ceiling is a short paragraph. Headings, tables and long lists only when the content is genuinely a set — not to look thorough.
-- No option menus, no closing offer. A question is one fork with the recommendation named.
 - **Answer first, act second**: the reply states what will be done; tool calls follow it, never precede it.
+
+**ELI19 (user direction 2026-07-31).** Peer-level plain language. Explain the mechanism, never the jargon that names it. A law is cited by what it does (`js == cpp` byte parity means the kernel that built the page can serve it), never by its number alone. If a sentence needs a glossary, it is the wrong sentence.
+
+**Push back on complexity (user direction 2026-07-31).** When the user proposes something that costs more than it buys, say so in one sentence, name the cheaper route, and keep going. The failure mode is agreeing with scope because it sounds ambitious. The three refusals to reach for by reflex: a new file when a seam exists, a new abstraction before a second caller, a subsystem before the thing it would serve is real. Complexity that is genuinely required is built without complaint — the pushback is against complexity that is *speculative*.
+
+**Speak from the user's seat (user direction 2026-07-31).** Describe every feature in the third person, as a person operating the interface: what they see, what they act on, what changes in response, and how fast it comes back. Internals are named only when the mechanism is the point. "The served page embeds the evaluator" is a subsystem note; "she clicks the price and it updates on screen in under a frame" is the feature. Every unit is a **control, a response, and a latency** — a description missing any of the three is describing plumbing, not a product, and that is the signal the unit has no user yet.
+
+The first-person seat belongs to the user of the product, and it is made of feedback: direction given, motion in response, state visibly changed. The voice stays neutral (Face Law), so the interface never speaks in first person — it answers by moving.
+
+**Every reply ends with the user's next move (user direction 2026-07-31).** The last line is one fork, stated as a choice the user can answer in a few words, with the recommendation named first. This supersedes "no closing offer": the closing fork is required, but it is exactly one fork — never a menu, never a survey, never an open "what do you think". A reply that leaves the user to invent the next instruction has made them do the PM work.
 
 ## Context Budget — 150k is the hard ceiling (user direction 2026-07-30)
 
@@ -322,6 +363,84 @@ A session that hits the wall mid-task loses the reasoning and leaves the tree in
 - **A NOTES.md handoff names the next task, its file, and any question it
   inherits.** "Next unit: task 4" with no pointer is not a handoff.
 - **Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts. The 150k budget is not a limitation — it is the discipline that forces surgical precision.
+
+## The Session Loss Function — one number, derived from disk (user direction 2026-07-31)
+
+D43 said spend buys kilometres. This is that stated as an arithmetic the factory
+computes about itself, because a metric that is not a query is a feeling.
+
+```
+L  =  (tokens × attempts) / units_landed_green      # lower is better
+```
+
+- **`units_landed_green`** is the denominator and it is the only term that may be
+  self-reported by nothing: a unit counts when its gate printed exit 0 this session
+  and its tasks.md box is ticked. A claimed pass is zero.
+- **`attempts`** is round-trips to correctness — how many times the unit was tried
+  before its gate went green. A first-attempt green is 1. This is the term the model
+  actually controls, and it is where intelligence shows up as a number instead of an
+  adjective.
+- **`tokens`** is the session's spend against the 150k ceiling.
+
+**Optimize the ratio, never a single term.** Burning fewer tokens by shipping nothing
+is `L = ∞`, not a win; so is a green gate reached on the fifth attempt. The three
+levers, in the order they pay: **fewer attempts** (read the spec until the
+implementation is obvious — a second attempt usually means the spec was underwritten,
+which is a defect in the spec, not in the try), **fewer tokens per attempt** (grep
+narrowly, delegate fan-out reads, filter gate output through `tail`), **larger correct
+units** (one unit that lands beats three that half-land, because the denominator counts
+whole units).
+
+**The premise this rests on, stated honestly so it is not mistaken for a boast.**
+Reasoning stochastically over strings makes an executor *faster* at proposing, not
+*more correct* — Rice's theorem does not care how fluent the proposer is (D121). The
+gates are what convert speed into correctness, which is why the denominator is
+gate-verified and why `L` is uncomputable in a tree without gates. An executor that
+optimizes `L` by weakening a gate has divided by a number it wrote itself; that is the
+one failure mode this metric creates, and it is forbidden by D93 (no self-grading).
+
+**Shortest correct path, fitted to what is already there** (user direction 2026-07-31:
+*"optimize for the shortest path taken, or correct to fix and fit whatever is at hand"*).
+`attempts` and `tokens` both fall when the route is shorter, so this is not a fifth term —
+it is how the ratio is actually moved. In order:
+
+1. **Fit before build.** The shortest path runs through code that already exists. Grep for
+   the seam before writing one — `Site.check(a, runtime)` already carried the SPA switch,
+   `Store.dir(root, c)` already keyed by creation id and dissolved a blocker that had been
+   parked three days. A new file is the longest path and needs a reason.
+2. **Repair in place over re-derive.** Correct the thing at hand; do not rebuild around it.
+   A wrong tick gets un-ticked with evidence, not worked around. A bad spec gets fixed in
+   the spec, never patched in code.
+3. **The shortest path is still the correct one.** Cutting a gate, a red-first proof, or a
+   record shortens nothing — it moves the cost to the session that finds the defect, at a
+   worse exchange rate. Short means fewer steps to green, never fewer proofs of green.
+
+**Recorded per session, or it does not exist** (D71): the `session.log` line for a unit
+carries `tokens=<n> attempts=<n> units=<n>`, and `status.sh` renders the trailing
+average. A number nobody can query is a claim (D69).
+
+### Report a unit the way a systems paper reports a run (user direction 2026-08-01)
+
+A unit's write-up is a results table, not a narration. The frontier-lab technical
+report is the register: state the objective, the change, the measured deltas, and the
+ablation that proves the change is load-bearing — then stop. Prose that does not
+carry a number is cut.
+
+- **Objective, dated, with a target.** Every session names what it is optimizing and
+  by when — not "improve the editor" but "sections buildable one ask at a time by
+  2026-08-05". An objective with no date is a preference.
+- **The delta is the deliverable.** `parity.txt 100 → 104`, `verify_canvas 28 PASS/0
+  FAIL`, `pan p99 0.6ms over 200 steps`, `TestShell 9644/0`. Before and after, or the
+  claim did not happen.
+- **The ablation is the red-first proof.** A result with no ablation is unfalsifiable:
+  delete the line that is supposed to matter, watch the gate go red naming the law,
+  put it back. That is the only evidence the change is what produced the number.
+- **Report the negative result.** A leg that could not be made to go red, a gate whose
+  text was the defect, a task that turned out already done — these are the highest-value
+  rows in the table and they go in the write-up, not into a silent fix.
+- **One table per unit, in `NOTES.md`, and the same numbers in `session.log`.** The
+  transcript is not a record. If the write-up cannot be read by someone who never saw
+  the session, the unit is not landed.
 
 ## Multi-Agent Tandem (user direction 2026-07-30)
 
@@ -431,6 +550,16 @@ to the agreement.
 - **No self-grading**: the executor never marks a visual gate passed, never
   promotes a decision, never widens its unit. Anything it cannot close files
   to `parked` by sitting (D69).
+- **A tick is a claim; grep the identifier before believing it** (D124, hard
+  rule). Before building on any `- [x]` you did not personally watch go green,
+  run the one-line grep for the identifier that task's **Gate:** line names —
+  `grep -c "<symbol>" <file>` returning `0` means the box is fiction, and the
+  correct first act is to un-tick it with the evidence inline, not to work
+  around it. This is D69's "a derived number is a claim" extended from the
+  board to hand-written boxes: `summon` 3.1/3.2 read as done for a full day
+  while `ui/Shell.hx` held zero `Golem` references, and two sessions of
+  dependent work would have compiled against an enum that does not exist.
+  The same rule binds *writing* a tick: tick only what you just saw print.
 
 ## The Garden (D95) — the record is the legendarium
 

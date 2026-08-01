@@ -33,19 +33,19 @@ every task here; the root gate runs once, at task 11.
       Test: `St.zoom` does not appear in `ui/`; page switch and return restores
       the camera; two cameras over one document serialize to identical bytes.
 
-- [ ] 4. `ui/Shell.hx` — the one mapping. `pick()`'s local `to()` is replaced by
+- [x] 4. `ui/Shell.hx` — the one mapping. `pick()`'s local `to()` is replaced by
       `Cam.scene`; the region-origin read is the single `getBoundingClientRect`
       call and it lives in `ui/Cam.hx`.
       Test: press at a part's drawn position under a non-zero pan returns that
       part's id; `getBoundingClientRect` appears exactly once in `ui/`.
 
-- [ ] 5. `ui/Project.hx` — `Project.extent(app, hits): { x, y, w, h }`, the union
+- [x] 5. `ui/Project.hx` — `Project.extent(app, hits): { x, y, w, h }`, the union
       of every part's box with the device frame's box, pure and target-portable.
       Test: extent of the golden document is byte-stable across interp/js/cpp;
       extent of an empty document is representably empty, not a zero box at the
       origin.
 
-- [ ] 6. `ui/Shell.hx` + `ui/Cam.hx` — the viewport acts in the one registry:
+- [x] 6. `ui/Shell.hx` + `ui/Cam.hx` — the viewport acts in the one registry:
       `Pan`, `Fit`, `100%`, `Zoom Selection`, with `⌘0`, `⇧1`, `⇧2`, and the
       strings added to `Shell.chrome`. `Fit` reads `Project.extent` and the page
       margin; `Pan` is a held gesture leaving no state on `St`.
@@ -53,7 +53,7 @@ every task here; the root gate runs once, at task 11.
       has*, including `Fit` on an empty document being inert; each act appears
       exactly once in the registry.
 
-- [ ] 7. `ui/Snap.hx` — the resolver. Three candidate sources (guide, sibling
+- [x] 7. `ui/Snap.hx` — the resolver. Three candidate sources (guide, sibling
       edge/center, lattice cell), precedence on ties, threshold `Tok.snap()` in
       **screen** pixels. Pure; the caller converts.
       Test: a candidate 5 screen px away is taken at `z = 250`, `1000` and `4000`;
@@ -68,7 +68,7 @@ every task here; the root gate runs once, at task 11.
       same target cell; `13` commits as `16` and the row redraws reading `16`;
       three nudges undo in three steps and one align act undoes in one.
 
-- [ ] 9. `ui/Shell.hx` — rulers and guides. 24px bands top and left, ticks at the
+- [x] 9. `ui/Shell.hx` — rulers and guides. 24px bands top and left, ticks at the
       lattice, labels in scene units at the stated density; drag from a ruler
       creates a guide, drag back removes it; `Guides` on `St`, one array per page,
       in scene coordinates; `Rulers` is one registry entry.
@@ -82,7 +82,7 @@ every task here; the root gate runs once, at task 11.
       one op and one undo step per act, inert on an empty selection.
       Test: every scenario under *Align and distribute are computed commands*.
 
-- [ ] 11. `ui/verify_canvas.sh` — the camera legs, then land it. The D44
+- [x] 11. `ui/verify_canvas.sh` — the camera legs, then land it. The D44
       acting-control leg extended to every control this change renders (asserting
       a changed camera or document, not a bound handler); the one-frame-per-camera
       -change assertion; the printed p99 over a 200-step scripted pan with a
@@ -91,6 +91,15 @@ every task here; the root gate runs once, at task 11.
       Then: paste the full gate output into NOTES.md, check these boxes, update
       `tasks/state.json`, append one `tasks/session.log` line. Run root
       `verify.sh` **once** and hand the served URL to the owner.
+      **Evidence (2026-07-31, batch 8 seat A, N4).** The legs landed and
+      printed: `pan: 24 moves, 0 rebuilds, one frame, 24px` · `viewport acts:
+      5, each moved the camera` · `pan p99 over 200 steps: 0.6 ms (within the
+      16 ms frame)` · `PASS: an injected 30ms pan frame is rejected`.
+      `bash ui/verify_canvas.sh` exit 0, 28 PASS / 0 FAIL / 14 NOT PROVEN.
+      **The landing clause is not this seat's**: `tasks/state.json`,
+      `tasks/session.log` and the root `verify.sh` run belong to PM/QA (the
+      batch 8 file split), and root `verify.sh` throws `Valoric.app` onto the
+      owner's screen. Task 12's live review is still open.
 
 - [ ] 12. **USER GATE — live review.** The owner drives the canvas: wheel-zoom,
       pinch, pan, `Fit`, `100%`, `Zoom Selection`, nudge, the numeric rows, a

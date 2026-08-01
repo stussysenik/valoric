@@ -1,6 +1,7 @@
 package ui.tests;
 
 import kernel.ir.Ir;
+import kernel.ir.Parse;
 import kernel.ir.Ser;
 import kernel.eval.Eval;
 import ui.Backend;
@@ -31,6 +32,8 @@ class TestProject {
     plain();
     logic();
     repeater();
+    extent();
+    motion();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -78,7 +81,7 @@ class TestProject {
     var outPlain = Project.project(run(), null, VW, VH, m);
     var plain = outPlain.frame;
     var outPicked = Project.project(run(), "inc", VW, VH, m);
-    var pickedOver = Project.overlay(run(), outPicked.hits, "inc", null, VW, VH, m);
+    var pickedOver = Project.overlay(run(), outPicked.hits, "inc", null, null, VW, VH, m);
     var picked = {w: VW, h: VH, cmds: outPicked.frame.cmds.concat(pickedOver.cmds)};
 
     // every command the selection added must be a grammar/ring command
@@ -319,5 +322,142 @@ class TestProject {
 
     var empty = Project.project(Eval.init(repeated([])), null, VW, VH, Project.stub());
     assert(empty.hits.length == 1, "empty repeater exposes only the repeater itself");
+  }
+
+  // What `Fit` frames. Integer arithmetic over the projection's own hits, so
+  // the value is the same on every target the projection is byte-stable on —
+  // and the empty case is a distinct value rather than a box at the origin,
+  // because a camera asked to frame a zero box zooms to the end of its range on
+  // nothing.
+  static function extent() {
+    var hits = Project.project(run(), null, VW, VH, Project.stub()).hits;
+    var e = Project.extent(hits, 390, 844);
+    assert(e != null, "the golden document has an extent");
+    // The frame is one of the boxes unioned, so the extent covers it whatever
+    // the parts do — a fit that frames the parts and clips the device is the
+    // defect this catches.
+    assert(e.x <= 0 && e.y <= 0, 'the extent starts at or before the frame origin, got ${e.x},${e.y}');
+    assert(e.x + e.w >= 390 && e.y + e.h >= 844,
+      'the extent covers the 390x844 frame, got ${e.w}x${e.h} at ${e.x},${e.y}');
+    for (h in hits) {
+      if (h.w <= 0 || h.h <= 0) continue;
+      assert(h.x >= e.x && h.y >= e.y && h.x + h.w <= e.x + e.w && h.y + h.h <= e.y + e.h,
+        'part ${(h.id : String)} (${h.x},${h.y} ${h.w}x${h.h}) is inside the extent');
+    }
+    // Same inputs, same value: the extent carries no state between calls.
+    var again = Project.extent(hits, 390, 844);
+    assert(again != null && again.x == e.x && again.y == e.y && again.w == e.w && again.h == e.h,
+      "the extent is a pure function of its inputs");
+
+    // Representably empty: no parts and no frame is nothing to frame.
+    assert(Project.extent([], 0, 0) == null, "an empty document has no extent");
+    assert(Project.extent([{id: cast "a", x: 8, y: 8, w: 0, h: 0}], 0, 0) == null,
+      "a part with no area is not an extent");
+    // A frame alone still is one.
+    var f = Project.extent([], 390, 844);
+    assert(f != null && f.x == 0 && f.y == 0 && f.w == 390 && f.h == 844,
+      "the device frame alone is the extent of a document with no parts");
+    // Negative coordinates are inside the union, not clamped to the origin.
+    var neg = Project.extent([{id: cast "a", x: -100, y: -40, w: 20, h: 10}], 390, 844);
+    assert(neg != null && neg.x == -100 && neg.y == -40 && neg.w == 490 && neg.h == 884,
+      'a part left of the frame widens the extent, got $neg');
+  }
+
+  // The clock document, through the kernel's own two gates like the golden
+  // one: `t` is the clock at 114, `ms` reads it, `count` is an unrelated int.
+  static function clocked(): App {
+    return switch Parse.parseApp(haxe.Resource.getString("clock")) {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the clock document refused: ${r.render()}';
+    }
+  }
+
+  static function retie(a: App, edges: Array<EdgeData>, clock: Null<CellId>): App {
+    return {v: a.v, cells: a.cells, edges: edges, root: a.root, clock: clock};
+  }
+
+  // Does the inspector call this part motion-carrying? Read the way the panel
+  // reads it — off the rows it would draw, never off the derivation under
+  // them, or the two-surfaces property would be asserting a value against
+  // itself. The row is `Clock`: `Motion` is the style algebra's duration axis
+  // and one word names one concept.
+  static function inspected(rt: Rt, n: Node): Bool {
+    for (r in Say.rows(rt, n)) if (r.name == "Clock") return true;
+    return false;
+  }
+
+  static function named(rt: Rt): Array<String> {
+    return [for (t in Project.tracks(rt)) (t.id : String)];
+  }
+
+  // Motion is the one-hop edge read: a part moves iff an edge sources one of
+  // its slots from the clock cell. The Timeline's rows and the inspector's
+  // motion rows are that one list, and the ruler's numbers are the clock
+  // cell's own value — not a scale drawn beside it.
+  static function motion() {
+    var a = clocked();
+    var rt = Eval.init(a);
+
+    // one edge, one row, named for the part it moves
+    var one = Project.tracks(rt);
+    assert(one.length == 1, 'one edge from the clock draws one row, got ${one.length}');
+    assert((one[0].id : String) == "ms", 'the row names the part the edge feeds, got ${(one[0].id : String)}');
+    assert(one[0].name == "Label", 'the row is named by what the part is, got ${one[0].name}');
+
+    // the ruler leads with the value in the cell, in its own unit
+    var r = Project.ruler(rt);
+    assert(r.length == 5, 'the ruler draws five marks, got ${r.length}');
+    assert(r[0] == "114 ms", 'the ruler leads with the clock value, got ${r[0]}');
+    var stepped = switch Eval.pulse(rt, [{cell: "t", val: VInt(500)}]) {
+      case SOk(next): next;
+      case SRefusal(x): { assert(false, "the clock refused a write: " + x.render()); rt; }
+    };
+    assert(Project.ruler(stepped)[0] == "500 ms",
+      'the ruler follows the cell, got ${Project.ruler(stepped)[0]}');
+    // and the marks after it are the value, not a scale that ignores it
+    assert(Project.ruler(stepped)[1] == "740 ms",
+      'the marks after the lead carry the value, got ${Project.ruler(stepped)[1]}');
+
+    // the edge removed: zero rows, ruler and its structure intact
+    var cut = Eval.init(retie(a, [], a.clock));
+    assert(Project.tracks(cut).length == 0, "removing the edge removes the row");
+    assert(!Project.moves(cut, "ms"), "the part is no longer motion-carrying");
+    var cr = Project.ruler(cut);
+    assert(cr.length == 5 && cr[0] == "114 ms", 'the ruler stands with the rows gone, got $cr');
+
+    // no clock named: no rows, and the ruler draws its marks carrying nothing
+    var none = Eval.init(retie(a, a.edges, null));
+    assert(Project.tracks(none).length == 0, "a document with no clock has no rows");
+    var nr = Project.ruler(none);
+    assert(nr.length == 5, 'the ruler keeps its structure with no clock, got ${nr.length}');
+    for (s in nr) assert(s == "", 'a clockless ruler carries no value, got "$s"');
+
+    // Two edges onto one part is still one row: the row is the part, not the
+    // binding, so a Timeline cannot double-count what the inspector counts once.
+    var two = Eval.init(retie(a, a.edges.concat([
+      ({src: SCell("t"), fn: FShowInt, dst: "ms", slot: SLabel} : EdgeData)]), a.clock));
+    assert(Project.tracks(two).length == 1, "two bindings onto one part draw one row");
+
+    // The two surfaces cannot disagree, over every document the clock, the
+    // unrelated cell and the two parts can generate: 3 edges, 8 subsets, both
+    // with and without the clock named.
+    var pool: Array<EdgeData> = [
+      {src: SCell("t"), fn: FShowInt, dst: "ms", slot: SText},
+      {src: SCell("t"), fn: FShowInt, dst: "inc", slot: SLabel},
+      {src: SCell("count"), fn: FShowInt, dst: "ms", slot: SText}
+    ];
+    var seen = 0;
+    for (bits in 0...8) for (c in [(a.clock : Null<CellId>), null]) {
+      var es: Array<EdgeData> = [for (i in 0...3) if (bits & (1 << i) != 0) pool[i]];
+      var g = Eval.init(retie(a, es, c));
+      var rows = named(g);
+      var panel = [for (n in Project.order(g.app)) if (inspected(g, n)) (n.id : String)];
+      assert(rows.join(",") == panel.join(","),
+        'the two surfaces disagree on [$bits/$c]: timeline $rows, inspector $panel');
+      // and the derivation is the edges, so a clockless document moves nothing
+      if (c == null) assert(rows.length == 0, 'no clock, no motion, got $rows');
+      seen += rows.length;
+    }
+    assert(seen > 0, "the generated documents cover a moving part");
   }
 }

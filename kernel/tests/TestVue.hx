@@ -127,7 +127,7 @@ class TestVue {
   // The registry is the only way in: the picker reads it, the gate reads it, and
   // this target is an entry in it and not a name written anywhere else.
   static function registered() {
-    var t = kernel.emit.Target.find("vue");
+    var t = kernel.emit.Registry.find("vue");
     assert(t != null, "the registry does not hold 'vue'");
     if (t != null) {
       assert(t.ext() == ".vue", 'vue emits ${t.ext()}');

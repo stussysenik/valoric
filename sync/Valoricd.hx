@@ -10,6 +10,7 @@ import sync.Http.Fail;
 import sync.Http.Req;
 import sync.Http.Res;
 import sync.Http.Route;
+import sync.Store.Proj;
 import sync.Wire;
 import kernel.golem.Provider.Reg;
 import kernel.golem.Wire.Wired;
@@ -54,10 +55,9 @@ class Valoricd {
       : "public hosting is user-gated: see openspec/changes/ship — binding 127.0.0.1 only";
   }
 
-  // Loopback only. Public hosting is user-gated (TLS, a domain, an account
-  // model, a bill), none of which this binary has, so a bind address that
-  // could accept a stranger is refused by name rather than served weakly.
-  public static var LOOPBACK = ["127.0.0.1", "localhost", "::1"];
+  // The origins the relay answers. A page served from any of these is this
+  // machine's own workbench; the bind law above is what keeps that true.
+  public static var ORIGINS = ["127.0.0.1", "localhost", "::1"];
 
   // The relay's upstream, built from the key. Injectable so every gate leg
   // runs against a recorded transcript; the default is the live socket, which
@@ -94,6 +94,10 @@ class Valoricd {
     var tokens = sys.FileSystem.exists("ds/tokens.json")
       ? sys.io.File.getContent("ds/tokens.json") : null;
 
+    // Read once and held nowhere else. A page byte, a document, a ledger event
+    // and a refusal are all written without it.
+    KEY = Sys.getEnv("GOLEM_KEY") ?? "";
+
     var server = new sys.net.Socket();
     server.bind(new sys.net.Host(host), port);
     server.listen(1);
@@ -112,7 +116,7 @@ class Valoricd {
   static function serve(client: sys.net.Socket, store: String, tokens: Null<String>) {
     var res = try {
       var req = Http.read(client.input, Http.CAP);
-      handle(store, tokens, req.method, req.path, req.query, req.body);
+      handle(store, tokens, req.method, req.path, req.query, req.body, req.heads);
     } catch (f: Fail) {
       f.res();
     } catch (e: Dynamic) {
@@ -125,15 +129,71 @@ class Valoricd {
 
   // The whole server. Every refusal a peer can receive is decided here.
   public static function handle(store: String, tokens: Null<String>, method: String,
-                                path: String, query: Map<String, String>, body: Bytes): Res {
+                                path: String, query: Map<String, String>, body: Bytes,
+                                ?heads: Map<String, String>): Res {
     return switch Http.route(method, path) {
       case null:     Http.notFound();
       case Offer:    offer(store, body);
       case Send:     send(store, body);
       case Pull(c):  pull(store, c, query.exists("have") ? query.get("have") : "");
       case Boundary: json(boundary());
+      case Projects: json(Proj.json(Store.list(store)));
       case Page(c):  page(store, tokens, c);
+      case Golem(pre): handleGolem(
+        new Req(method, path, query, heads == null ? new Map() : heads, body), pre, KEY, UP);
     };
+  }
+
+  // POST /v0/golem — the provider relay. The key lives in this process's
+  // environment, never in a served byte, so the face posts here with no
+  // Authorization header of its own. The request body crosses upstream
+  // untouched and the upstream's answer crosses back untouched: one protocol
+  // and one parser (kernel.golem.Golem.answer) on both sides of the relay.
+  public static function handleGolem(req: Req, pre: Bool, key: String,
+                                     up: String -> kernel.golem.Wire): Res {
+    var o = req.heads.get("origin");
+    if (o != null && !ours(o))
+      return new Res(403, Bytes.ofString('origin $o is not loopback'));
+    var allow = o == null ? [] : [
+      'Access-Control-Allow-Origin: $o',
+      "Access-Control-Allow-Headers: content-type",
+      "Access-Control-Allow-Methods: POST, OPTIONS"
+    ];
+    if (pre) return new Res(200, Bytes.alloc(0), null, allow);
+    if (key == "")
+      return said(fault("config", "GOLEM_KEY is unset in valoricd's environment"), allow);
+    var got: Null<Wired> = null;
+    up(key)(Reg.pinned(), req.body.toString(), r -> got = r);
+    return said(switch got {
+      case null:          fault("net", "the upstream answered nothing");
+      case WBody(b):      b;
+      case WFault(f, m):  fault(Wires.faultName(f), m);
+    }, allow);
+  }
+
+  // A relay failure wears the shape the provider's own errors wear, so one
+  // parser reads both sides. It is a declared fault channel, not a fabricated
+  // transcript: the message names what gave way.
+  static function fault(kind: String, msg: String): String {
+    return haxe.Json.stringify({error: {type: kind, message: msg}});
+  }
+
+  static function said(body: String, allow: Array<String>): Res {
+    return new Res(200, Bytes.ofString(body), "application/json", allow);
+  }
+
+  // scheme://host[:port] over an origin this machine serves. A courtesy fence,
+  // not auth: it stops a drive-by page from spending the allowance.
+  static function ours(o: String): Bool {
+    var k = o.indexOf("://");
+    if (k < 0) return false;
+    var h = o.substr(k + 3);
+    if (h.indexOf("/") >= 0) return false;
+    var c = h.lastIndexOf(":");
+    if (c > h.lastIndexOf("]")) h = h.substr(0, c);
+    if (StringTools.startsWith(h, "[") && StringTools.endsWith(h, "]"))
+      h = h.substr(1, h.length - 2);
+    return ORIGINS.indexOf(h) >= 0;
   }
 
   // POST /v0/offer — the frontier. `need` is the offered leaves this server
@@ -159,13 +219,12 @@ class Valoricd {
     var s = try sync.Send.of(Canonical.parse(body.toString()), "") catch (e: Dynamic)
       return new Res(400, Bytes.ofString(Std.string(e)));
     var ack = Store.append(store, s.c, s.packs);
-    if (s.head != null) {
-      var led = Store.dir(store, s.c);
-      if (Store.byId(Ledger.loadVersions(led + "/versions.jsonl")).exists(s.head))
-        Ledger.saveHead(led + "/HEAD", s.head);
-      else
+    // Through Store.setHead, which is the one writer of a stored ledger: a
+    // second path here could move a head the verified append never checked.
+    if (s.head != null)
+      try Store.setHead(store, s.c, s.head)
+      catch (_: String)
         ack.refused.push(new Refusal(s.head, "head: not stored; serving head unchanged"));
-    }
     return json(ack.json());
   }
 

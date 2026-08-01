@@ -51,7 +51,10 @@ echo "$OUT" | tail -1 | sed 's/^/        /'
 echo "--- a new provider is one branch ---"
 DUM="$WORK/dummy"
 rm -rf "$DUM" && mkdir -p "$DUM/kernel/golem"
-sed 's/^enum ProviderKind { Cerebras; }$/enum ProviderKind { Cerebras; Dummy; }/' \
+# The row list is not re-typed: Dummy is inserted before the closing brace, so
+# the overlay keeps working as providers are added instead of silently failing
+# to match and reading as a moved shape.
+sed 's/^\(enum ProviderKind {.*\)}$/\1 Dummy; }/' \
   kernel/golem/Provider.hx > "$DUM/kernel/golem/Provider.hx"
 if ! grep -q 'Dummy' "$DUM/kernel/golem/Provider.hx"; then
   say "the dummy overlay was not written — the enum's shape moved"
@@ -70,9 +73,12 @@ fi
 
 # 4 — No provider named by string outside the registry. The endpoint and the
 # pinned model id live in one file; anywhere else they are a special case.
+# Test directories are excluded on both sides of the tree: a suite asserts the
+# refusal paths verbatim (kernel/golem names them "golem/cerebras/..."), and
+# spelling the path it asserts is not configuring a provider.
 echo "--- the registry is the only place a provider is named ---"
-NAMED=$(grep -rniE 'cerebras' --include='*.hx' kernel ui sync ds tasks mac 2>/dev/null \
-        | grep -v 'kernel/golem/Provider.hx' | grep -v 'kernel/tests/' || true)
+NAMED=$(grep -rniE 'cerebras|groq' --include='*.hx' kernel ui sync ds tasks mac 2>/dev/null \
+        | grep -v 'kernel/golem/Provider.hx' | grep -v 'kernel/tests/' | grep -v 'ui/tests/' || true)
 if [ -z "$NAMED" ]; then
   ok "no .hx outside the registry names a provider"
 else
@@ -147,6 +153,41 @@ if haxe $CP --main tests.TestWire --js "$JS" >/dev/null 2>&1; then
   fi
 else
   say "the seam does not compile to js — the face's target cannot hold it"
+fi
+
+# 10 — The js build RUNS. Compiling proves a client could be built; it does not
+# prove the deferred driver reaches its continuation on the target that defers.
+# Node executes the same suite the interpreter ran, and the two outputs must be
+# the same bytes: one policy, two targets, no target-shaped branch inside it.
+echo "--- one policy, two targets ---"
+if [ ! -f "$JS" ]; then
+  say "no js build to run — the compile leg above did not produce one"
+elif command -v node >/dev/null 2>&1; then
+  haxe $CP --main tests.TestWire --interp > "$WORK/wire.interp.txt" 2>&1
+  IGOT=$?
+  node "$JS" > "$WORK/wire.node.txt" 2>&1
+  JGOT=$?
+  [ "$IGOT" = 0 ] || say "tests.TestWire exits $IGOT on the interpreter"
+  [ "$JGOT" = 0 ] && ok "tests.TestWire runs green under node — the driver defers on the face's target" \
+                  || { say "tests.TestWire exits $JGOT under node"; \
+                       tail -3 "$WORK/wire.node.txt" | sed 's/^/        /'; }
+  if diff -q "$WORK/wire.interp.txt" "$WORK/wire.node.txt" >/dev/null 2>&1; then
+    ok "the two targets print the same bytes"
+  else
+    say "the targets disagree:"
+    diff "$WORK/wire.interp.txt" "$WORK/wire.node.txt" | head -6 | sed 's/^/        /'
+  fi
+  # The same comparison must be able to fail, or the leg above proves nothing.
+  cp "$WORK/wire.node.txt" "$WORK/wire.spiked.txt"
+  printf 'zz-parity-spike\n' >> "$WORK/wire.spiked.txt"
+  if diff -q "$WORK/wire.interp.txt" "$WORK/wire.spiked.txt" >/dev/null 2>&1; then
+    say "a spiked output compared equal: the parity check cannot fail"
+  else
+    ok "a spiked output is caught — the parity check is not vacuous"
+  fi
+  rm -f "$WORK/wire.spiked.txt"
+else
+  echo "  NOT PROVEN  the js build is compiled but not run — node not available"
 fi
 
 echo

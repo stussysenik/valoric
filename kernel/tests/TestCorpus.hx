@@ -13,12 +13,17 @@ class TestCorpus {
     return switch name {
       case "menu": 3;
       case "feed": 2;
+      case "stock": 2;
       case _: 1;
     }
   }
 
   static function main() {
-    var docs = ["board", "feed", "menu", "todos", "gallery"];
+    // One home for the list, and it is the directory: `tests.Parity.corpus()`.
+    // This suite, `tests.Emitted` and the parity golden read the same call, so
+    // a document dropped into kernel/corpus/ is round-tripped, evaluated and
+    // page-counted here without a line moving.
+    var docs = Parity.corpus();
     var passed = 0;
     var failed = 0;
     var representable = 0;
@@ -53,11 +58,14 @@ class TestCorpus {
           Sys.println('$name: $pages page(s)');
           passed++;
         case PRefusal(r):
+          // A corpus document the grammar refuses is a failure of the document,
+          // not a pass with a note. Counting it green made the suite report 21/0
+          // over a refused file.
           Sys.println('RFD $name: ${r.render()}');
-          passed++;
+          failed++;
       }
     }
-    Sys.println('corpus: $representable/5 representable');
+    Sys.println('corpus: $representable/${docs.length} representable');
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) Sys.exit(1);
   }

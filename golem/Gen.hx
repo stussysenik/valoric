@@ -13,14 +13,9 @@ class Gen {
       Sys.println("usage: golem.Gen <prompt> [out.json]");
       Sys.exit(2);
     }
-    var k = Golem.key();
-    if (k == "") {
-      Sys.println("CEREBRAS_API_KEY is not set");
-      Sys.exit(2);
-    }
     var shot = Golem.shots(["kernel/corpus/todos.json", "kernel/corpus/tracker.json"]);
     var t0 = haxe.Timer.stamp();
-    var made = Golem.make(Golem.CEREBRAS, k, args[0], shot, s -> Sys.println('· $s'));
+    var made = Golem.made(args[0], shot, null, s -> Sys.println('· $s'));
     var took = Std.int((haxe.Timer.stamp() - t0) * 1000);
 
     switch made {

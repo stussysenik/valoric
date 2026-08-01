@@ -55,16 +55,27 @@ TLS, or billing; loopback is the complete deliverable.
       is knowingly large on a phone; shrinking it means a fluid space
       token, which reaches the workbench and D68, so it waits on a
       decision rather than being patched at the emitter.
-- [ ] 5b. Compile test proving `sync` builds against a kernel façade
+- [x] 5b. Compile test proving `sync` builds against a kernel façade
       exposing only `Ledger` and `renderPage` — the seam exists and is
       gated, the *no-reaching-past-it* proof does not.
-      **BLOCKED on a spec correction, NOT on code — see NOTES N8.** The
-      façade as written cannot compile: `Pack` carries ledger version/op/event
-      records and every wire byte flows through `Canonical`, so `Wire.hx` and
-      `Store.hx` name four kernel packages by law. The law worth gating is the
-      other half of the same sentence — no `sync` module names `kernel.ir` or
-      builds an `Rt`. Claude's pick (0.85) is a compile-time check over the
-      typed module graph; user decides.
+      Landed 2026-07-31: `sync/tests/seam/` is the façade, put last on the
+      classpath so Haxe searches it first (it prepends each `-cp`, which is the
+      opposite of the obvious reading and is why the first attempt passed
+      vacuously against the real kernel). It answers `kernel.eval` with a
+      `renderPage` and nothing else and `kernel.ir` with poison modules that
+      define no type of their own name; `Ledger`, `Canonical`, `Events` and
+      `Ops` stay real, because the wire records carry them by law (NOTES N8).
+      A reach past the seam is therefore a **compile error**, which catches
+      transitive reach a grep cannot see. Falsified twice by name and restored:
+      `kernel.ir.Ir.MAX_DEPTH` in a reachable body of `Store.dir` →
+      *Module kernel.ir.Ir does not define type MAX_DEPTH*; `renderPage` →
+      `renderView` → *Class<kernel.eval.Eval> has no field renderView*. Gate:
+      `sync/verify_ship.sh` leg `--- the seam ---`, both mains green, exit 0.
+      OPEN, and it is wording only: the requirement sentence still reads
+      "a kernel façade exposing only `Ledger` and `renderPage`", which N8
+      proved unbuildable as written. The teacher owes it one line — the
+      normative half ("no `sync` module imports `kernel.ir` or constructs an
+      `Rt`") is what this leg gates.
 - [x] 6. `sync/Valoricd.hx` — single hxcpp binary, `--listen`/`--store`,
       loopback refusal law, endpoints `POST /v0/offer`, `POST /v0/send`,
       `GET /v0/pull/<c>`, `GET /v0/boundary`, `GET /c/<c>`. Test:
@@ -129,8 +140,19 @@ TLS, or billing; loopback is the complete deliverable.
       pushes to an empty server, fetches the URL the push printed, and clones
       back into a third store byte-identically (`diff -r`). Eight mutations
       falsified by name, all red, all restored (NOTES N10).
-- [ ] 8. **Round-trip gate.** Write `sync/verify_ship.sh` and wire it into
-      root `verify.sh`: wire properties → need-set properties → idempotence
+- [x] 8. **Round-trip gate.** **CORRECTED 2026-07-31 (seat C): "write" is the
+      defect — `sync/verify_ship.sh` exists and is already wired into both `v`
+      (`ship)`) and root `verify.sh:117`.** The real work is to REPAIR it, and it
+      is currently **non-terminating**: the public-bind leg leaves
+      `Valoricd --listen 0.0.0.0:9099` listening instead of exiting non-zero, and
+      the file holds **two conflicting `--- round trip ---` blocks** using two
+      different `sync.Client` CLIs, one dead `else` branch reading an unset
+      `$OUT`, and two different valoricd build lines — the second drops
+      `--resource bin/kernel.js@kernelrt`, so the gate tests the static build
+      against the standing runtime contract. Collapse to one block, settle which
+      CLI is real from `sync/Client.hx`, pick the build line deliberately, and
+      make the bind leg unable to leave a daemon standing. See NOTES N11. The
+      legs it must end up proving: wire properties → need-set properties → idempotence
       byte-compare → sibling scenario → start `valoricd` on loopback → push
       golden ledger → clone to a fresh dir → byte-compare
       `events.jsonl`/`versions.jsonl`/`HEAD` → fetch the live URL, assert
@@ -138,3 +160,21 @@ TLS, or billing; loopback is the complete deliverable.
       lines (public hosting, auth/accounts, encryption at rest, multi-device
       concurrent push, payments). Run from a clean shell; paste the full
       gate output into NOTES.md.
+      Landed 2026-07-31: the two blocks are one, over the CLI `sync/Client.hx`
+      actually has (`push|clone --c --store --to`); the build line keeps
+      `--resource bin/kernel.js@kernelrt`, so the round trip serves the runtime
+      build. **The gate could not have run at all**: the merge that produced the
+      two blocks also textually unioned `Valoricd.hx`, `Store.hx` and `Http.hx`,
+      and `sync` did not compile — duplicate `LOOPBACK`, `Unmatched patterns:
+      Golem`, `Unknown identifier: pack` (NOTES N12). Repaired by keeping one
+      protocol and grafting the relay onto it. New legs: a port-in-use guard
+      (a stale daemon answering reads as a pass), a wait on the listener rather
+      than a sleep, per-file `cmp` of the three ledger files, idempotence by
+      hash before/after a re-push, boundary byte-stability across two starts,
+      and the 404 route count **derived from `Http.ROUTES`** rather than the
+      literal 5 that the relay route had already falsified. Two defects the
+      gate found: a re-push leg and the single-writer law, which is now real —
+      `Valoricd.send` and `Client.clone` write HEAD through `Store.setHead`,
+      so `Store.hx` is the only writer of a stored ledger. Gate:
+      `bash sync/verify_ship.sh` exit 0, ALL GATES PASSED, 25 PASS, zero FAIL —
+      wire 64/0, store 46/0, http 41/0, serve 46/0, client 24/0, golem 16/0.

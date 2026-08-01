@@ -22,13 +22,13 @@ class TestTarget {
     assert(stub.name() == "stub", "the stub does not answer its name");
     assert(stub.ext() == ".txt", "the stub does not answer its extension");
 
-    var reg = kernel.emit.Target.registry();
+    var reg = kernel.emit.Registry.registry();
 
     // By name: every registered target is findable by the name it states, and
     // nothing else is.
-    for (t in reg) assert(kernel.emit.Target.find(t.name()) == t, 'find lost ${t.name()}');
-    assert(kernel.emit.Target.find("stub") == null, "an unregistered target was found");
-    assert(kernel.emit.Target.find("") == null, "the empty name found a target");
+    for (t in reg) assert(kernel.emit.Registry.find(t.name()) == t, 'find lost ${t.name()}');
+    assert(kernel.emit.Registry.find("stub") == null, "an unregistered target was found");
+    assert(kernel.emit.Registry.find("") == null, "the empty name found a target");
 
     // Unique: two entries under one name would make find's answer depend on
     // declaration order, and the picker would offer the same word twice.
@@ -40,7 +40,7 @@ class TestTarget {
 
     // A copy: the registry is data the tree owns, not a handle a caller edits.
     reg.push(stub);
-    assert(kernel.emit.Target.registry().length == reg.length - 1, "registry() handed out its own array");
+    assert(kernel.emit.Registry.registry().length == reg.length - 1, "registry() handed out its own array");
 
     Sys.println('TestTarget: $passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);

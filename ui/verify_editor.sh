@@ -8,6 +8,11 @@ echo
 
 PASS=1
 
+# The page's self-test opens the menu and clock documents, so a bundle built
+# without them throws on Resource.getString. Both builds below write the same
+# bin/canvas.js the canvas gate reads; the resource set is stated once.
+RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu"
+
 echo "--- golem seam: single write path ---"
 # The editor and the golem share one mutation path: Ops.applyOp. Every
 # writer — Human, Golem, Import — submits Op values through this same
@@ -46,6 +51,45 @@ if [ -z "$UNEXP" ]; then
 else
   echo "FAIL: Ops.applyOp called outside the history seam:"
   echo "$UNEXP"
+  PASS=0
+fi
+echo
+
+echo "--- the panel's controls are drawn, never native ---"
+# A closed scale is a pick drawn on the token box like every other control. A
+# native `select` brings the host's own type, pad and arrow and shrinks below
+# its text in a flex row, so its box is the host's rather than its slot's —
+# D68 rule 1, and the defect that put `esktop` in the toolbar. No surface may
+# create one, and the harness that drives the panel must find a `button`: a
+# harness still reaching for a `select` measures nothing and reports a p95 over
+# the steps that happened to survive.
+MADE=$(grep -nE 'createSelectElement|createElement\("select"\)|el\("select"' ui/*.hx 2>/dev/null || true)
+if [ -z "$MADE" ]; then
+  echo "PASS: no surface creates a native select"
+else
+  echo "FAIL: a native select is created — its box is the host's, not its slot's:"
+  echo "$MADE"
+  PASS=0
+fi
+
+DRIVEN=$(grep -nE 'tagName[^=]*==[[:space:]]*"select"|SelectElement|OptionElement' ui/HarnessEdit.hx 2>/dev/null || true)
+if [ -z "$DRIVEN" ]; then
+  echo "PASS: the falsifier harness drives the drawn pick, not a native select"
+else
+  echo "FAIL: the falsifier harness reaches for a native select that no panel draws:"
+  echo "$DRIVEN"
+  PASS=0
+fi
+
+# The two legs above only see a `select` named. Delete the tag assertion
+# outright and both pass over a harness that would take any element the row
+# holds — a select among them. So the assertion is asserted: `field` names
+# `button`, or the legs above are measuring nothing.
+NAMED=$(grep -cE 'tagName[^=]*==[[:space:]]*"button"' ui/HarnessEdit.hx || true)
+if [ "$NAMED" -ge 1 ]; then
+  echo "PASS: the harness names the drawn pick's tag ($NAMED assertion)"
+else
+  echo "FAIL: ui/HarnessEdit.hx: field() asserts no tag — a select would answer"
   PASS=0
 fi
 echo
@@ -89,12 +133,16 @@ else
   PASS=0
 fi
 
-# One writer for the record, so a refusal cannot be told without being kept.
-REJ=$(grep -c 'Log.emit(Reject' ui/*.hx | grep -v ':0$' || true)
-if [ "$REJ" = "ui/Shell.hx:1" ]; then
-  echo "PASS: the reject record has one writer (Shell.say)"
+# The reject record's two writers are declared, so a refusal cannot be told
+# without being kept and a verdict cannot pretend to be one: say() records a
+# refused edit to the strip, drop() records the person's Reject verdict
+# (summon 5.1, p = golem/<provider>). A third writer is a bypass.
+REJ=$(grep -c 'Log.emit(Reject' ui/Shell.hx || true)
+if [ "$REJ" -eq 2 ]; then
+  echo "PASS: the reject record has its two declared writers (Shell.say, Shell.drop)"
 else
-  echo "FAIL: the reject record is written from more than the strip's own seam:"
+  echo "FAIL: the reject record is written from $REJ places; the two declared are"
+  echo "      Shell.say (a refused edit) and Shell.drop (the golem verdict):"
   echo "$REJ"
   PASS=0
 fi
@@ -130,12 +178,8 @@ else
   mkdir -p bin
   # The harness build stands in for the page, so the release bundle is restored
   # on the way out however this leg ends.
-  rest() { haxe --resource ds/tokens.json@tokens \
-    --resource kernel/tests/golden/counter.json@counter \
-    --main ui.Main --js bin/canvas.js >/dev/null 2>&1; }
-  if haxe --resource ds/tokens.json@tokens \
-      --resource kernel/tests/golden/counter.json@counter \
-      --main ui.Main --js bin/canvas.js -D editharness >/dev/null 2>&1; then
+  rest() { haxe $RES --main ui.Main --js bin/canvas.js >/dev/null 2>&1; }
+  if haxe $RES --main ui.Main --js bin/canvas.js -D editharness >/dev/null 2>&1; then
     : > "$FLOG"
     python3 -m http.server "$FPORT" > "$FLOG" 2>&1 &
     FSRV=$!
@@ -175,11 +219,15 @@ echo "=== NOT PROVEN gates ==="
 echo "NOT PROVEN: a live golem provider (Cerebras, network IO) — Repair.hx"
 echo "            tryProposal and readModel are typed and tested (kernel gate"
 echo "            24/0), but no provider module exists (golem proposal, OQ1)."
-echo "NOT PROVEN: the refused drop's sentence on screen — the served verdict"
-echo "            drives the refusal through a field, where a scripted change"
-echo "            event reaches the same seam; the drop path's refusal is"
-echo "            proven by its source shape only, because the harness's own"
-echo "            drops are legal ones and none was observed refusing."
+echo "NOT PROVEN: the refused drop's sentence on screen — the harness's refusal"
+echo "            steps are real drops nothing can hold, and their frames are"
+echo "            timed, but the falsifier reads latency, not bytes; the strip"
+echo "            text itself is the served bid verdict's and the hush selftest's."
+echo "NOT PROVEN: the refusal step's sentence bytes — falsifier #5's refusal is"
+echo "            the one gesture a hand can still make (a drop nothing can"
+echo "            hold, released over open frame), and the strip sentence is"
+echo "            what marks the frame the step is timed on, but the harness"
+echo "            measures latency, never the text it was told."
 echo "NOT PROVEN: multi-touch gestures — the pointer model is single-touch;"
 echo "            two-finger pan/zoom is not implemented."
 echo "NOT PROVEN: text-projection round-trip — the document has no text view;"

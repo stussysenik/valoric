@@ -23,6 +23,17 @@ if [ -f tasks/Readme.hx ]; then
   echo
 fi
 
+# Body lint — the four registers in DOCS/VALORIC.mdx, linted like code:
+# register uniqueness, append-only records, authored numerals, roadmap words,
+# link resolution, orphaned records, demo freshness and reachability, and the
+# evidence fold (capability status derived from gate evidence, and the
+# stale-scale shape the 2026-07-29 board bug left behind).
+if [ -f DOCS/lint.sh ]; then
+  echo "=== Body Lint ==="
+  (cd "$(dirname "$0")" && sh DOCS/lint.sh) || PASS=0
+  echo
+fi
+
 # Face subsystem gate
 if [ -f ds/verify_ds.sh ]; then
   echo "=== Face Gate ==="

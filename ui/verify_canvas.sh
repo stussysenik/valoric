@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock"
+RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu"
 PORT="${CANVAS_PORT:-8117}"
 REVIEW="${REVIEW_PORT:-8011}"
 GOLDEN="ui/tests/golden/frame.txt"
@@ -66,6 +66,20 @@ else
     PASS=0
   fi
 fi
+
+# Chrome marks state with a role; a creation wears a tone. The Paint sum keeps
+# the two vocabularies apart by type, so the neutrality law is a grep for the
+# six toned constructors in chrome source. Comments may name a tone — the
+# exclusion is the one ds/lint.sh's mode-pack check uses at the file grain.
+echo "--- chrome neutrality (ui/ names no toned paint) ---"
+TONED=$(grep -rnE '\bP(Ink|Paper|Blue|Amber|Green|Red)\b' ui --include='*.hx' | grep -vE '^[^:]+:[0-9]+: *//' || true)
+if [ -z "$TONED" ]; then
+  echo "PASS: every paint named in ui/ is a PRole — the chrome is achromatic"
+else
+  echo "FAIL: ui/ names a toned paint; chrome marks state with a role, a creation wears a tone"
+  echo "$TONED"
+  PASS=0
+fi
 echo
 
 echo "--- negative compile ---"
@@ -80,16 +94,21 @@ run_test "history"      "ui.tests.TestHist"
 run_test "edit"         "ui.tests.TestEdit"
 run_test "corpus"       "ui.tests.TestLog"
 run_test "camera"       "ui.tests.TestCam"
+run_test "snap"         "ui.tests.TestSnap"
 run_test "clock"        "ui.tests.TestClock"
 run_test "stack"        "ui.tests.TestStack"
+run_test "bid"          "ui.tests.TestBid"
 
 # The no-stack law: history is the version DAG, so the workbench holds no
 # collection of undo entries and no second copy of the runtime to roll back to.
 # The ledger's own storage (Hist.versions, Hist.ops) is the exemption, and it
 # is named here so a new one cannot arrive unnamed.
+# The words are the undo concept, never the bare word "stack": "stack" names
+# the emit-target registry (stacks(), st.stack) in this codebase, a different
+# concept that has nothing to do with undo history.
 echo "--- history is the ledger, not a stack ---"
-CODE=$(grep -nE 'stack|undos|redos|snapshots|Array<Rt>|Array<Snapshot>' ui/*.hx | grep -vE '^[^:]+:[0-9]+: *//' || true)
-STACK=$(echo "$CODE" | grep -vE 'NStack|"stack"' | grep -E '.' || true)
+CODE=$(grep -nE 'undos|redos|snapshots|undoStack|redoStack|snapshotStack|Array<Rt>|Array<Snapshot>|Array<Undo>|Array<Redo>' ui/*.hx | grep -vE '^[^:]+:[0-9]+: *//' || true)
+STACK=$(echo "$CODE" | grep -E '.' || true)
 LEDG=$(grep -cE 'Array<Op>|Array<Version>' ui/Hist.hx || true)
 OTHER=$(grep -lE 'Array<Op>|Array<Version>' ui/*.hx | grep -v 'ui/Hist.hx' || true)
 if [ -z "$STACK" ] && [ -z "$OTHER" ] && [ "$LEDG" -ge 2 ]; then
@@ -113,6 +132,23 @@ if [ "$OWN" -eq 0 ] && [ "$ONE" -eq 1 ] && [ "$BOUND" -eq 2 ] && [ "$PIC" -eq 0 
   echo "PASS: one press handler serves both canvases; the graph is no longer a picture"
 else
   echo "FAIL: canvas handlers own=$OWN shared=$ONE bound=$BOUND role-img=$PIC"
+  PASS=0
+fi
+echo
+
+# One mapping between client pixels and the scene. The region origin is read in
+# exactly one place, inside Cam, so a hit, an overlay and a ruler cannot disagree
+# about where the scene starts. A second reader is a second mapping the moment
+# the camera gains a pan term, and it already has one.
+echo "--- one region-origin read ---"
+RECT=$(grep -c 'getBoundingClientRect' ui/*.hx ui/tests/*.hx | grep -v ':0$' || true)
+CAMR=$(grep -c 'getBoundingClientRect' ui/Cam.hx || true)
+TOTL=$(grep -o 'getBoundingClientRect' ui/*.hx ui/tests/*.hx | wc -l | tr -d ' ')
+if [ "$TOTL" -eq 1 ] && [ "$CAMR" -eq 1 ]; then
+  echo "PASS: getBoundingClientRect appears exactly once, inside ui/Cam.hx"
+else
+  echo "FAIL: $TOTL region reads, $CAMR of them in Cam.hx"
+  echo "$RECT"
   PASS=0
 fi
 echo
@@ -179,16 +215,9 @@ TMP=$(mktemp -d)
 cp -R ui "$TMP/ui"
 ln -s "$PWD/kernel" "$TMP/kernel"
 ln -s "$PWD/ds" "$TMP/ds"
-python3 - "$TMP/ui/Backend.hx" <<'PY'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-s = s.replace("enum BackendKind { BkCanvas2d; }",
-              "enum BackendKind { BkCanvas2d; BkDummy; }")
-s = s.replace("      case BkCanvas2d: canvas2d(mount);",
-              "      case BkCanvas2d: canvas2d(mount);\n      case BkDummy: canvas2d(mount);")
-open(p, "w").write(s)
-PY
+sed -i '' -e 's/enum BackendKind { BkCanvas2d; }/enum BackendKind { BkCanvas2d; BkDummy; }/' \
+  -e '/^      case BkCanvas2d: canvas2d(mount);$/a\
+      case BkDummy: canvas2d(mount);' "$TMP/ui/Backend.hx"
 if (cd "$TMP" && haxe $RES --main ui.Main --js /dev/null >/dev/null 2>&1); then
   # and Shell.hx / Project.hx must be byte-identical to the ones in the repo
   if diff -q ui/Shell.hx "$TMP/ui/Shell.hx" >/dev/null && diff -q ui/Project.hx "$TMP/ui/Project.hx" >/dev/null; then
@@ -202,6 +231,105 @@ else
   PASS=0
 fi
 rm -rf "$TMP"
+echo
+
+# clock
+#
+# A run writes the clock cell and nothing else. `ui.tests.TestClock` asserts
+# that above; this proves the assertion can fail, by reverting the advance to
+# the every-TInt behaviour it replaced inside a throwaway copy of the tree. No
+# residue in the repo. The kernel half of this capability — the two gate-2
+# refusals, the fixture byte-identity and the no-timer grep — is gated where it
+# lives, in kernel/verify_ircore.sh, and is not restated here: a list written
+# twice is a list that drifts.
+echo "--- clock: only the clock moves (falsified) ---"
+TMP=$(mktemp -d)
+cp -R ui "$TMP/ui"
+ln -s "$PWD/kernel" "$TMP/kernel"
+ln -s "$PWD/ds" "$TMP/ds"
+sed -i '' -e 's|return Eval.pulse(r, \[{cell: id, val: VInt(cur + ms)}\]);|var ds = [{cell: id, val: VInt(cur + ms)}]; for (c in r.app.cells) if (c.id != id) switch Eval.cellVal(r, c.id) { case VInt(n): ds.push({cell: c.id, val: VInt(n + ms)}); case _: {} }; return Eval.pulse(r, ds);|' "$TMP/ui/Shell.hx"
+RED="$PWD/bin/clock_red.txt"
+if ! grep -q 'for (c in r.app.cells) if (c.id != id)' "$TMP/ui/Shell.hx"; then
+  echo "FAIL: the advance seam moved — the every-TInt revert did not apply"
+  PASS=0
+elif (cd "$TMP" && haxe $RES --main ui.tests.TestClock --interp > "$RED" 2>&1); then
+  echo "FAIL: an advance that writes every TInt cell passed the clock test"
+  PASS=0
+elif grep -q 'a run moved "count"' "$RED"; then
+  echo "PASS: the every-TInt revert is rejected, naming the cell that moved"
+else
+  echo "FAIL: the revert failed without naming the cell a run must not move"
+  head -5 "$RED"
+  PASS=0
+fi
+rm -rf "$TMP"
+echo
+
+# The same document walked through the same recorded deltas on all three
+# targets. The kernel that builds the page is the kernel that serves it, so a
+# clock whose bytes drift between eval, node and C++ is a page that cannot be
+# replayed — the same law kernel/verify_ircore.sh holds over serialization,
+# here held over a run. `ui.tests.TestClock` prints without Sys for exactly
+# this reason.
+echo "--- clock: three-target replay ---"
+if haxe $RES --main ui.tests.TestClock --cpp bin/clock_cpp >/dev/null 2>&1; then
+  ./bin/clock_cpp/TestClock > bin/clock_cpp.txt 2>&1
+  haxe $RES --main ui.tests.TestClock --interp > bin/clock_interp.txt 2>&1
+  if diff -q bin/clock_interp.txt bin/clock_cpp.txt >/dev/null; then
+    echo "PASS: cpp is byte-identical to interp over the recorded delta sequence"
+  else
+    echo "FAIL: the clock replay drifts between cpp and interp"
+    diff bin/clock_interp.txt bin/clock_cpp.txt | head -10
+    PASS=0
+  fi
+  if command -v node >/dev/null 2>&1; then
+    if haxe $RES --main ui.tests.TestClock --js bin/clock.js >/dev/null 2>&1; then
+      node bin/clock.js > bin/clock_js.txt 2>&1
+      if diff -q bin/clock_cpp.txt bin/clock_js.txt >/dev/null; then
+        echo "PASS: js is byte-identical to cpp (12-delta replay, canonical state)"
+      else
+        echo "FAIL: the clock replay drifts between js and cpp"
+        diff bin/clock_cpp.txt bin/clock_js.txt | head -10
+        PASS=0
+      fi
+    else
+      echo "FAIL: ui.tests.TestClock does not build on js"
+      PASS=0
+    fi
+  else
+    echo "NOT PROVEN: js clock replay — node not available"
+  fi
+else
+  echo "FAIL: ui.tests.TestClock does not build on cpp"
+  PASS=0
+fi
+echo
+
+# sect
+#
+# The golem loop's three phases, by their controls. The idle phase's controls
+# are the registry rows the acting walk drives; the waiting phase renders a
+# value and no control; the holding phase's two controls stand in the strip,
+# outside the acting walk's region, bound to the same `run` seam the rows go
+# through. Every control the page raises is a `ctl cmd` button carrying a
+# dispatch to the seam — the strip's pair to run(), the popover's rows to
+# their acts — so the count below is the whole set, and a control that
+# rendered with nothing behind it would be a button the set does not name.
+echo "--- sect: every phase's control dispatches to the seam ---"
+STRIP=$(grep -c 'for (n in \["Accept", "Reject"\]) {' ui/Shell.hx || true)
+RUNB=$(grep -c 'b.onclick = function(e) { e.stopPropagation(); run(n); };' ui/Shell.hx || true)
+CTLS=$(grep -c 'el("button", "ctl cmd")' ui/Shell.hx || true)
+ACTB=$(grep -c 'b.onclick = function(_) grab();' ui/Shell.hx || true)
+COPYB=$(grep -c 'b.onclick = function(_) copy();' ui/Shell.hx || true)
+if [ "$STRIP" -eq 1 ] && [ "$RUNB" -eq 1 ] && [ "$CTLS" -eq 3 ] && [ "$ACTB" -eq 1 ] && [ "$COPYB" -eq 1 ]; then
+  echo "PASS: the strip raises the holding phase's pair (Accept, Reject), each bound"
+  echo "      to run(); the waiting phase renders a value, no control; and the"
+  echo "      popover's two rows dispatch to their acts"
+else
+  echo "FAIL: a control exists without its dispatch to the seam"
+  echo "  strip loop: $STRIP  run-bound: $RUNB  ctl cmd buttons: $CTLS  acts: $ACTB/$COPYB"
+  PASS=0
+fi
 echo
 
 echo "--- page build ---"
@@ -235,18 +363,107 @@ if [ -n "$CHROME" ]; then
   sleep 1
 
   load() {
-    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=4000 \
+    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget="${2:-4000}" \
       --window-size=1280,800 --dump-dom "http://localhost:$PORT/ui/index.html?selftest" \
       > "$1" 2>/dev/null || true
   }
 
   load bin/dom.html
-  if haxe --run ui.tests.Audit bin/dom.html; then
+  if haxe --run ui.tests.Audit bin/dom.html && haxe --run ui.tests.Audit fr bin/dom.html; then
     echo "PASS: first render inside the bound, six regions, self-test verdicts clean,"
     echo "      four states per control class, every chrome control focusable"
   else
     echo "FAIL: the served page did not meet the bound / the DOM audit"
     PASS=0
+  fi
+
+  # D68 rule 1: a box is sized by its slot, never by what stands in it. No
+  # interp test can see a DOM box, so the toolbar's geometry is read off the
+  # served page — every `.top` child rendered at exactly its content width,
+  # neither squeezed nor stretched by a neighbour, and no two of them
+  # intersecting. The measuring script is generated here rather than shipped
+  # in ui/index.html: the page under test carries no instrument of its own.
+  # A control that must flex is a declared exemption, added to this leg.
+  cat > bin/ov_probe.js <<'PROBE'
+<script>
+addEventListener("load", function(){ setTimeout(ovMeasure, 400); });
+function ovMeasure(){
+  var out = document.createElement("pre"); out.id = "ov";
+  var bar = document.querySelector(".top");
+  if (!bar) { out.textContent = "OVERLAP none: no .top region"; document.body.appendChild(out); return; }
+  function nm(e){ var c = (e.getAttribute("class")||"").split(" ").filter(Boolean).join("."); return e.tagName.toLowerCase() + (c ? "."+c : ""); }
+  var ks = [];
+  for (var i=0;i<bar.children.length;i++){ var r = bar.children[i].getBoundingClientRect(); if (r.width>0 && r.height>0) ks.push(bar.children[i]); }
+  var host = document.createElement("div");
+  // visibility:hidden still lays out, so the host measures without an
+  // off-lattice offset the token lint would refuse.
+  host.style.cssText = "position:absolute;visibility:hidden;top:0;display:flex;align-items:center;";
+  document.body.appendChild(host);
+  var lines = [], bad = [];
+  ks.forEach(function(e){
+    var r = e.getBoundingClientRect();
+    var c = e.cloneNode(true);
+    c.style.flex = "none"; c.style.width = "max-content"; c.style.marginLeft = "0"; c.style.marginRight = "0";
+    host.appendChild(c);
+    var iw = c.getBoundingClientRect().width;
+    lines.push(nm(e)+" x="+r.x.toFixed(1)+" w="+r.width.toFixed(1)+" fit="+iw.toFixed(1));
+    if (r.width + 0.5 < iw) bad.push("SHRUNK "+nm(e)+" w="+r.width.toFixed(1)+" under fit "+iw.toFixed(1));
+    if (r.width - 0.5 > iw) bad.push("STRETCHED "+nm(e)+" w="+r.width.toFixed(1)+" over fit "+iw.toFixed(1));
+  });
+  host.remove();
+  for (var i=0;i<ks.length;i++) for (var j=i+1;j<ks.length;j++){
+    var a=ks[i].getBoundingClientRect(), b=ks[j].getBoundingClientRect();
+    if (a.left < b.right-0.5 && b.left < a.right-0.5 && a.top < b.bottom-0.5 && b.top < a.bottom-0.5)
+      bad.push("INTERSECT "+nm(ks[i])+" x "+nm(ks[j]));
+  }
+  out.textContent = "OVERLAP n="+ks.length+"\n"+lines.join("\n")+"\n"+(bad.length ? bad.join("\n") : "OVERLAP ok");
+  document.body.appendChild(out);
+}
+</script>
+PROBE
+  cat ui/index.html bin/ov_probe.js > bin/ov.html
+
+  ov_read() {
+    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=6000 \
+      --window-size=1440,900 --dump-dom "http://localhost:$PORT/bin/$1" 2>/dev/null \
+      | tr -d '\r' | sed -n '/<pre id="ov">/,/<\/pre>/p' \
+      | sed -e 's|.*<pre id="ov">||' -e 's|</pre>.*||'
+  }
+
+  echo "--- toolbar geometry at 1440 (no shrink, no stretch, no overlap) ---"
+  ov_read ov.html > bin/ov.txt
+  OVN=$(sed -n 's/^OVERLAP n=\([0-9]*\)$/\1/p' bin/ov.txt)
+  if [ "${OVN:-0}" -ge 8 ] && grep -q '^OVERLAP ok$' bin/ov.txt; then
+    echo "PASS: $OVN toolbar controls, each at its content width, none intersecting"
+  else
+    echo "FAIL: a toolbar control does not hold its slot (n=${OVN:-0})"
+    grep -E '^(SHRUNK|STRETCHED|INTERSECT|OVERLAP none)' bin/ov.txt | head -6
+    PASS=0
+  fi
+
+  # The measure is real: a control that lets its neighbours size it must be
+  # rejected by this same leg. The bundle's one `flex: none` is reverted to
+  # `auto` in a throwaway copy of the artifact — no rebuild, no residue. The
+  # revert is asserted to have applied, so an emit change cannot turn this
+  # ablation into a no-op that passes.
+  echo "--- the toolbar geometry measure can fail ---"
+  sed 's|style.flex = "none"|style.flex = "auto"|' bin/canvas.js > bin/canvas_ov.js
+  if cmp -s bin/canvas.js bin/canvas_ov.js; then
+    echo "FAIL: the flex-none revert did not apply — the ablation is decorative"
+    PASS=0
+  else
+    sed 's|\.\./bin/canvas\.js|../bin/canvas_ov.js|' bin/ov.html > bin/ov_red.html
+    ov_read ov_red.html > bin/ov_red.txt
+    if grep -q '^OVERLAP ok$' bin/ov_red.txt; then
+      echo "FAIL: a control stretched by its neighbours passed the geometry measure"
+      PASS=0
+    elif grep -q '^STRETCHED select' bin/ov_red.txt; then
+      echo "PASS: $(grep -m1 '^STRETCHED' bin/ov_red.txt) is rejected"
+    else
+      echo "FAIL: the revert failed without naming the stretched control"
+      head -3 bin/ov_red.txt
+      PASS=0
+    fi
   fi
 
   # The four-state walk is real: a fixture missing one state must be rejected
@@ -263,11 +480,13 @@ if [ -n "$CHROME" ]; then
   fi
 
   # The bound is real: a build that spends 150ms before its first frame must
-  # be rejected by this same gate.
+  # be rejected by this same gate. The timing is read from the page's own
+  # first-render value (the `fr` mode), never from the structure audit, which
+  # has nothing to say about milliseconds.
   echo "--- the 100ms bound can fail ---"
   if haxe $RES --main ui.Main --js bin/canvas.js -D slowrender >/dev/null 2>&1; then
     load bin/dom_slow.html
-    if haxe --run ui.tests.Audit bin/dom_slow.html >/dev/null 2>&1; then
+    if haxe --run ui.tests.Audit fr bin/dom_slow.html >/dev/null 2>&1; then
       echo "FAIL: a 150ms first render passed the 100ms gate"
       PASS=0
     else
@@ -276,7 +495,304 @@ if [ -n "$CHROME" ]; then
   else
     echo "NOT PROVEN: slowrender build unavailable"
   fi
+
+  # The frame bound on a pan is real too: a build whose frames spend 30ms must
+  # be rejected by this same gate. Read from the page's own p99 over 200
+  # scripted steps (the `pan` mode), never from the structure audit, which has
+  # nothing to say about milliseconds.
+  echo "--- the pan frame bound can fail ---"
+  if haxe $RES --main ui.Main --js bin/canvas.js -D slowpan >/dev/null 2>&1; then
+    load bin/dom_slowpan.html 20000
+    if haxe --run ui.tests.Audit pan bin/dom_slowpan.html >/dev/null 2>&1; then
+      echo "FAIL: a 30ms pan frame passed the frame bound"
+      PASS=0
+    else
+      echo "PASS: an injected 30ms pan frame is rejected"
+    fi
+  else
+    echo "NOT PROVEN: slowpan build unavailable"
+  fi
   clean
+
+  # The acting-control gate. Carrying a handler is not the claim: every control
+  # is driven and asserted to have *changed the surface* — the workspace and the
+  # status strip, which is where a document change and a session change both
+  # come out. The list is read from the page's own registry at runtime
+  # (`window.vlr.menu()`, which is `Shell.menu(st.bid)`), never typed here: a
+  # name written twice is a name that drifts, and a hardcoded list goes red the
+  # moment the registry it copies is renamed.
+  #
+  # Two passes. A row inert from the opening state is driven again after the
+  # whole registry has acted, because a row like Redo has nothing to do to an
+  # untouched ledger and that is not a dead control. What survives both passes
+  # is inert by construction, and those rows are the golden — a new one is a
+  # red naming it.
+  #
+  # A rendered control that is not a registry row must change the surface when
+  # clicked, or it is chrome with no command bound and is named as dead.
+  echo "--- acting controls (registry-derived, driven, surface compared) ---"
+  DRIVER=$(cat <<'JS'
+<script>
+(function () {
+  var out = [], names = [], inert = [], list = [], i = 0, pass = 1, waits = 0;
+  function snap() {
+    var wb = document.getElementById("wb");
+    if (wb == null) return "";
+    // The camera's own rendering is not a row's act: the zoom value, the
+    // canvas's size and transform and the ruler's tick numbers are written by
+    // the page's own frame loop, so whichever row's settle window catches that
+    // frame would read a change it did not make. A style attribute cannot be
+    // stripped from the DOM for this — innerHTML re-serializes the CSSOM the
+    // moment a property is set — so the camera's markup is canonicalized away
+    // in the string: the canvas and the ruler bands are named without their
+    // attributes, the tick numbers are removed. The rows that move the camera
+    // stand in the still set by the walk's own settling rule, so the surface
+    // the walk compares is the structure, never the camera's picture of it.
+    var s = wb.innerHTML;
+    s = s.replace(/<span class="zv"[^>]*>[^<]*<\/span>/g, "");
+    s = s.replace(/<canvas [^>]*>/g, "<canvas>");
+    s = s.replace(/<div class="rul [hv]"[^>]*>/g, '<div class="rul">');
+    s = s.replace(/<span class="tk"[^>]*>[^<]*<\/span>/g, "");
+    return s;
+  }
+  // The palette and the popover hang from the toolbar, inside the workspace's
+  // own box, so their open/close is chrome whose lifetime is the page's build
+  // lifecycle — a row that happens to trigger a rebuild would remove another
+  // row's chrome and read as that row's act. The row that raised them is the
+  // one that is judged by them; every later row reads the page without them.
+  function chrome() {
+    var wb = document.getElementById("wb");
+    if (wb == null) return;
+    var ov = wb.querySelectorAll(".pal, .pop");
+    for (var k = 0; k < ov.length; k++) ov[k].remove();
+  }
+  // The settle between an act and its reading. A chained requestAnimationFrame
+  // is the right instrument and does not work here: under a virtual time budget
+  // the compositor services the page's own loop but not a frame requested from
+  // inside a frame callback, so an rAF-chained walk stops on its first row. A
+  // timer advances with virtual time, so the walk runs; what it cannot see is
+  // the repaint the page's own loop owes, which is why the camera acts sit in
+  // the golden's still set rather than in the acting set.
+  function frame(fn) { setTimeout(fn, 50); }
+  // The report node is written from the first step, not at the end: a walk that
+  // dies mid-list must leave the row it died on in the dump. It sits outside
+  // the two regions `snap` reads, so it never enters its own comparison.
+  function say(l) {
+    out.push(l);
+    var pre = document.getElementById("walk");
+    if (pre == null) {
+      pre = document.createElement("pre");
+      pre.id = "walk";
+      document.body.appendChild(pre);
+    }
+    pre.textContent = out.join("\n");
+  }
+  function begin() {
+    if (!window.vlr) {
+      if (++waits > 200) return say("NOSEAM window.vlr never appeared");
+      return setTimeout(begin, 30);
+    }
+    var m = JSON.parse(window.vlr.menu());
+    for (var a = 0; a < m.length; a++)
+      for (var b = 0; b < m[a].items.length; b++) names.push(m[a].items[b].name);
+    say("ROWS " + names.length);
+    list = names; step();
+  }
+  function step() {
+    if (i >= list.length) { turn(); return; }
+    var n = list[i], was = snap(), threw = null;
+    try { window.vlr.run(n); } catch (e) { threw = String((e && e.message) || e); }
+    frame(function () {
+      if (threw !== null) say("THREW " + n + " :: " + threw);
+      else if (snap() !== was) { if (pass === 2) say("LATE " + n); }
+      else if (pass === 1) inert.push(n);
+      else say("INERT " + n);
+      chrome();
+      i++; step();
+    });
+  }
+  function turn() {
+    if (pass === 1) { pass = 2; i = 0; list = inert; step(); return; }
+    clicks();
+  }
+  // Every control the page draws that is not a registry row. It has to change
+  // the surface when pressed; a row of the registry was already driven above.
+  function clicks() {
+    var seen = {}, labels = [];
+    for (var k = 0; k < names.length; k++) seen[names[k]] = 1;
+    var els = document.querySelectorAll("#wb button[aria-label], #wb select[aria-label]");
+    for (var j = 0; j < els.length; j++) {
+      var l = els[j].getAttribute("aria-label");
+      if (!seen[l]) { seen[l] = 1; labels.push(l); }
+    }
+    say("DRAWN " + labels.length);
+    press(labels, 0);
+  }
+  function press(labels, j) {
+    if (j >= labels.length) return done();
+    var el = document.querySelector('#wb button[aria-label="' + labels[j] + '"], #wb select[aria-label="' + labels[j] + '"]');
+    if (el == null) { say("GONE " + labels[j]); return press(labels, j + 1); }
+    var was = snap();
+    try { el.click(); } catch (e) { say("THREW " + labels[j] + " :: " + e); }
+    frame(function () {
+      if (snap() === was) say("DEAD " + labels[j]);
+      press(labels, j + 1);
+    });
+  }
+  function done() { say("END"); }
+  say("BOOT");
+  begin();
+})();
+</script>
+JS
+)
+  cp ui/index.html bin/act.html
+  printf '%s\n' "$DRIVER" >> bin/act.html
+  # Red-first: a dead control planted in the generated page only. ui/Shell.hx is
+  # never touched by this gate — the plant proves the leg can fail without
+  # editing the file it judges.
+  if [ -n "$ACT_PLANT" ]; then
+    printf '%s\n' '<script>setInterval(function(){var t=document.querySelector("#wb .top");if(t&&!t.querySelector("[aria-label=Plant]")){var b=document.createElement("button");b.className="ctl cmd";b.setAttribute("aria-label","Plant");t.appendChild(b);}},20);</script>' >> bin/act.html
+  fi
+
+  # The walk runs twice and the two still sets are intersected. A control that
+  # is still in one run and acting in the next is telling the gate about the
+  # order it was driven in, not about itself; a control with nothing behind it
+  # is still in every run and survives the intersection. Asserting on one run
+  # makes the golden a coin toss, which is a gate reporting its own noise.
+  for R in 1 2; do
+    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=40000 \
+      --window-size=1280,800 --dump-dom "http://localhost:$PORT/bin/act.html" \
+      > bin/act_dom$R.html 2>/dev/null || true
+    # The walk is read out of the DOM it wrote. A run that died mid-walk carries
+    # no END line and is refused below.
+    sed -n '/<pre id="walk">/,/<\/pre>/p' bin/act_dom$R.html \
+      | sed 's/.*<pre id="walk">//; s|</pre>.*||' | tr -d '\r' > bin/act_walk$R.txt
+    grep '^INERT \|^DEAD ' bin/act_walk$R.txt | sort > bin/act_still$R.txt || true
+  done
+  cp bin/act_dom2.html bin/act_dom.html
+  cp bin/act_walk2.txt bin/act_walk.txt
+  if ! grep -q '^END$' bin/act_walk1.txt || ! grep -q '^END$' bin/act_walk.txt; then
+    echo "FAIL: the control walk never finished — no verdict to read"
+    head -5 bin/act_walk.txt
+    PASS=0
+  else
+    ROWS=$(grep '^ROWS ' bin/act_walk.txt | awk '{print $2}')
+    DRAWN=$(grep '^DRAWN ' bin/act_walk.txt | awk '{print $2}')
+    THREW=$(grep -c '^THREW ' bin/act_walk.txt || true)
+    if [ "$THREW" -gt 0 ]; then
+      echo "FAIL: a registry row is on the table with no act:"
+      grep '^THREW ' bin/act_walk.txt
+      PASS=0
+    fi
+    # The inert rows and the dead controls are the golden. Everything else in
+    # the walk is a name, and names move; these two sets are the claim.
+    comm -12 bin/act_still1.txt bin/act_still2.txt > bin/act_still.txt
+    if diff -u ui/tests/golden/act.txt bin/act_still.txt > bin/act_diff.txt; then
+      echo "PASS: $ROWS registry rows driven and $DRAWN drawn controls pressed;"
+      echo "      every one changed the surface except the recorded still set"
+      echo "      ($(wc -l < bin/act_still.txt | tr -d ' ') rows, ui/tests/golden/act.txt)"
+    else
+      echo "FAIL: a control changed nothing that the golden does not already name"
+      cat bin/act_diff.txt
+      PASS=0
+    fi
+  fi
+  echo "NOT PROVEN: the repaint a camera act owes — the walk settles on a timer,"
+  echo "            and a frame requested from inside a frame callback is not"
+  echo "            serviced under a virtual time budget. Those rows stand in the"
+  echo "            still set with their reason, not in the acting set."
+  echo "NOT PROVEN: multi-touch — the walk carries one pointer and calls click()."
+  echo "NOT PROVEN: non-Chromium engines — one headless build drives this walk."
+  echo "NOT PROVEN: whether a control that acted acted *rightly* — the walk reads"
+  echo "            that the surface moved, never that it moved well. Face is the"
+  echo "            owner's live review."
+  echo
+
+  # sect: the holding phase, served. The acting walk drives the rows the idle
+  # phase offers; the strip's pair is driven by the in-page bid verdict, which
+  # presses both real buttons and reads what the ledger did. The witness can
+  # die — a planted dead Accept, on a copy of the bundle, no rebuild — and the
+  # verdict must fall, named by its law.
+  echo "--- sect: the holding phase's verdict can die (dead Accept, served) ---"
+  sed 's|^\t\t\tui_Shell.run(n);$|void 0;|' bin/canvas.js > bin/canvas_sectred.js
+  if cmp -s bin/canvas.js bin/canvas_sectred.js; then
+    echo "FAIL: the dead-Accept plant did not apply — the ablation is decorative"
+    PASS=0
+  else
+    sed 's|\.\./bin/canvas\.js|../bin/canvas_sectred.js|' ui/index.html > bin/sect_red.html
+    "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
+      --virtual-time-budget=30000 --dump-dom "http://localhost:$PORT/bin/sect_red.html?selftest" \
+      > bin/sect_red_dom.html 2>/dev/null || true
+    if haxe --run ui.tests.Audit bin/sect_red_dom.html > bin/sect_red_audit.txt 2>&1; then
+      echo "FAIL: a dead Accept passed the bid verdict"
+      PASS=0
+    elif grep -q 'did not prove: a candidate stands beside Accept and Reject' bin/sect_red_audit.txt; then
+      echo "PASS: the planted dead Accept is rejected, naming the bid law"
+    else
+      echo "FAIL: the dead Accept was rejected without naming the bid law"
+      head -3 bin/sect_red_audit.txt
+      PASS=0
+    fi
+  fi
+
+  # A document of one section renders a frame and serves. The page opens the
+  # ledger slot — the same path a person's saved work takes — so the gate
+  # primes that slot with the section's own bytes, served as the page would
+  # store them. The frame renders the section, the structure panel lists its
+  # parts by their ids, the status count agrees with the panel's walk, and
+  # the strip holds no sentence: no refusal, no wait, no proposal.
+  echo "--- sect: a document of one section renders a frame and serves ---"
+  {
+    printf '%s\n' '<script type="application/json" id="sectdoc">'
+    cat kernel/corpus/sect/hero.json
+    printf '%s\n' '</script>'
+    printf '%s\n' '<script>localStorage.setItem("vlr.doc", document.getElementById("sectdoc").textContent);</script>'
+  } > bin/sect_prime.html
+  awk 'NR==FNR { prime = prime $0 ORS; next } /<script src="\.\.\/bin\/canvas\.js"><\/script>/ { printf "%s", prime } { print }' \
+    bin/sect_prime.html ui/index.html > bin/sect_serve.html
+  "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
+    --virtual-time-budget=8000 --dump-dom "http://localhost:$PORT/bin/sect_serve.html" \
+    > bin/sect_serve_dom.html 2>/dev/null || true
+  NODE=$(grep -o 'class="ctl node"' bin/sect_serve_dom.html | wc -l | tr -d ' ')
+  CNT=$(grep -o '<b id="cnt">[0-9]*</b>' bin/sect_serve_dom.html | grep -o '[0-9]*' || true)
+  IDS=0
+  for id in hero head lede mark; do
+    [ "$(grep -o "data-id=\"$id\"" bin/sect_serve_dom.html | wc -l | tr -d ' ')" -eq 1 ] || IDS=1
+  done
+  if grep -q '<span id="note"></span>' bin/sect_serve_dom.html \
+     && [ "$(grep -c 'class="cvwrap"' bin/sect_serve_dom.html)" -ge 1 ] \
+     && [ "$(grep -c 'class="device-frame"' bin/sect_serve_dom.html)" -ge 1 ] \
+     && [ "$NODE" -eq 4 ] && [ "$CNT" = "$NODE" ] && [ "$IDS" -eq 0 ]; then
+    echo "PASS: hero.json opens from the ledger slot into a rendered frame —"
+    echo "      $CNT parts in the structure panel, the count in agreement, and"
+    echo "      the strip holds no sentence"
+  else
+    echo "FAIL: a one-section document did not render and serve (strip/cvwrap/parts/count)"
+    PASS=0
+  fi
+
+  # The serve leg can fail: bytes the kernel refuses must not render. The
+  # refusal stands where the frame would, on the page primed with truncated
+  # section bytes — the corpus file itself is never touched.
+  echo "--- sect: a refused section does not render (truncated, served) ---"
+  {
+    printf '%s\n' '<script type="application/json" id="sectdoc">'
+    head -c 60 kernel/corpus/sect/hero.json
+    printf '%s\n' '</script>'
+    printf '%s\n' '<script>localStorage.setItem("vlr.doc", document.getElementById("sectdoc").textContent);</script>'
+  } > bin/sect_prime_red.html
+  awk 'NR==FNR { prime = prime $0 ORS; next } /<script src="\.\.\/bin\/canvas\.js"><\/script>/ { printf "%s", prime } { print }' \
+    bin/sect_prime_red.html ui/index.html > bin/sect_refused.html
+  "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
+    --virtual-time-budget=8000 --dump-dom "http://localhost:$PORT/bin/sect_refused.html" \
+    > bin/sect_refused_dom.html 2>/dev/null || true
+  if grep -q 'refused before it could be drawn' bin/sect_refused_dom.html; then
+    echo "PASS: the truncated section is refused, naming the kernel's sentence"
+  else
+    echo "FAIL: a refused section did not stand refused (sentence missing or frame shown)"
+    PASS=0
+  fi
 
   kill $SRV 2>/dev/null || true
   wait $SRV 2>/dev/null || true
@@ -310,6 +826,21 @@ echo "            BkCanvas2d is its only implementation."
 echo "NOT PROVEN: first render under a slow disk or a large document (measured on"
 echo "            the golden counter, one machine; the headless profile is fresh,"
 echo "            so each measurement is a cold first visit)."
+echo "NOT PROVEN: the geometry of every region but the toolbar — the box measure"
+echo "            reads .top's children at one width (1440); the panels, the rail"
+echo "            and the status strip are unmeasured."
+echo "NOT PROVEN: the toolbar's geometry at any other viewport — one width is"
+echo "            measured, so a break that only appears narrow is unseen."
+echo "NOT PROVEN: multi-touch pinch — the headless load carries one pointer, so the"
+echo "            two-finger zoom is driven live by hand."
+echo "NOT PROVEN: trackpad momentum — the scripted pan dispatches discrete moves; the"
+echo "            inertia a trackpad adds after the fingers lift is the owner's to feel."
+echo "NOT PROVEN: non-Chromium engines — the camera is measured on one headless"
+echo "            Chromium; WebKit and Gecko are unmeasured."
+echo "NOT PROVEN: whether the viewport reads as the target class — the camera's numbers"
+echo "            are gated, its feel is the owner's live review (task 12)."
+echo "NOT PROVEN: frame-exact clock replay — the advance is proven over a recorded"
+echo "            delta sequence, not against a browser's real rAF cadence."
 echo "NOT PROVEN: pointer selection under a real font stack — hit regions are golden"
 echo "            tested against the stub ruler, not the browser's text metrics."
 echo

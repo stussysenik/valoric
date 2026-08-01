@@ -203,12 +203,7 @@ class Eval {
 
   // Cell ids referenced by an expression, for tracking derived cell dependencies
   static function exprCellIds(x: Expr): Array<CellId> {
-    return switch x {
-      case XLit(_) | XField(_): [];
-      case XCell(c): [c];
-      case XBin(_, l, r): exprCellIds(l).concat(exprCellIds(r));
-      case XFn(_, of): exprCellIds(of);
-    }
+    return [for (c in Ir.exprCells(x)) (c : CellId)];
   }
 
   // Topological order of derived cells: Kahn's algorithm over the dependency
@@ -487,6 +482,111 @@ class Eval {
     return rt;
   }
 
+  // The runtime folded back into a document: one IR→IR morphism, so a rendering
+  // walks a document and never a runtime. `state = fold(ledger)` applied one turn
+  // further — the evaluator holds the state, so the fold lives here and no target
+  // is ever handed an Rt.
+  //
+  // What the answer carries: every slot resolved (a repeated row's own field,
+  // then the language pack `txt`, then the value the evaluated document holds), a
+  // repeater expanded into its rows with each row's key scoping the ids it
+  // renders, a router holding only the screen that stands, and no edges — every
+  // slot one fed is already a string. `txt` keys the authored node id, because
+  // that is the id the author wrote and the pack was written against.
+  //
+  // Cells survive with their current value as `init` and no `from`: they render
+  // nothing, but the walk reads the element type of an appended list off them,
+  // and a document that emits its own controls has to be able to say one.
+  public static function fold(rt: Rt, txt: Map<String, String>): App {
+    var cells = [for (c in rt.app.cells) ({
+      id: c.id, ty: c.ty, from: null,
+      init: cellVal(rt, c.id) == null ? Ir.zero(c.ty) : cellVal(rt, c.id)
+    } : Cell)];
+    var root: Node = {
+      id: rt.app.root.id,
+      k: foldKind(rt, rt.app.root.k, rt.app.root.id, txt, null),
+      style: Ir.copyStyle(rt.app.root.style)
+    };
+    return Ir.app(rt.app.v, cells, [], root, null);
+  }
+
+  static function foldKind(rt: Rt, k: NodeKind, id: NodeId, txt: Map<String, String>,
+      item: Null<Val>): NodeKind {
+    return switch k {
+      case NText(_): NText(said(rt, id, SText, txt, item));
+      case NButton(_, act): NButton(said(rt, id, SLabel, txt, item), act);
+      case NInput(cell, placeholder): NInput(cell, placeholder);
+      case NImg(src, alt): NImg(src, txt.exists(id) ? txt.get(id) : alt);
+      case NStack(dir, gap, kids): NStack(dir, gap, foldKids(rt, kids, txt, item));
+      case NGrid(cols, gap, kids): NGrid(cols, gap, foldKids(rt, kids, txt, item));
+      // Every row's kids in row order, under the box a repeater already draws.
+      // An id is unique in the document, so a row scopes every node standing
+      // under it, not only the one the repeater names.
+      case NEach(src, kids): {
+        var tmpl = sortKids(kids);
+        var rows: Array<ChildEntry> = [];
+        for (row in listOf(rt, src))
+          for (e in tmpl) rows.push(foldKid(rt, e, txt, row, rows.length));
+        NStack(DV, Within, rows);
+      }
+      // At most one screen stands; the rest are absent from the answer rather
+      // than hidden by style. A router naming no screen keeps an empty kid list,
+      // which a rendering draws as nothing.
+      case NScreen(at, kids): {
+        var only = shownKid(rt, at, kids);
+        NScreen(at, only == null ? [] : [foldKid(rt, only, txt, item, 0)]);
+      }
+    }
+  }
+
+  static function foldKids(rt: Rt, kids: Array<ChildEntry>, txt: Map<String, String>,
+      item: Null<Val>): Array<ChildEntry> {
+    var sorted = sortKids(kids);
+    return [for (i in 0...sorted.length) foldKid(rt, sorted[i], txt, item, i)];
+  }
+
+  // `pos` is re-issued as the index the fold placed the child at, zero-padded so
+  // the string sort every rendering does is the order written here. A repeater's
+  // rows would otherwise carry the template's own pos once per row, and equal
+  // sort keys have no stated tie-break.
+  static function foldKid(rt: Rt, e: ChildEntry, txt: Map<String, String>,
+      item: Null<Val>, at: Int): ChildEntry {
+    return ({
+      id: item == null ? e.id : scopedId(e.id, item),
+      pos: StringTools.lpad(Std.string(at), "0", 8),
+      k: foldKind(rt, e.k, e.id, txt, item),
+      style: Ir.copyStyle(e.style)
+    } : ChildEntry);
+  }
+
+  static function sortKids(kids: Array<ChildEntry>): Array<ChildEntry> {
+    var sorted = kids.copy();
+    sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+    return sorted;
+  }
+
+  static function scopedId(id: NodeId, item: Val): NodeId {
+    return switch Ir.resolve(item, [PField("key")]) {
+      case VStr(k): Ir.scopeId(id, k);
+      case _: id;
+    }
+  }
+
+  static function listOf(rt: Rt, src: CellId): Array<Val> {
+    return switch rt.cells.get(src) { case VList(_, its): its; case _: []; };
+  }
+
+  // The string a slot shows. A repeated row reads its field first — the pack keys
+  // the authored node, and a row's text is data, not chrome.
+  static function said(rt: Rt, id: NodeId, slot: Slot, txt: Map<String, String>,
+      item: Null<Val>): String {
+    var live = fieldSlot(rt, id, slot, item);
+    if (live != null) return live;
+    if (txt.exists(id)) return txt.get(id);
+    var held = rt.slots.get(seat(id, slot));
+    return held == null ? "" : held;
+  }
+
   // The view is a projection: same Rt, same bytes, on every target.
   public static function renderView(rt: Rt): String {
     return Canonical.serialize(view(rt, rt.app.root));
@@ -561,6 +661,7 @@ class Eval {
   static function keyOf(item: Val): String {
     return switch Ir.resolve(item, [PField("key")]) { case VStr(k): k; case _: "?"; };
   }
+
 
   public static function fieldSlot(rt: Rt, id: NodeId, slot: Slot, item: Null<Val>): Null<String> {
     if (item == null) return null;

@@ -77,6 +77,8 @@ class TestParse {
     derivedWrites();
     cycles();
     totality();
+    range();
+    predicateTypes();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -695,6 +697,33 @@ class TestParse {
     assert(got.join(",") == "c,a,b", 'authored order survives, got ${got.join(",")}');
   }
 
+  // The two range node kinds: a styled document holding both survives the
+  // canonical serializer byte for byte, an image without a description is
+  // refused path-qualified, and the column count stays inside its enum.
+  static function range() {
+    var img: ChildEntry = {
+      id: "shot", pos: "a0", k: NImg("/w/signal.jpg", "Signal, identity system"),
+      style: {radius: Some(RaL), measure: Some(MeText)}
+    };
+    var app: App = {
+      v: 0, cells: [], edges: [],
+      root: {id: "work", k: NGrid(C3, Between, [img]),
+             style: {border: Some({w: SkThick, p: PInk(Ik100)}), align: Some(AlCenter)}}
+    };
+    var bytes = Ser.serializeApp(app);
+    var back = accepts(bytes, "a styled grid of images");
+    assert(Ser.serializeApp(back) == bytes, 'a styled img/grid round-trips byte-exact, got ${Ser.serializeApp(back)}');
+    assert(bytes.indexOf('"k":"img"') > 0 && bytes.indexOf('"k":"grid"') > 0,
+      "both range kinds write their own word");
+
+    refuses(StringTools.replace(bytes, '"alt":"Signal, identity system"', '"alt":""'), G2Graph,
+      'root.kids[0].alt: image "shot" has no alt; an image carries a description',
+      "an image without a description");
+    refuses(StringTools.replace(bytes, '"cols":"3"', '"cols":"5"'), G1Shape,
+      'root.cols: unknown column count "5"; grids take 2, 3, 4, 6',
+      "a column count off the enum");
+  }
+
   static function elem(t: Ty): Ty {
     return switch t {
       case TList(of): of;
@@ -842,7 +871,7 @@ class TestParse {
       root: {id: "t", k: NText("x")}
     });
     refuses(selfBytes, G2Graph,
-      'cells[0].from: cell "d" would form a cycle',
+      'cells[0].from: cell "d" would form a cycle: d -> d',
       "self-cycle refused");
 
     // Three-cell cycle: a -> b -> c -> a
@@ -857,7 +886,7 @@ class TestParse {
       root: {id: "t", k: NText("x")}
     };
     refuses(Ser.serializeApp(three), G2Graph,
-      'cells[0].from: cell "a" would form a cycle',
+      'cells[0].from: cell "a" would form a cycle: a -> b -> c -> a',
       "three-cell cycle refused");
 
     // Diamond: a -> b, a -> c; b -> d, c -> d (admitted, no cycle)
@@ -873,6 +902,103 @@ class TestParse {
       root: {id: "t", k: NText("x")}
     };
     accepts(Ser.serializeApp(dia), "diamond dependency accepted");
+    predicateCycle();
+  }
+
+  // 7.5 — a predicate reads cells, so a predicate that reads the very view it
+  // filters is a cycle. The collection λs have no wire word (NOTES N3), so the
+  // document is built and handed to gate 2 directly.
+  static function predicateCycle() {
+    var elem = TRec([{name: "key", ty: TStr}, {name: "tag", ty: TStr}]);
+    var a: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(elem), init: VList(elem, [])},
+        {id: "view", ty: TList(elem),
+          from: XFn(FFilter({field: "tag", to: XCell("p")}), XCell("list"))},
+        {id: "p", ty: TStr, from: XFn(FShowInt, XFn(FCount, XCell("view")))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    };
+    switch Parse.checkApp(a) {
+      case PApp(_): assert(false, "a predicate cycle was accepted");
+      case PRefusal(r):
+        assert(r.gate == G2Graph &&
+          r.render() == 'cells[1].from: cell "view" would form a cycle: view -> p -> view',
+          'predicate cycle refused by exact message\n  got:  ${r.render()}');
+    }
+
+    // The same document with a literal predicate carries no cycle: it is the
+    // predicate's cell read, not the filter, that closes the ring.
+    var open: App = {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(elem), init: VList(elem, [])},
+        {id: "view", ty: TList(elem),
+          from: XFn(FFilter({field: "tag", to: XLit(VStr("a"))}), XCell("list"))},
+        {id: "p", ty: TStr, from: XFn(FShowInt, XFn(FCount, XCell("view")))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    };
+    switch Parse.checkApp(open) {
+      case PApp(_): assert(true, "a literal predicate is no cycle");
+      case PRefusal(r): assert(false, 'literal predicate refused: ${r.render()}');
+    }
+  }
+
+  // Q28 — a predicate's operand is compared with the field it tests. Gate 1
+  // types only a literal operand, so before this a cell operand of the wrong
+  // type was admitted and the filter matched nothing at evaluation: a document
+  // that looked built, rendered, and was wrong.
+  static function predicateTypes() {
+    var elem = TRec([{name: "key", ty: TStr}, {name: "tag", ty: TStr}]);
+    function doc(to: Expr, cellTy: Ty, init: Val): App return {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(elem), init: VList(elem, [])},
+        {id: "p", ty: cellTy, init: init},
+        {id: "view", ty: TList(elem), from: XFn(FFilter({field: "tag", to: to}), XCell("list"))}
+      ],
+      edges: [],
+      root: {id: "t", k: NText("x")}
+    };
+
+    // A str field tested against an int cell.
+    switch Parse.checkApp(doc(XCell("p"), TInt, VInt(0))) {
+      case PApp(_): assert(false, "a str field filtered by an int cell was accepted");
+      case PRefusal(r):
+        assert(r.gate == G2Graph &&
+          r.render() == 'cells[2].from.pred: filter "tag" is str, the operand holds int',
+          'cell operand mismatch refused by exact message\n  got:  ${r.render()}');
+    }
+
+    // The same field tested against a str cell types and is admitted.
+    switch Parse.checkApp(doc(XCell("p"), TStr, VStr("a"))) {
+      case PApp(_): assert(true, "a matching cell operand is admitted");
+      case PRefusal(r): assert(false, 'matching cell operand refused: ${r.render()}');
+    }
+
+    // An operator operand resolves through the same walk: two int cells yield
+    // an int, which the str field refuses.
+    switch Parse.checkApp(doc(XBin(BAdd, XCell("p"), XCell("p")), TInt, VInt(0))) {
+      case PApp(_): assert(false, "a str field filtered by an int sum was accepted");
+      case PRefusal(r):
+        assert(r.gate == G2Graph &&
+          r.render() == 'cells[2].from.pred: filter "tag" is str, the operand holds int',
+          'operator operand mismatch refused by exact message\n  got:  ${r.render()}');
+    }
+
+    // A λ operand the cell table can type is refused on the same grounds: a
+    // count yields an int wherever it is read.
+    switch Parse.checkApp(doc(XFn(FCount, XCell("list")), TStr, VStr("a"))) {
+      case PApp(_): assert(false, "a str field filtered by a count was accepted");
+      case PRefusal(r):
+        assert(r.gate == G2Graph &&
+          r.render() == 'cells[2].from.pred: filter "tag" is str, the operand holds int',
+          'lambda operand mismatch refused by exact message\n  got:  ${r.render()}');
+    }
   }
 
   // Two faults in one document: the earlier one in canonical order wins.

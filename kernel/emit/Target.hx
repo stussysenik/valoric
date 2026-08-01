@@ -75,21 +75,26 @@ interface Target {
   function tree(unit: String): Array<Unit>;
 
   // --- NodeKind, one per constructor -----------------------------------
+  // `id` is the node's own identity, unique in the document — the same handle
+  // the edge, the language pack and the evaluator address it by. It leads every
+  // method because identity is node data, like the style beside it; a target
+  // that has no use for it ignores it, and one that renders addressable output
+  // does not have to be handed a second walk to get it.
   // `bound` is an edge's reactive read for the node's slot, or null when no
   // edge feeds it; the authored content is the fallback. `on` is the name of
   // the handler the walk emitted for the button's action.
 
-  function stack(dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String;
-  function text(content: String, bound: Null<String>, st: Style): String;
-  function button(label: String, bound: Null<String>, on: String, row: Bool, st: Style): String;
-  function input(cell: CellId, placeholder: String, st: Style): String;
-  function each(src: String, kids: Array<String>, st: Style): String;
-  function img(src: String, alt: String, st: Style): String;
-  function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String;
+  function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String;
+  function text(id: NodeId, content: String, bound: Null<String>, st: Style): String;
+  function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String;
+  function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String;
+  function each(id: NodeId, src: String, kids: Array<String>, st: Style): String;
+  function img(id: NodeId, src: String, alt: String, st: Style): String;
+  function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String;
   // A router. One cell names which screen stands; every other screen is absent
   // from the output rather than hidden by style, so an emitted app carries the
   // same navigation the evaluator performs.
-  function screen(at: CellId, kids: Array<Screen>, st: Style): String;
+  function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String;
 
   // --- ActionData, one per constructor ---------------------------------
   // Each returns a handler body — the statements that run on press. Keys and
@@ -111,26 +116,6 @@ interface Target {
   function move(from: CellId, to: CellId, key: String, before: Null<String>): String;
 }
 
-// The registry, as data. Adding a target adds one line here and one file under
-// targets/, and touches no existing target. An array — not a Map — because the
-// order the picker offers is the order written here, and Haxe's StringMap
-// states no order; a Map plus a second array of names would be one fact with
-// two homes.
-private final reg: Array<Target> = [
-  new kernel.emit.targets.React(),
-  // Next sits beside React because it is React's project form: the picker
-  // offers the component and the project it drops into, in that order.
-  new kernel.emit.targets.Next(),
-  new kernel.emit.targets.Svelte(),
-  new kernel.emit.targets.Vue()
-];
-
-// A copy, so a caller cannot reorder or extend the registry by holding it.
-function registry(): Array<Target> {
-  return reg.copy();
-}
-
-function find(name: String): Null<Target> {
-  for (t in reg) if (t.name() == name) return t;
-  return null;
-}
+// The registry that lists the targets is `kernel.emit.Registry`, not this
+// module. This one declares types only, so reaching for the interface — as the
+// served page does through the `html` entry — constructs nothing.

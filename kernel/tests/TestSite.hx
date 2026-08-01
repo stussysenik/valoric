@@ -3,9 +3,9 @@ package tests;
 import kernel.eval.Eval;
 
 // The web target's gate. Every claim the seam makes is checked against bytes:
-// the same state renders the same page, a theme moves paint and nothing else,
-// a language moves text and nothing else, a control is refused rather than
-// drawn, and no string reaches the page unescaped.
+// the same state renders the same page, a mode pack moves tokens and nothing
+// else, a language moves text and nothing else, a control is refused rather
+// than drawn, and no string reaches the page unescaped.
 class TestSite {
   static var passed = 0;
   static var failed = 0;
@@ -16,7 +16,7 @@ class TestSite {
 
   static function tokens(): String return sys.io.File.getContent("ds/tokens.json");
   static function doc(n: String): String return sys.io.File.getContent('kernel/corpus/$n.json');
-  static function theme(n: String): String return sys.io.File.getContent('ds/themes/$n.json');
+  static function mode(n: String): String return sys.io.File.getContent('ds/modes/$n.json');
   static function lang(n: String): String return sys.io.File.getContent('kernel/corpus/lang/$n.json');
 
   // The document minus its token block: everything the page says that is not
@@ -91,6 +91,14 @@ class TestSite {
     // sitting on a text baseline at its intrinsic width.
     assert(cg.indexOf("img{display:block;width:100%;height:auto}") > 0,
       "an image does not fit the column it is placed in");
+    // An image carries its own description, and both attribute values go
+    // through the same escape every other string on the page does.
+    assert(cg.indexOf('<img id="a-img"') > 0 && cg.indexOf(' alt="') > 0,
+      "an image reached the page without src and alt attributes");
+    var quoted = StringTools.replace(doc("cargo"), '"alt":"', '"alt":"<b>\\"');
+    var qp = Eval.renderPage(quoted, tk, null, null, "cargo");
+    assert(qp.indexOf('alt="<b>') < 0 && qp.indexOf("&lt;b&gt;&quot;") > 0,
+      "an image description reached the page unescaped");
     // A row wraps rather than pushing the page sideways.
     assert(line(a, "fields").indexOf("flex-wrap:wrap") > 0, "a row overflows its page");
     assert(line(a, "site").indexOf("flex-wrap") < 0, "a column was given a wrap it cannot use");
@@ -100,17 +108,31 @@ class TestSite {
     assert(body(cg).indexOf("--wb-") < 0 && cg.indexOf("padding:var(--wb-margin-page)") < 0,
       "a served page wears a workbench token");
 
-    // A theme moves paint only. Same document, same language, different pack:
-    // the body must not shift by a byte.
-    for (t in ["dusk", "violet", "press"]) {
-      var p = Eval.renderPage(doc("field"), tk, theme(t), null, "field");
-      assert(body(p) == body(a), 'theme $t changed the document, not only the pack');
-      assert(p != a, 'theme $t changed nothing');
+    // A mode pack moves tokens only. Same document, same language, different
+    // pack: the body must not shift by a byte. The packs are achromatic, so
+    // what separates them is metric — radius, stroke, space, measure, track.
+    var modes = ["essential", "brutal", "clay", "editorial"];
+    var sheet: Array<String> = [];
+    for (m in modes) {
+      var p = Eval.renderPage(doc("field"), tk, mode(m), null, "field");
+      assert(body(p) == body(a), 'mode $m changed the document, not only the pack');
+      assert(p != a, 'mode $m changed nothing');
+      sheet.push(p);
     }
-    // ... and it moves the token it names, without dropping its neighbours.
-    var v = Eval.renderPage(doc("field"), tk, theme("violet"), null, "field");
-    assert(v.indexOf("--blue-80: #3B1E9E") > 0, "violet did not repaint the token it names");
-    assert(v.indexOf("--blue-40: #7FC0FF") > 0, "violet dropped a token it does not name");
+    // Four packs are four designs, not one: no pack renders the sheet another
+    // pack renders. This is the claim a weakened check would pass without.
+    for (i in 0...modes.length) for (j in (i + 1)...modes.length)
+      assert(sheet[i] != sheet[j], 'modes ${modes[i]} and ${modes[j]} render the same sheet');
+    // ... and a pack moves the token it names, without dropping its neighbours.
+    // clay names radius alone, so the stroke beside it must survive untouched.
+    var cl = sheet[modes.indexOf("clay")];
+    assert(cl.indexOf("--radius-l: 16px") > 0, "clay did not move the token it names");
+    assert(cl.indexOf("--stroke-thin: 2px") > 0, "clay dropped a token it does not name");
+    // brutal names radius and stroke both, and moves both; it names no space.
+    var br = sheet[modes.indexOf("brutal")];
+    assert(br.indexOf("--radius-l: 0px") > 0 && br.indexOf("--stroke-thin: 3px") > 0,
+      "brutal did not move both tokens it names");
+    assert(br.indexOf("--space-page: 64px") > 0, "brutal dropped a token it does not name");
 
     // A language moves text only. The pack keys authored nodes, so structure,
     // ids and style survive it; the writing direction rides on the root.

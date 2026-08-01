@@ -24,6 +24,17 @@ class Parse {
     }
   }
 
+  // Gate 2 over an App that was built rather than read. The collection λs carry
+  // a payload and so have no wire word yet (NOTES N3), which would otherwise
+  // put every document holding one beyond the reach of its own gate.
+  public static function checkApp(a: App): Parsed {
+    try {
+      return PApp(graph(a));
+    } catch (r: Refusal) {
+      return PRefusal(r);
+    }
+  }
+
   // Canonical.parse reports 'at <path>: <msg>' with a "$"-rooted path; the IR
   // paths are root-relative. Whole-document problems keep the path "$".
   static function fromCanonical(e: String): Refusal {
@@ -470,10 +481,34 @@ class Parse {
         var inn = exprTy(of, cellTy, '$path.of');
         if (inn == null) return null;
         switch Ir.check(f, inn) {
-          case COk(t): return t;
+          case COk(t): {
+            predOperand(f, inn, cellTy, path);
+            return t;
+          }
           case CRefusal(m): g2(path, m);
         }
       }
+    }
+  }
+
+  // A filter's operand is compared with the field it tests. Gate 1 types only a
+  // literal operand — every other shape reads a cell or the enclosing row, so
+  // only gate 2 can resolve it. A null yield means the row alone could say, and
+  // the comparison waits for the repeater rather than guessing.
+  static function predOperand(f: Fn, inn: Ty, cellTy: Map<String, Ty>, path: String): Void {
+    var pred = switch f {
+      case FFilter(p): p;
+      case _: return;
+    }
+    var fs = Ir.elemFields(inn);
+    if (fs == null) return;
+    var want = Ir.fieldTy(fs, pred.field);
+    if (want == null) return;
+    var got = exprTy(pred.to, cellTy, '$path.pred');
+    if (got == null) return;
+    if (!Ir.eqTy(got, want)) {
+      g2('$path.pred',
+        'filter "${pred.field}" is ${Ir.tyName(want)}, the operand holds ${Ir.tyName(got)}');
     }
   }
 
@@ -582,24 +617,34 @@ class Parse {
     for (c in cells) {
       if (c.from == null) continue;
       var gray = new Map<String, Bool>();
-      if (visitCycle(c.id, deps, gray)) {
-        g2('cells[${cellIndex(c.id, cells)}].from', 'cell "${c.id}" would form a cycle');
+      var ring = visitCycle(c.id, deps, gray, []);
+      if (ring != null) {
+        g2('cells[${cellIndex(c.id, cells)}].from',
+          'cell "${c.id}" would form a cycle: ${ring.join(" -> ")}');
       }
     }
   }
 
-  static function visitCycle(id: String, deps: Map<String, Array<String>>, gray: Map<String, Bool>): Bool {
+  // Returns the participants of the first cycle reached, in encounter order,
+  // closed by the cell the back edge lands on. Children are walked in the order
+  // the expression reads them, so the ring a document names never depends on
+  // map iteration.
+  static function visitCycle(id: String, deps: Map<String, Array<String>>,
+      gray: Map<String, Bool>, path: Array<String>): Null<Array<String>> {
     gray.set(id, true);
+    path.push(id);
     var children = deps.get(id);
     if (children != null) {
       for (child in children) {
         if (!deps.exists(child)) continue;
-        if (gray.exists(child)) return true;
-        if (visitCycle(child, deps, gray)) return true;
+        if (gray.exists(child)) return path.slice(path.indexOf(child)).concat([child]);
+        var ring = visitCycle(child, deps, gray, path);
+        if (ring != null) return ring;
       }
     }
     gray.remove(id);
-    return false;
+    path.pop();
+    return null;
   }
 
   // A cell has no enclosing repeater, so a field source has nothing to scope it.
@@ -607,18 +652,14 @@ class Parse {
     switch x {
       case XField(name): g2('$path.field', 'field source ".$name" has no enclosing NEach');
       case XBin(_, l, r): checkNoField(l, '$path.l'); checkNoField(r, '$path.r');
+      case XFn(FFilter(p), of): checkNoField(of, '$path.of'); checkNoField(p.to, '$path.pred');
       case XFn(_, of): checkNoField(of, '$path.of');
       case XLit(_) | XCell(_):
     }
   }
 
   static function exprCellIds(x: Expr): Array<String> {
-    return switch x {
-      case XLit(_) | XField(_): [];
-      case XCell(c): [c];
-      case XBin(_, l, r): exprCellIds(l).concat(exprCellIds(r));
-      case XFn(_, of): exprCellIds(of);
-    }
+    return Ir.exprCells(x);
   }
 
   static function cellIndex(id: String, cells: Array<Cell>): Int {

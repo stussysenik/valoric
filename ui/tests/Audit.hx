@@ -24,6 +24,9 @@ package ui.tests;
 // same tree. The bound is measured on the page a person loads.
 class Audit {
   static final BOUND_MS = 100;
+  // One frame at 60Hz. A pan step that costs more than this drops the frame it
+  // was asking for, which is the whole cost the coalescing exists to avoid.
+  static final FRAME_MS = 16;
   static final MAX_CHARS = 32;
 
   // The states a control class owes beside its rest rule. The classes
@@ -56,7 +59,8 @@ class Audit {
   static final VERDICTS = [
     { id: "swap", law: "a mode switch swaps only the slot" },
     { id: "press", law: "presses run the app, never the document" },
-    { id: "pop", law: "the publish popover carries its three rows" },
+    { id: "pop", law: "the publish popover carries its four rows: View, the Target "
+                      + "stack picker, Remix and App" },
     { id: "act", law: "the copy act lands in the status strip" },
     { id: "rows", law: "the selected row stays marked across a rebuild of the rows" },
     { id: "dense", law: "right-click collapses the rail to its icons, at token heights" },
@@ -82,13 +86,17 @@ class Audit {
                        + "proportion, smaller than the graph, and its toggle takes it away" },
     { id: "chord", law: "the bound chords walk the three pages under their numbers and "
                         + "move the ledger back and forward over a real edit" },
+    { id: "gol", law: "the golem field opens named and focused with no placeholder, and "
+                      + "its open and close leave every chrome region's bytes alone" },
+    { id: "wait", law: "a proposal in flight stands in the status strip as a value that "
+                       + "reads golem and its seconds, and takes no chrome box with it" },
+    { id: "bid", law: "a candidate stands beside Accept and Reject; accepting appends one "
+                      + "version of one op the walk goes back over and forward again, and "
+                      + "the corpus holds the person's verdict then the golem's step; "
+                      + "rejecting appends no version and the record of the refusal" },
     { id: "run", law: "the logic page's Reset returns the running app to the document's "
                       + "own initial value, leaves a version, moves no document byte, and "
                       + "stands on no other page's toolbar" },
-    { id: "pal", law: "⌘K opens the page's whole registry as rows, ranks what is typed, "
-                      + "runs the leading row on Enter and leaves nothing behind on Escape" },
-    { id: "time", law: "the timeline is a ruler, a track column and as many rows as the "
-                       + "document carries motion, resizable between its two bounds" },
     { id: "nav", law: "a navigation moves the artboard alone — every chrome box is "
                       + "byte-identical across it — and undo returns the prior screen" },
     { id: "marg", law: "the page edge is the margin token, computed on the stage, and "
@@ -97,6 +105,8 @@ class Audit {
                        + "it releases, and the round trip returns every region's bytes" },
     { id: "wide", law: "the inspector's box does not follow its content — the widest row "
                        + "and a pushed value both leave it byte-identical" },
+    { id: "band", law: "the ruler control shows and hides two bands of numbers read off "
+                       + "the camera, and the round trip returns every region's bytes" },
   ];
 
   // The device sizes the frame is allowed to stand at, read from the same token
@@ -143,6 +153,13 @@ class Audit {
         Sys.exit(2);
       }
       Sys.exit(cssOnly(args[1]));
+    }
+    if (args[0] == "pan") {
+      if (args.length < 2) {
+        Sys.println("Audit: name the dumped DOM to read");
+        Sys.exit(2);
+      }
+      Sys.exit(panOnly(args[1]));
     }
     if (args[0] == "fr") {
       if (args.length < 2) {
@@ -212,11 +229,16 @@ class Audit {
   **/
   static function marks(html: String): { labels: Array<String>, iconless: Array<String> } {
     final labels = [], iconless = [];
-    for (b in scan('<button class="ctl[^"]*"[^>]*>(.*?)</button>', "s", html, 1)) {
-      final w = find('<span class="word">([^<]*)</span>', "", b[1], 1);
-      final label = StringTools.trim(w != null ? w[1] : new EReg("<[^>]+>", "g").replace(b[1], ""));
+    for (b in scan('<button class="ctl([^"]*)"[^>]*>(.*?)</button>', "s", html, 2)) {
+      // A pick is a value, not a command: the device preset carries the value
+      // in force on its label and nothing in its icon slot, the way the zoom
+      // value stands outside this walk entirely. A command without an icon is
+      // still named.
+      if (new EReg("\\bdev\\b", "i").match(b[1])) continue;
+      final w = find('<span class="word">([^<]*)</span>', "", b[2], 1);
+      final label = StringTools.trim(w != null ? w[1] : new EReg("<[^>]+>", "g").replace(b[2], ""));
       labels.push(label);
-      if (!has('<span class="ico">\\s*<svg', "", b[1])) iconless.push(label == "" ? "unnamed" : label);
+      if (!has('<span class="ico">\\s*<svg', "", b[2])) iconless.push(label == "" ? "unnamed" : label);
     }
     return { labels: labels, iconless: iconless };
   }
@@ -277,6 +299,26 @@ class Audit {
   static function cssOnly(path: String): Int {
     ok = true;
     states(sys.io.File.getContent(path));
+    return ok ? 0 : 1;
+  }
+
+  // D45 — the pan's cost is a measured number, not an assumption. The page
+  // scripted 200 steps and printed its p99; the bound is held here. One
+  // derivation, read by the whole audit and by the bound's own leg.
+  static function pan99(dom: String): Void {
+    final p99 = scan('data-p99="([^"]*)"', "", dom, 1);
+    if (p99.length != 1 || p99[0][1] == "") { fail("the pan left no p99"); return; }
+    final ms = Std.parseFloat(p99[0][1]);
+    if (Math.isNaN(ms)) { fail("the pan reported a p99 that is not a number: " + p99[0][1]); return; }
+    Sys.println("      pan p99 over 200 steps: " + ms + " ms ("
+      + (ms < FRAME_MS ? "within" : "OVER") + " the " + FRAME_MS + " ms frame)");
+    if (ms >= FRAME_MS) ok = false;
+  }
+
+  // The pan bound alone, so the leg that proves it can fail fails for it.
+  static function panOnly(path: String): Int {
+    ok = true;
+    pan99(sys.io.File.getContent(path));
     return ok ? 0 : 1;
   }
 
@@ -363,7 +405,10 @@ class Audit {
       if (m.labels[m.labels.length - 1] != "Publish")
         fail("the Publish verb is not at the toolbar's trailing edge: "
           + (m.labels.length > 0 ? m.labels[m.labels.length - 1] : "none"));
-      if (count("aria-pressed=", "", top[2]) != pins.length)
+      // Counted on the pin controls themselves. A bare count over the toolbar
+      // reads every other toggle on it as a panel toggle, so the number went
+      // wrong the moment a second kind of toggle stood there.
+      if (count('class="ctl cmd pin"[^>]*aria-pressed=', "", top[2]) != pins.length)
         fail("a panel toggle does not report whether its panel is shown");
     }
 
@@ -374,26 +419,23 @@ class Audit {
     if (homes != 2) fail("the publish verb does not stand in its two homes: " + homes);
     if (has("<dialog|aria-modal", "", dom)) fail("a popover stands as a modal");
 
-    // the preset is the toolbar's rendering of the device: one option per
-    // device the tokens carry, small to large, exactly one of them chosen. A
-    // dropdown written from a literal list drifts from the tokens and fails
-    // here rather than on someone's screen.
+    // the preset is the toolbar's rendering of the device: one drawn pick over
+    // the devices the tokens carry, its label the value in force. A pick holds
+    // no list in the markup — the scale is a walk of presses, which only the
+    // running page can witness, so the dev verdict holds it there — and what
+    // a dump can read is that the pick stands and names a device the tokens
+    // carry, exactly one.
     var chosen: Null<String> = null;
-    final dd = find('<select class="ctl cmd dev"(.*?)</select>', "s", dom, 1);
+    final dd = find('<button class="ctl cmd dev"[^>]*>.*?<span class="word">([^<]*)</span>',
+      "s", dom, 1);
     if (dd == null) {
       fail("the toolbar carries no device preset");
     } else {
-      final opts = scan('<option value="([a-z]+)"([^>]*)>', "", dd[1], 2);
-      final offered = col(opts, 1);
-      final picked = [];
-      for (o in opts) if (o[2].indexOf("selected") >= 0) picked.push(o[1]);
-      Sys.println("      presets: " + or0(offered.join(", ")) + ", chosen: "
-        + (picked.length > 0 ? "[" + quoted(picked) + "]" : "none"));
-      if (!eq(offered, ladder()))
-        fail("the preset does not name the devices the tokens carry, small to large: "
-          + offered.join(", "));
-      if (picked.length != 1) fail("the preset does not report one chosen device");
-      else chosen = picked[0];
+      final lbl = StringTools.trim(dd[1]);
+      Sys.println("      preset: " + lbl);
+      if (lbl == "" || ladder().indexOf(lbl.toLowerCase()) < 0)
+        fail("the preset names a device the tokens do not carry: " + lbl);
+      else chosen = lbl.toLowerCase();
     }
 
     // the Insert verb offers what the artboard can hold: a labelled control on
@@ -408,7 +450,7 @@ class Audit {
     if (ins == null) {
       fail("the insert verb offers no parts");
     } else {
-      final offered = col(scan('<div class="prow"><span class="pk">([^<]*)</span></div>',
+      final offered = col(scan('<button class="prow cat"><span class="pk">([^<]*)</span></button>',
         "", ins[1], 1), 1);
       Sys.println("      insert: " + or0(offered.join(", ")));
       final bad = [];
@@ -528,7 +570,7 @@ class Audit {
       final pane = left[1];
       final word = find('<span class="pt">([^<]*)</span>', "", pane, 1);
       final pins = col(scan('<button class="ctl cmd pin"[^>]*aria-label="([^"]*)"', "", dom, 1), 1);
-      // the value of a row is a select's chosen option, a field's value, or a
+      // the value of a row is a drawn pick's word, a field's value, or a
       // span, so a row is read by kind rather than by one brittle pattern
       final props = scan('<div class="prop"><span class="pk">([^<]*)</span>(.*?</div>)', "", pane, 2);
       final keys = [], vals = [];
@@ -536,8 +578,11 @@ class Audit {
         final sel = find("<option[^>]*selected[^>]*>([^<]*)</option>", "", p[2], 1);
         final inp = find('value="([^"]*)"', "", p[2], 1);
         final span = find('<span[^>]*class="pv"[^>]*>([^<]*)</span>', "", p[2], 1);
+        final btn = find('<button[^>]*class="[^"]*\\bpv\\b[^"]*"[^>]*>.*?<span class="word">([^<]*)</span>',
+          "", p[2], 1);
         keys.push(p[1]);
-        vals.push(sel != null ? sel[1] : inp != null ? inp[1] : span != null ? span[1] : "");
+        vals.push(sel != null ? sel[1] : inp != null ? inp[1] : span != null ? span[1]
+          : btn != null ? btn[1] : "");
       }
       final shown = [];
       for (i in 0...keys.length) shown.push(keys[i] + " " + vals[i]);
@@ -721,7 +766,7 @@ class Audit {
     if (ks.length != parts.length) fail("a listed part is not named by what it is");
 
     // WHAT JUST HAPPENED — properties and status carry values, not sentences
-    final shownProps = count('<(?:span|input|select)[^>]*class="pv"[^>]*>', "", dom);
+    final shownProps = count('<(?:span|input|select)[^>]*class="pv"[^>]*>|<button[^>]*class="[^"]*\\bpv\\b[^"]*"[^>]*>', "", dom);
     Sys.println("      properties: " + shownProps);
     if (shownProps < 2) fail("the properties panel shows nothing about the selection");
     final cnt = field(dom, "cnt");
@@ -768,6 +813,80 @@ class Audit {
     else if (wbx[0][1] != wax[0][1])
       fail("the inspector's box moved with its content: "
         + moved(wbx[0][1], wax[0][1]));
+
+    // D68 — the golem field's open and close move no chrome: the dumps before
+    // and after the round trip are the same bytes, compared here rather than
+    // believed there.
+    final gwb = scan('data-gwas="([^"]*)"', "", dom, 1);
+    final gwn = scan('data-gnow="([^"]*)"', "", dom, 1);
+    if (gwb.length != 1 || gwn.length != 1 || gwb[0][1] == "")
+      fail("the golem field left no chrome geometry dump");
+    else if (gwb[0][1] != gwn[0][1])
+      fail("a chrome region moved for the golem field: " + moved(gwb[0][1], gwn[0][1]));
+    else
+      Sys.println("      golem round trip: byte-identical ("
+        + (gwb[0][1].split(";").length - 1) + " regions)");
+
+    // D68 — the wait is text in a region the strip already keeps, so no box
+    // moves between the dump taken before the submit and the dump taken with
+    // the wait on screen.
+    final swb = scan('data-swas="([^"]*)"', "", dom, 1);
+    final swn = scan('data-snow="([^"]*)"', "", dom, 1);
+    if (swb.length != 1 || swn.length != 1 || swb[0][1] == "")
+      fail("the proposal wait left no chrome geometry dump");
+    else if (swb[0][1] != swn[0][1])
+      fail("a chrome region moved for the proposal wait: " + moved(swb[0][1], swn[0][1]));
+    else
+      Sys.println("      proposal wait: byte-identical ("
+        + (swb[0][1].split(";").length - 1) + " regions)");
+
+    // D45 — one frame per camera change. A pan is a burst of moves between two
+    // frames: the page must be built zero times while the hand moves, the
+    // camera must carry every move, and the scene must be offset once, by the
+    // frame. The page dumped its counts; the arithmetic is done here.
+    final pan = scan('data-pan="([^"]*)"', "", dom, 1);
+    if (pan.length != 1 || pan[0][1] == "")
+      fail("the pan left no frame dump");
+    else {
+      final f = new Map<String, Int>();
+      for (kv in pan[0][1].split(" ")) {
+        final p = kv.split("=");
+        if (p.length == 2) f.set(p[0], Std.parseInt(p[1]));
+      }
+      final b = f.exists("b") ? f.get("b") : -1;
+      final m = f.exists("m") ? f.get("m") : 0;
+      final dx = f.exists("dx") ? f.get("dx") : 0;
+      final moved = (f.exists("t") ? f.get("t") : 0) - (f.exists("p") ? f.get("p") : 0);
+      if (m < 8) fail("the pan burst was too short to coalesce: " + m + " moves");
+      else if (b != 0)
+        fail("a pan rebuilt the page " + b + " times over " + m + " moves");
+      else if (dx != m)
+        fail("the camera did not carry the pan: " + dx + "px over " + m + " moves");
+      else if (moved != dx)
+        fail("the frame did not offset the scene by the camera: " + moved
+             + "px against " + dx + "px");
+      else
+        Sys.println("      pan: " + m + " moves, 0 rebuilds, one frame, " + dx + "px");
+    }
+
+    // D44 — a viewport control acts. The page dumped the camera either side of
+    // every act it renders; an act that left the camera where it found it is a
+    // control that renders and does not dispatch.
+    final vp = scan('data-vp="([^"]*)"', "", dom, 1);
+    if (vp.length != 1 || vp[0][1] == "")
+      fail("the viewport acts left no camera dump");
+    else {
+      var acted = 0;
+      for (seg in vp[0][1].split(";")) {
+        final p = seg.split("|");
+        if (p.length != 3) { fail("a viewport act dumped no camera: " + seg); continue; }
+        if (p[1] == p[2]) fail("the act moved no camera: " + p[0] + " at " + p[1]);
+        else acted++;
+      }
+      if (acted > 0) Sys.println("      viewport acts: " + acted + ", each moved the camera");
+    }
+
+    pan99(dom);
 
     // D40 — one block, many placements. A chrome structure standing in two
     // homes must carry one markup skeleton in both: a hand-written second

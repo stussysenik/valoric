@@ -60,6 +60,52 @@ class Edit {
     return put(got.app, tgt, sibs);
   }
 
+  // Where a drop will land, as the bar the eye reads: the gap the part joins,
+  // in scene coordinates, carrying the receiving stack's id. Read from the same
+  // point, target and index `drop` uses, so the preview and the outcome cannot
+  // disagree — a ghost that follows the pointer across open canvas promises a
+  // placement the document has no parameter for, and the part snapping back is
+  // that promise being refused after the fact instead of before it.
+  public static function landing(app: App, id: NodeId, x: Int, y: Int,
+      hits: Array<Hit>): Null<Hit> {
+    if ((app.root.id : String) == (id : String)) return null;
+    var tgt = target(app, id, x, y, hits);
+    if (tgt == null) return null;
+    var host = box(hits, tgt);
+    if (host == null) return null;
+    var got = pluck(Ir.copyApp(app), id);
+    if (got == null) return null;
+    var sibs = kidsOf(got.app, tgt);
+    if (sibs == null) return null;
+    var dir = dirOf(got.app, tgt);
+    if (dir == null) return null;
+    sibs.sort(function(a, b) return a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
+    var e = edge(sibs, index(sibs, dir, x, y, hits), dir, host, hits);
+    return dir == DV
+      ? {id: tgt, x: host.x, y: e - BAR, w: host.w, h: BAR * 2}
+      : {id: tgt, x: e - BAR, y: host.y, w: BAR * 2, h: host.h};
+  }
+
+  // Half the bar's thickness: it straddles the gap rather than sitting on one
+  // side of it, so neither neighbour reads as the one selected.
+  static final BAR = 1;
+
+  // The edge the bar stands on: the trailing edge of the sibling it lands
+  // after, else the leading edge of the one it lands before. A stack whose
+  // siblings have no boxes has neither, so the bar takes the host's own.
+  static function edge(sibs: Array<ChildEntry>, at: Int, dir: Dir, host: Hit,
+      hits: Array<Hit>): Int {
+    if (at > 0) {
+      var b = box(hits, sibs[at - 1].id);
+      if (b != null) return dir == DV ? b.y + b.h : b.x + b.w;
+    }
+    for (i in at...sibs.length) {
+      var b = box(hits, sibs[i].id);
+      if (b != null) return dir == DV ? b.y : b.x;
+    }
+    return dir == DV ? host.y : host.x;
+  }
+
   // Whether a press has become a move: the pointer has left the lattice cell
   // it started in, measured from the press point rather than from the last
   // frame, so a hand that drifts across a boundary and back is still a press.
@@ -67,6 +113,16 @@ class Edit {
   // as a press loses nothing the document could have said.
   public static function moved(sx: Int, sy: Int, x: Int, y: Int, u: Int): Bool {
     return Math.abs(x - sx) >= u || Math.abs(y - sy) >= u;
+  }
+
+  // One coordinate on the lattice: the nearest multiple of one unit. The ghost
+  // drawn during the drag, the landing bar and the point the release settles
+  // from all read this, so a part let go between two multiples sits on the one
+  // nearer the hand and a re-run of the same gesture puts it there again —
+  // there is no sub-unit remainder left to round the other way. A unit of zero
+  // or less is no lattice, so the value passes through.
+  public static function snap(v: Int, u: Int): Int {
+    return u <= 0 ? v : Math.round(v / u) * u;
   }
 
   // --- placement -----------------------------------------------------------
@@ -171,6 +227,71 @@ class Edit {
     return walk(app.root.id, app.root.k);
   }
 
+  // --- the wire ------------------------------------------------------------
+
+  // The edge a drag from one node to another proposes. The IR carries no
+  // node-to-node edge and never will: a part writes a value and a part reads
+  // one, so the value between them is the whole content of the connection.
+  // A drag from `from` to `to` is therefore the cell `from` writes, feeding the
+  // slot `to` owns.
+  //
+  // Nothing here judges legality. The slot and the function are read off the
+  // grammar, and when the grammar names neither the proposal is still built and
+  // gate 2 refuses it in its own words — a surface that pre-refuses invents a
+  // second rule and can only disagree with the kernel. Null is not a refusal:
+  // it is the absence of a proposal — the same node twice, an id no node
+  // carries, or a part that writes no value at all.
+  public static function wire(app: App, from: NodeId, to: NodeId): Null<App> {
+    if ((from : String) == (to : String)) return null;
+    var fk = kindOf(app, from);
+    var tk = kindOf(app, to);
+    if (fk == null || tk == null) return null;
+    var c = writes(fk);
+    if (c == null) return null;
+    var held: Null<Ty> = null;
+    for (cell in app.cells) if ((cell.id : String) == (c : String)) held = cell.ty;
+    if (held == null) return null;
+    var slot = seat(tk);
+    var work = Ir.copyApp(app);
+    work.edges.push(({src: SCell(c), fn: carry(held, slot), dst: to,
+                      slot: slot} : EdgeData));
+    return work;
+  }
+
+  // The cell a part writes when it is pressed or typed into, or null when it
+  // writes none. A wire runs from a writer, so this is what makes a node a
+  // source; the same read the logic graph draws its outbound wires from.
+  static function writes(k: NodeKind): Null<CellId> {
+    return switch k {
+      case NButton(_, ASet(c, _)) | NButton(_, AIncr(c)): c;
+      case NButton(_, AToggle(p)): p.root;
+      case NInput(c, _): c;
+      case _: null;
+    }
+  }
+
+  // The slot a node receives on: the first one it owns. A node that owns none
+  // still names one, so the refusal that comes back says which slot the kind
+  // cannot hold rather than nothing at all.
+  static function seat(k: NodeKind): Slot {
+    for (s in Ir.slots) if (Ir.ownsSlot(k, s)) return s;
+    return Ir.slots[0];
+  }
+
+  // The function that carries a value of this type into this slot: the first
+  // one in the grammar that types. When none does, the identity is proposed and
+  // gate 2 names the two types it could not join — the grammar decides, and a
+  // wire it cannot type is one it refuses rather than one this silently drops.
+  static final fns: Array<Fn> = [FIdStr, FShowInt, FShowBool, FReadInt, FUpper, FCount];
+
+  static function carry(held: Ty, slot: Slot): Fn {
+    for (f in fns) switch Ir.check(f, held) {
+      case COk(t) if (Ir.eqTy(t, Ir.slotTy(slot))): return f;
+      case _:
+    }
+    return FIdStr;
+  }
+
   // --- properties ----------------------------------------------------------
 
   // One property of one node, set by the word the inspector names it with, as
@@ -191,7 +312,7 @@ class Edit {
     var root: Node = (app.root.id : String) == (id : String)
       ? {id: app.root.id, k: next, style: app.root.style}
       : {id: app.root.id, k: deep(app.root.k, id, next), style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
+    return Ir.withRoot(app, root);
   }
 
   // The kind it becomes. A scale word is read back through the kernel's own
@@ -237,7 +358,7 @@ class Edit {
       var s = p.set(app.root.style, val);
       if (s == null) return null;
       var root: Node = {id: app.root.id, k: app.root.k, style: s};
-      return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
+      return Ir.withRoot(app, root);
     }
     var hit = false;
     function walk(cur: NodeKind): NodeKind {
@@ -260,7 +381,7 @@ class Edit {
     var k = walk(app.root.k);
     if (!hit) return null;
     var root: Node = {id: app.root.id, k: k, style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
+    return Ir.withRoot(app, root);
   }
 
   static function deep(cur: NodeKind, id: NodeId, k: NodeKind): NodeKind {
@@ -324,8 +445,7 @@ class Edit {
     var root: Node = {id: app.root.id, k: strip(app.root.k, id, found),
                       style: app.root.style};
     if (found.length == 0) return null;
-    return {app: {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock},
-            entry: found[0]};
+    return {app: Ir.withRoot(app, root), entry: found[0]};
   }
 
   static function strip(k: NodeKind, id: NodeId, found: Array<ChildEntry>): NodeKind {
@@ -360,7 +480,7 @@ class Edit {
     }
     var root: Node = {id: app.root.id, k: set(app.root.id, app.root.k),
                       style: app.root.style};
-    return {v: app.v, cells: app.cells, edges: app.edges, root: root, clock: app.clock};
+    return Ir.withRoot(app, root);
   }
 
   static function kidsOf(app: App, id: NodeId): Null<Array<ChildEntry>> {

@@ -25,6 +25,7 @@ class TestLog {
     marked();
     paused();
     refused();
+    handed();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -112,5 +113,31 @@ class TestLog {
       'a refusal patches nothing');
     assert(Log.all()[0].p.oval.get("p").sval == "gap",
       'the record keeps the path, not only the sentence');
+  }
+
+  // The hand behind an act survives the file. A proposal the person accepts is
+  // authored by the golem, and the corpus must still say so after a reload —
+  // otherwise provenance is a value that only exists in memory. The default is
+  // the person, so an unmarked act reads exactly as it did before.
+  static function handed(): Void {
+    fresh();
+    t += 5;
+    Log.emit(Struct, "app", "was", "now", Golem);
+    Log.emit(Accept, "golem/cerebras");
+    assert(Log.all()[0].w == Golem, 'the golem-authored act names the golem');
+    assert(Log.all()[1].w == Human, 'an unmarked act is still the person');
+
+    var path = haxe.io.Path.join([Sys.getCwd(), "bin", "handed.jsonl"]);
+    if (sys.FileSystem.exists(path)) sys.FileSystem.deleteFile(path);
+    for (e in Log.all()) kernel.events.Events.append(path, e);
+    var back = kernel.events.Events.load(path).events;
+    sys.FileSystem.deleteFile(path);
+    assert(back.length == 2, 'both acts came back, got ${back.length}');
+    assert(back.length == 2 && back[0].w == Golem,
+      'the writer survives the round trip through Events');
+    assert(back.length == 2 && back[1].w == Human,
+      'the default writer survives the round trip too');
+    assert(back.length == 2 && back[0].k == Struct && back[1].k == Accept,
+      'the kinds survive beside the writers');
   }
 }

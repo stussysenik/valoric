@@ -111,7 +111,7 @@ class TestSvelte {
   // The registry is the only way in: the picker reads it, the gate reads it, and
   // this target is an entry in it and not a name written anywhere else.
   static function registered() {
-    var t = kernel.emit.Target.find("svelte");
+    var t = kernel.emit.Registry.find("svelte");
     assert(t != null, "the registry does not hold 'svelte'");
     if (t != null) {
       assert(t.ext() == ".svelte", 'svelte emits ${t.ext()}');

@@ -122,7 +122,7 @@ class TestNext {
   // every registered target, because the day one writes an absolute path the
   // fixture would write outside the golden tree.
   static function contained() {
-    for (t in kernel.emit.Target.registry())
+    for (t in kernel.emit.Registry.registry())
       for (u in t.tree("")) {
         assert(u.path.charAt(0) != "/", '${t.name()}: ${u.path} is absolute');
         assert(u.path.indexOf("..") == -1, '${t.name()}: ${u.path} climbs out of the project');
@@ -132,12 +132,12 @@ class TestNext {
   }
 
   static function registered() {
-    var t = kernel.emit.Target.find("next");
+    var t = kernel.emit.Registry.find("next");
     assert(t != null, "the registry does not hold next");
     assert(t.ext() == ".jsx", "the route file is not jsx");
     // The picker's order is the registry's, and this target is React's project
     // form: it is offered beside it, not at the end of the list.
-    var names = [for (x in kernel.emit.Target.registry()) x.name()];
+    var names = [for (x in kernel.emit.Registry.registry()) x.name()];
     assert(names.indexOf("next") == names.indexOf("react") + 1,
            'next is not offered beside react: ${names.join(",")}');
   }

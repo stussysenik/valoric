@@ -203,3 +203,172 @@ inside their own lane's *task list*, and the lane itself was the shared file. A
 round that hands two agents tasks in one subsystem is a collision whatever the
 directory rule says — partition by file, and when two tasks name the same file,
 they are one unit for one agent.
+
+---
+
+## The toolbar overlap, filed 2026-08-01 from the owner's screenshot (seat B)
+
+**Objective.** No control on the toolbar stands over another, and one command
+has one home per surface.
+
+| | before | after |
+|---|---|---|
+| `ui.tests.TestShell` | 9644 passed | 12506 passed (+2862) |
+| toolbar composition | 11 imperative `appendChild` branches in `buildPage`, unreadable outside a browser | one pure `Shell.toolbar(page, peek, bid)`, walked by `top(n, side)` |
+| duplicate-command check | none | `Shell.dupes` over every page × `peek` × `bid` (18 bars) and the rail |
+| device preset box | shrinkable flex item — crushed to a fraction of its text | `flex: none` |
+
+**Publish rendering twice is NOT a defect — negative result, and the most
+important row here.** `openspec/changes/workspace/specs/workspace-shell/spec.md`
+requires it: *"`Publish` SHALL be a command control in every page's toolbar
+(trailing edge) AND in the bottom rail — two homes for the same command"*, with
+a scenario for the popover opening from either anchor. Task 6.1 records both
+homes as shipped. The top-right and bottom-right controls in the screenshot are
+the toolbar's home and the rail's home — two surfaces, not one bar drawn twice.
+The gate leg is therefore scoped **per surface**: a name repeated inside one
+declaration fails; the same name in two declarations does not.
+
+**The real defect is the device preset.** `.top` is `display: flex` with no
+wrap. Every `.cmd` is a button and does not shrink below its label; the preset
+is a native `<select>`, the one item in the row a flex line will shrink below
+its content. Under pressure it collapsed and its text ran out from under the
+neighbouring control — which is what "Rulers overlaps the device select, only
+`esktop` visible" is. `preset()` now sets `flex: none`: the box is its slot's,
+never what its neighbours leave it (D68.1). The stylesheet was not touched —
+`ui/index.html` is outside this seat's write set.
+
+**Ablation.** `toolbar()` given a second `Publish` → `TestShell` exits 1 with 18
+new failures (23 total against 5 pre-existing), each naming the page:
+`Design draws Publish twice on one bar`. Reverted, back to the 5.
+
+NOT PROVEN, and it needs the owner's eyes or a browser gate: that the bar no
+longer overflows at the review window's width. `flex: none` stops the preset
+being crushed; whether the full set of controls *fits* is a pixel measurement,
+and the only instrument for it is `ui/verify_canvas.sh`, which this seat may not
+run. If it still overflows, the fix is task 9 (a drawn control on the density
+scale replacing the native `select`) and not more CSS.
+
+**Blocked, not mine to fix.** `ui.tests.TestShell` does not exit 0 in this
+session, and none of the failures are this unit's: `Shell.tracks(rt)` at
+`ui/Shell.hx:394` is `return []` and `Shell.ruler` re-derives the marks from
+`ds/tokens.json` instead of the clock, against a `time()` leg in `TestShell`
+that asserts both agree with `Project.tracks`/`Project.ruler`. That is another
+seat's Timeline unit, mid-write, in this seat's file. The one-line repair when
+its owner lands it is delegation — `[for (t in Project.tracks(rt)) t.name]` and
+`Project.ruler(rt)` — because two derivations of one ruler is the second source
+the law refuses. `TestEdit`'s `wires()` leg is the same story from task 5.
+
+## 2026-08-01 — seat A, batch 9: 5.4 built, 5.3 un-ticked (a merge ate it)
+
+| Objective | Delta | Ablation |
+|---|---|---|
+| Play is a value, one writer | `Shell.play(s)`; handler `st = play(st)` | `12564 passed, 4 failed` with a `play()` that copied without flipping |
+| timeline dock restored | `buildTimeline` `0 → 1` occurrence in `ui/Shell.hx` | `12517 passed, 2 failed` with the height unclamped |
+| `TestShell` | 9644/0 → 12568/0 | — |
+
+**The finding that matters more than either unit.** `ui/verify_canvas.sh` and
+`ui/tests/TestShell.hx` have been passing over a surface that does not exist.
+`buildTimeline` was written by agent C in `c4cf0c3` and **deleted by the merge
+commit `c639b1e`**, which resolved `ui/Shell.hx` to its other parent:
+
+```
+git show c4cf0c3:ui/Shell.hx | grep -c buildTimeline   # 2
+git show c639b1e:ui/Shell.hx | grep -c buildTimeline   # 0
+git show 2b858ea:ui/Shell.hx | grep -c buildTimeline   # 0
+```
+
+Task 5.3 stayed ticked across those two days describing an artifact the tree no
+longer held, and the only thing left of it was `gripH()` taking no dock with an
+empty `set`, an empty `cur` and an empty `pos` — a dead control against D44 —
+and a bare `<div class="timeline">` appended to `.center`. Nothing caught it,
+because `Shell.tracks(rt)` returned `[]` and `0 rows == 0 rows` is a green.
+**Nineteen other functions died in the same merge** and are unaudited:
+`boxOf chord group hush hushed landNo of openPal pad perform quiet rgb score
+shut sift tlTok valOf zoom`. Only the four timeline ones are repaired here.
+This is the class of defect no unit gate can see — the ablation for a merge is
+`git show <parent>:<file> | grep -c <symbol>`, and nobody was running it.
+
+**5.4 is built but not ticked.** Everything the 2026-07-30 correction listed as
+absent now exists and is unit-proven (see tasks.md). The one leg left is the
+served `play` verdict — a browser observation this seat may not self-grade
+(D93), and the canvas gate refuses while the review port 8011 is bound.
+
+**5.3 is un-ticked and restored.** `buildTimeline`, `gripH(dock)`, `resizeT`,
+`tlTok` and `St.tl` are back, the dock hangs off `workspace` after `.body`, and
+the ruler now carries the clock cell's value rather than a token scale. Its
+served `time` verdict died in the same merge and has not been re-landed.
+
+**Next unit, for whoever can run the canvas gate:** re-land the `time` and
+`play` served verdicts in `selftest()` (both were `put("time", time)` /
+`put("play", play)` in `c4cf0c3`, recoverable with `git show`), then audit the
+nineteen other lost functions against the tasks.md boxes that claim them.
+
+---
+
+
+## 2026-08-01 — toolbar overlap (D68.1), seat C — SUPERSEDED MID-RUN
+
+**Objective:** close the toolbar defect filed 2026-08-01 from the user's
+screenshot — `Rulers` standing over the device select with its name clipped to
+its tail, and `Publish` appearing twice — with a red-first proof, by
+2026-08-01. **Outcome: the defect was closed by a sibling seat's `graft` 9
+while this seat was working the same two files. This seat's mechanism was
+clobbered and is not re-added — the landed one is better.** What survives is
+the verification and two negative results.
+
+| | Reading |
+|---|---|
+| `TestShell`, tree as this seat opened it | 12568 / 0 |
+| `TestShell`, this seat's slot-rule assertions added | 12584 / 0 |
+| `TestShell`, after `graft` 9 landed under the run | 13653 / **3** — all three the sibling's own in-flight leg |
+| entries the clipped device name could take | 1 (`Device`) → 0 |
+
+**Root cause, verified at the line, not assumed.** `.top` is a flex row and
+`.cmd` declares no `flex` (`ui/index.html:24,45`), so every control keeps
+`flex: 0 1 auto`. A button's `min-width: auto` floors it at its own text, so no
+button shrinks; a native `<select>` carries no such floor, so it alone shrank
+under its neighbours until the row's later controls stood over its clipped
+name. Exactly D68 rule 1 — one box sized by what the row left it instead of by
+its slot. The landed fix removes the category rather than patching it:
+`preset()` is now a drawn `pick(...)` on `slot("Device")`, a fixed token width
+with `flex: none`, so there is no native widget left to shrink.
+
+**The double `Publish` is not a defect and never was.** `workspace` 6.1 gives
+the verb a home at the toolbar's trailing edge *and* in the bottom rail — two
+surfaces, two homes, one control each. `Shell.dupes` already refuses a repeat
+*within* one surface and `TestShell.surfaces()` already drives it over every
+page × peek × bid combination, all `[]`. The number that would have gone red
+was already green for the right reason; nothing was changed.
+
+**Negative result 1 — the pixel is still ungated, confirming the batch-11
+finding rather than closing it.** Deleting the line that writes the style left
+`TestShell` at 12584 / 0. No interp test can see a DOM box. The only instrument
+that can go red on the real overlap is a leg in `ui/verify_canvas.sh` dumping
+the rects of `.top > *` at 1440px and asserting no two intersect — a file this
+seat does not own. What is now gated is the *declaration* (the landed
+`D68.1: "…" does not fit the box the bar gives the preset` assertion); the
+*pixel* is still not.
+
+**Negative result 2 — a declaration-shaped gate is vacuous when its list is
+empty.** This seat's `Shell.widgets` / `Shell.rigid` pair went red correctly
+when `rigid()` was forced to `return false` (12582 / 2, naming D68.1), but
+emptying `widgets` passed both loops vacuously while `preset()` silently
+stopped writing the rule. Any future "every X declares its slot rule" gate
+inherits that hole unless the list is derived from something the product
+already reads.
+
+**Live concurrent writer, recorded as a defect of the batch, not of a seat.**
+`ui/Shell.hx` and `ui/tests/TestShell.hx` were claimed by two seats at once, as
+`tasks/tandem.md` warned on 2026-08-01T01:19. This seat's edits were overwritten
+between one gate run and the next, and the loss was found only by grepping its
+own identifier back (`grep -c rigid ui/Shell.hx` → `0`). The reverse loss —
+this seat clobbering `graft` 9 — was avoided by not re-writing.
+
+**Open, for whoever finishes `graft` 9:** `ui/HarnessEdit.hx:152,182` still
+creates a native `select`, so the sibling's own `hostless()` leg reads
+**13653 / 3** on the shared tree. That file is in neither seat's write set.
+
+**No box ticked.** No open task in this change covers the overlap: 6.1 is
+already `[x]` and correct, and 8.1/8.2 — the mechanical scan at 1440×900 — is
+exactly the DOM-box gate that is still open. Ticking either would be a claim
+with no print behind it.

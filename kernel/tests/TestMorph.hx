@@ -214,18 +214,20 @@ class TestMorph {
   // Every corpus app morphed into every other, against a frozen golden. This is
   // the survival policy measured over real documents rather than fixtures.
   static function corpusGolden() {
-    var names = ["board", "brand", "cargo", "feed", "field", "gallery", "menu",
-      "studio", "todos", "tracker"];
+    // One home for the corpus list, and it is the directory (tests.Parity).
+    // A hand-written copy here read ten names while the directory held twelve,
+    // and the missing-file guard beside it made that drift silent: a document
+    // nobody morphs is a document this gate proves nothing about.
     var apps: Array<{name: String, app: App}> = [];
-    for (n in names) {
-      var path = 'kernel/corpus/$n.json';
-      if (!sys.FileSystem.exists(path)) continue;
+    for (n in Parity.corpus()) {
+      var path = '${Parity.DIR}/$n.json';
       switch Parse.parseApp(sys.io.File.getContent(path)) {
         case PApp(a): apps.push({name: n, app: a});
-        case PRefusal(_):  // a document the tree cannot hold is not this gate's subject
+        case PRefusal(r): assert(false, 'corpus $n is morphable: ${r.render()}');
       }
     }
-    assert(apps.length >= 5, 'the corpus offers at least 5 representable apps, got ${apps.length}');
+    assert(apps.length == Parity.corpus().length,
+      'every corpus document is morphed, got ${apps.length} of ${Parity.corpus().length}');
 
     var lines = [];
     for (from in apps) for (to in apps) {

@@ -262,8 +262,13 @@ class Ir {
 
   // What a λ computes, stated once. Eval.lam is this projected to str, so a λ
   // cannot mean one thing on an edge and another inside an expression. Total
-  // over every wire-form λ; the collection λs carry payloads, have no wire form,
-  // and gate 2 refuses every edge that could reach them.
+  // over every wire-form λ, count included: count is named by fns and readFn
+  // and typed by check, so a derived cell can hold one and apply must compute
+  // it. sort has no wire word but a built document reaches it the same way —
+  // check types it, no edge can carry a list into a str slot, and a derived
+  // list cell walks it through here. project reaches apply the same way and is
+  // computed here. filter alone is answered by eval one layer out, so no
+  // well-typed document ever reaches its branch.
   public static function apply(f: Fn, v: Val): Val {
     return switch [f, v] {
       case [FIdStr, VStr(s)]: VStr(s);
@@ -271,9 +276,31 @@ class Ir {
       case [FShowInt, VInt(i)]: VStr(Std.string(i));
       case [FShowBool, VBool(b)]: VStr(b ? "true" : "false");
       case [FReadInt, VStr(s)]: VInt(readInt(s));
-      case [FIdStr | FUpper | FShowInt | FShowBool | FReadInt, _]:
+      // A count is the item tally and nothing else: an empty list counts zero,
+      // and the element type never enters. check refuses every non-list source,
+      // so the scalar cases fall to the ill-typed line below.
+      case [FCount, VList(_, items)]: VInt(items.length);
+      // A sort answers its source reordered, never a new element type: check
+      // returns the source list type, so a derived list cell can hold one and
+      // apply must compute it. The order is sortItems' total comparator, so it
+      // is a function of the data and not of the target's Array.sort.
+      case [FSort(field, dir), VList(el, items)]: VList(el, sortItems(items, field, dir));
+      // A projection answers a list of the field's type, one output per input,
+      // source order kept: check returns TList(fieldTy), so a derived list cell
+      // can hold one and apply must compute it. No ordering rule enters. The
+      // element type is read from the source's element record rather than from
+      // the items, so an empty list still carries the type check promised. A
+      // record that omits the field answers that type's zero — the projection
+      // stays total, which is what keeps every intermediate state valid.
+      case [FProject(field), VList(TRec(fs), items)] if (fieldTy(fs, field) != null):
+        var t = fieldTy(fs, field);
+        VList(t, [for (it in items) {
+          var got = fieldOf(it, field);
+          got == null ? zero(t) : got;
+        }]);
+      case [FIdStr | FUpper | FShowInt | FShowBool | FReadInt | FCount | FSort(_, _) | FProject(_), _]:
         throw 'gate 2 admitted an ill-typed edge: ${fnName(f)} on ${tyName(tyOf(v))}';
-      case [FCount | FProject(_) | FSort(_, _) | FFilter(_), _]:
+      case [FFilter(_), _]:
         throw 'gate 2 admitted ${fnName(f)} into a slot';
     }
   }
@@ -315,12 +342,33 @@ class Ir {
   // whoever holds the cell table and knows the enclosing row, so the derived
   // pass and the press path share one evaluator and a cell cannot compute one
   // value in a slot and another in an action.
+  // Every cell an expression reads, in encounter order. Stated once because a
+  // dependency set that disagrees with eval is a stale frame: a filter's
+  // predicate reads cells too, so it belongs to the set that decides both the
+  // topological order and the cycle refusal.
+  public static function exprCells(x: Expr): Array<String> {
+    return switch x {
+      case XLit(_) | XField(_): [];
+      case XCell(c): [c];
+      case XBin(_, l, r): exprCells(l).concat(exprCells(r));
+      case XFn(FFilter(p), of): exprCells(of).concat(exprCells(p.to));
+      case XFn(_, of): exprCells(of);
+    }
+  }
+
   public static function eval(x: Expr, cell: CellId -> Val, field: String -> Val): Val {
     return switch x {
       case XLit(v): v;
       case XCell(c): cell(c);
       case XField(name): field(name);
       case XBin(op, l, r): bin(op, eval(l, cell, field), eval(r, cell, field));
+      // A filter is the one λ whose payload is itself an expression, so it is
+      // evaluated in the same environment as its source rather than through
+      // apply, which sees only a value.
+      case XFn(FFilter(p), src): switch eval(src, cell, field) {
+        case VList(el, items): VList(el, keepItems(items, p.field, eval(p.to, cell, field)));
+        case v: throw 'gate 2 admitted filter on ${tyName(tyOf(v))}';
+      }
       case XFn(f, of): apply(f, eval(of, cell, field));
     }
   }
@@ -393,8 +441,22 @@ class Ir {
     return [for (f in sortFields(fs)) '"${f.name}"'].join(", ");
   }
 
-  // Stable by construction: the authored index breaks every tie, so a sort
-  // never reorders items its field cannot distinguish. Order is data.
+  // Order is preserved: a filter removes items and never reorders the rest.
+  // The comparison is eqVal, so the field's own type decides what equality
+  // means, and an absent field matches nothing.
+  public static function keepItems(items: Array<Val>, field: String, to: Val): Array<Val> {
+    var out = [];
+    for (it in items) {
+      var got = fieldOf(it, field);
+      if (got != null && eqVal(got, to)) out.push(it);
+    }
+    return out;
+  }
+
+  // Stable by construction rather than by the runtime: cmpVal is a total order
+  // and the authored index breaks every one of its ties, so no two seats ever
+  // compare 0 and the permutation is the same whichever algorithm Array.sort
+  // happens to be on the target. Order is data.
   public static function sortItems(items: Array<Val>, field: String, dir: Ord): Array<Val> {
     var seats = [for (i in 0...items.length) {i: i, v: items[i]}];
     seats.sort((a, b) -> {
@@ -412,15 +474,36 @@ class Ir {
     }
   }
 
-  // Gate 2 admits a sort only on a scalar field of a record element, so
-  // anything else is indistinguishable and keeps its authored position.
+  // A total order over the value space, which is what makes a sort's result a
+  // function of the data: Array.sort's algorithm and its stability both differ
+  // by target, so only a comparator that never contradicts itself yields the
+  // same permutation on cpp and js. The constructor rank orders values whose
+  // shapes differ — answering 0 across shapes would be intransitive (an int
+  // below another int, both "equal" to a str between them) and two targets
+  // would then disagree on a mixed field. Composites share one class: gate 2
+  // admits only a scalar sort field, so they are indistinguishable here and
+  // fall to the authored index, which is an equivalence class and stays
+  // consistent. An absent field ranks first, before every present value.
   static function cmpVal(a: Null<Val>, b: Null<Val>): Int {
-    if (a == null || b == null) return 0;
+    var ra = valRank(a);
+    var rb = valRank(b);
+    if (ra != rb) return ra < rb ? -1 : 1;
     return switch [a, b] {
       case [VInt(x), VInt(y)]: x < y ? -1 : (x > y ? 1 : 0);
       case [VStr(x), VStr(y)]: Canonical.compareUtf8(x, y);
       case [VBool(x), VBool(y)]: x == y ? 0 : (x ? 1 : -1);
       case [_, _]: 0;
+    }
+  }
+
+  static function valRank(v: Null<Val>): Int {
+    if (v == null) return 0;
+    return switch v {
+      case VBool(_): 1;
+      case VInt(_): 2;
+      case VStr(_): 3;
+      case VList(_, _): 4;
+      case VRec(_): 5;
     }
   }
 
@@ -545,6 +628,27 @@ class Ir {
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
       case NScreen(_, _): "screen";
+    }
+  }
+
+  // The first string a document says, in document order — what a rendering
+  // names the creation by when the IR carries no title field. A pure document
+  // read, so it belongs beside the other reads here rather than in a walk that
+  // needs a runtime: a repeater's rows and a router's shown screen are already
+  // decided by the time a document is read this way (Eval.fold).
+  public static function firstText(k: NodeKind): Null<String> {
+    return switch k {
+      case NText(c): c == "" ? null : c;
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids): {
+        var sorted = kids.copy();
+        sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
+        for (kid in sorted) {
+          var t = firstText(kid.k);
+          if (t != null && t != "") return t;
+        }
+        null;
+      }
+      case NButton(_, _) | NInput(_, _) | NImg(_, _): null;
     }
   }
 
@@ -890,6 +994,34 @@ class Ir {
       edges: [for (e in a.edges) copyEdge(e)],
       root: copyNode(a.root),
       clock: a.clock
+    };
+  }
+
+  // A rebuild names the one field it changes. A caller that enumerates fields
+  // in a structInit literal drops any field it forgets — silently, because a
+  // defaulted field raises no compile error — which is how App.clock and
+  // Cell.from disappear on an edit. Every App rebuild lives here.
+  public static function withRoot(a: App, root: Node): App {
+    return {
+      v: a.v,
+      cells: [for (c in a.cells) copyCell(c)],
+      edges: [for (e in a.edges) copyEdge(e)],
+      root: copyNode(root),
+      clock: a.clock
+    };
+  }
+
+  // The sanctioned assembly for a caller that holds every part: parts in, an
+  // App out, deep-copied like every other boundary so nothing the caller keeps
+  // is aliased by the result. A caller with five parts rebuilds here, never in
+  // a structInit literal at its own seat.
+  public static function app(v: Int, cells: Array<Cell>, edges: Array<EdgeData>, root: Node, ?clock: Null<String>): App {
+    return {
+      v: v,
+      cells: [for (c in cells) copyCell(c)],
+      edges: [for (e in edges) copyEdge(e)],
+      root: copyNode(root),
+      clock: clock
     };
   }
 

@@ -49,9 +49,42 @@ class TestEval {
     derivedInit();
     derivedUnchanged();
     derivedWriteRefusal();
+    predicateDependency();
+    tipCalculator();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+
+  // The tip calculator, driven. Fix.tip() composes what the golem change
+  // recorded as unreachable: a str cell read to int, multiplied by a second
+  // cell, divided by a literal, then shown and concatenated. One write to bill
+  // moves both derived cells and both slots, so the document computes rather
+  // than merely parsing.
+  static function tipCalculator() {
+    var rt = Eval.init(Fix.tip());
+    assert(Ir.eqVal(Eval.cellVal(rt, "tip"), VInt(0)),
+      'tip at t0 is 0, got ${Eval.cellVal(rt, "tip")}');
+    assert(Eval.slotVal(rt, "tip-label", SText) == "0 (15%)",
+      'label at t0, got ${Eval.slotVal(rt, "tip-label", SText)}');
+
+    var rt2 = ok(Eval.pulse(rt, [{cell: "bill", val: VStr("100")}]), "type 100 into bill");
+    assert(Ir.eqVal(Eval.cellVal(rt2, "tip"), VInt(15)),
+      '100 at 15% tips 15, got ${Eval.cellVal(rt2, "tip")}');
+    assert(Eval.slotVal(rt2, "tip-val", SText) == "15",
+      'the value slot reads 15, got ${Eval.slotVal(rt2, "tip-val", SText)}');
+    assert(Eval.slotVal(rt2, "tip-label", SText) == "15 (15%)",
+      'the label slot reads the composed str, got ${Eval.slotVal(rt2, "tip-label", SText)}');
+
+    // The second source is live too: rate is a cell, not a constant folded in.
+    var rt3 = ok(Eval.pulse(rt2, [{cell: "rate", val: VInt(20)}]), "raise rate to 20");
+    assert(Ir.eqVal(Eval.cellVal(rt3, "tip"), VInt(20)),
+      'the same bill at 20% tips 20, got ${Eval.cellVal(rt3, "tip")}');
+
+    // Truncation is the int semantics, not a rounding accident.
+    var rt4 = ok(Eval.pulse(rt3, [{cell: "bill", val: VStr("7")}]), "bill of 7");
+    assert(Ir.eqVal(Eval.cellVal(rt4, "tip"), VInt(1)),
+      '7 at 20% truncates to 1, got ${Eval.cellVal(rt4, "tip")}');
   }
 
   static function intOf(v: Null<Val>): Int {
@@ -324,5 +357,66 @@ class TestEval {
     refuses(Eval.pulse(rt, [{cell: "d", val: VInt(99)}]),
       'writes[0].cell: cell "d" is derived, only its sources may be written',
       "pulse refuses a write to a derived cell");
+  }
+
+  static function row(key: String, tag: String): Val {
+    var m = new Map<String, Val>();
+    m.set("key", VStr(key));
+    m.set("tag", VStr(tag));
+    return VRec(m);
+  }
+
+  static final ELEM = TRec([{name: "key", ty: TStr}, {name: "tag", ty: TStr}]);
+
+  // A filtered view whose predicate is a derived cell: the view reads the list
+  // through its source and the predicate through the λ's payload, so both are
+  // its dependencies. Chain: sel -> p, (list, p) -> view -> n -> shown -> slot.
+  static function filtered(items: Array<Val>): App {
+    return {
+      v: 0,
+      cells: [
+        {id: "list", ty: TList(ELEM), init: VList(ELEM, items)},
+        {id: "sel", ty: TStr, init: VStr("a")},
+        {id: "p", ty: TStr, from: XCell("sel")},
+        {id: "view", ty: TList(ELEM),
+          from: XFn(FFilter({field: "tag", to: XCell("p")}), XCell("list"))},
+        {id: "n", ty: TInt, from: XFn(FCount, XCell("view"))},
+        {id: "shown", ty: TStr, from: XFn(FShowInt, XCell("n"))}
+      ],
+      edges: [{src: SCell("shown"), fn: FIdStr, dst: "t", slot: SText}],
+      root: {id: "t", k: NText("")}
+    };
+  }
+
+  // 7.4 — the predicate cell joins the dependency set and the topological order
+  // consumes the full set. A pulse writing the list and the predicate's source
+  // together renders once, from post-write values; a pulse writing only the
+  // predicate's source still renders, because the view depends on it.
+  static function predicateDependency() {
+    var three = [row("x", "a"), row("y", "b"), row("z", "a")];
+    Eval.evals = 0;
+    var rt = Eval.init(filtered(three));
+    assert(Eval.slotVal(rt, "t", SText) == "2",
+      'genesis filters on the derived predicate: want 2, got ${Eval.slotVal(rt, "t", SText)}');
+    assert(Eval.evals == 1, 'genesis evaluates one edge, got ${Eval.evals}');
+
+    // One action, both cells: the frame is rendered once and from post-write
+    // values — never once from the stale predicate and again from the new one.
+    Eval.evals = 0;
+    var both = ok(Eval.pulse(rt, [
+      {cell: "list", val: VList(ELEM, three.concat([row("w", "b"), row("v", "b")]))},
+      {cell: "sel", val: VStr("b")}
+    ]), "write list and predicate together");
+    assert(Eval.evals == 1, 'one action renders the view once, got ${Eval.evals}');
+    assert(Eval.slotVal(both, "t", SText) == "3",
+      'the view reads post-write list and predicate: want 3, got ${Eval.slotVal(both, "t", SText)}');
+
+    // The predicate alone: the list did not move, so only membership in the
+    // dependency set can carry this write to the view.
+    Eval.evals = 0;
+    var only = ok(Eval.pulse(rt, [{cell: "sel", val: VStr("b")}]), "write the predicate alone");
+    assert(Eval.slotVal(only, "t", SText) == "1",
+      'the predicate alone re-filters: want 1, got ${Eval.slotVal(only, "t", SText)}');
+    assert(Eval.evals == 1, 'the predicate write renders once, got ${Eval.evals}');
   }
 }

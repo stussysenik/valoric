@@ -83,7 +83,7 @@ class Svelte implements Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
     // A row wraps: side by side is the author's intent while the width holds,
     // and past it the alternative is a page that scrolls sideways.
     var d = dir == DH ? "row;flex-wrap:wrap" : "column";
@@ -93,7 +93,7 @@ class Svelte implements Target {
   // The column count is inline, so an emitted grid holds its shape at every
   // width. The served page carries media queries on a class instead; a
   // stylesheet beside the component is a tree, which arrives with task 6.
-  public function grid(cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
     var t = 'repeat(${Ir.colsCount(cols)},minmax(0,1fr))';
     return box('display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st);
   }
@@ -108,11 +108,11 @@ class Svelte implements Target {
     return '$open\n' + [for (k in kids) Web.pad(k, 1)].join("\n") + "\n</div>";
   }
 
-  public function text(content: String, bound: Null<String>, st: Style): String {
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String {
     return '<span${sty(st)}>${slot(content, bound)}</span>';
   }
 
-  public function button(label: String, bound: Null<String>, on: String, row: Bool,
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
                          st: Style): String {
     var press = row ? '() => $on(${Web.ROW})' : on;
     return '<button type="button" onclick={$press}${sty(st)}>${slot(label, bound)}</button>';
@@ -125,7 +125,7 @@ class Svelte implements Target {
 
   // Bound, because the cell is the value: the field shows what the cell holds
   // and every keystroke is a write, so no second copy of the text exists.
-  public function input(cell: CellId, placeholder: String, st: Style): String {
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String {
     return '<input bind:value={${Web.ident(cell)}} '
       + 'placeholder="${Web.attr(placeholder)}"${sty(st)} />';
   }
@@ -135,7 +135,7 @@ class Svelte implements Target {
   // rebuild one. The row's box is written even though the block does not need
   // one: the three targets emit the same box tree, so a document lays out the
   // same way whichever stack it is emitted into.
-  public function each(src: String, kids: Array<String>, st: Style): String {
+  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String {
     var rows = [for (k in kids) Web.pad(k, 3)].join("\n");
     return '<div${sty(st)}>\n'
       + '  {#each $src as ${Web.ROW} (${Web.ROW}.key)}\n'
@@ -149,7 +149,7 @@ class Svelte implements Target {
   // `{#if}` blocks in sequence rather than one `{:else if}` chain: the screens
   // are a list the walk hands over in order, and a chain would make the last
   // screen's spelling differ from the first's.
-  public function screen(at: CellId, kids: Array<Screen>, st: Style): String {
+  public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     var b = new StringBuf();
     b.add('<div${sty(st)}>\n');
     for (k in kids) {
@@ -161,7 +161,7 @@ class Svelte implements Target {
     return b.toString();
   }
 
-  public function img(src: String, alt: String, st: Style): String {
+  public function img(id: NodeId, src: String, alt: String, st: Style): String {
     return '<img src="${Web.attr(src)}" alt="${Web.attr(alt)}"${sty(st)} />';
   }
 

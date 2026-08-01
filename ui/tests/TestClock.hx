@@ -1,6 +1,7 @@
 package ui.tests;
 
 import kernel.ir.Ir;
+import kernel.ir.Ser;
 import kernel.ir.Parse;
 import kernel.eval.Eval;
 import ui.Shell;
@@ -13,8 +14,19 @@ class TestClock {
   static var passed = 0;
   static var failed = 0;
 
+  // Printing without Sys keeps the same class runnable under eval, JS (node)
+  // and C++, which is what lets the gate diff three byte streams instead of
+  // trusting one. Same seam as `ui.tests.Golden` and `tests.Parity`.
+  static function say(s: String): Void {
+    #if js
+      js.Syntax.code("process.stdout.write({0})", s + "\n");
+    #else
+      Sys.print(s + "\n");
+    #end
+  }
+
   static function assert(cond: Bool, msg: String) {
-    if (cond) passed++ else { Sys.println('FAIL: $msg'); failed++; }
+    if (cond) passed++ else { say('FAIL: $msg'); failed++; }
   }
 
   static function main() {
@@ -22,9 +34,42 @@ class TestClock {
     only();
     resume();
     frames();
+    replay();
 
-    Sys.println('$passed passed, $failed failed');
+    say('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
+  }
+
+  // The determinism payload. The same document walked through the same
+  // recorded deltas must read the same on every target — the kernel that
+  // builds the page is the kernel that serves it, so a clock that drifts
+  // between targets is a page that cannot be replayed.
+  static final DELTAS = [16, 16, 17, 16, 33, 16, 16, 50, 16, 16, 8, 16];
+
+  static function replay() {
+    var rt = Eval.init(doc("clock"));
+    var trace = [];
+    for (dt in DELTAS) {
+      rt = tick(rt, dt);
+      trace.push(Std.string(val(rt, "t")));
+    }
+    say("--- clock replay ---");
+    say(trace.join(" "));
+    say(stateBytes(rt));
+
+    // twice through the same deltas from the same start is the same bytes:
+    // the run carries no hidden reading of the wall clock
+    var again = Eval.init(doc("clock"));
+    for (dt in DELTAS) again = tick(again, dt);
+    assert(stateBytes(again) == stateBytes(rt), "two runs of one delta sequence disagree");
+  }
+
+  // The document with its cells at their current values. A derived cell's
+  // value is not state, so writing it back would state two origins.
+  static function stateBytes(rt: Rt): String {
+    var a = Ir.copyApp(rt.app);
+    for (c in a.cells) if (c.from == null) c.init = Eval.cellVal(rt, c.id);
+    return Ser.serializeApp(a);
   }
 
   // The command table is derived from the document, so a document that names

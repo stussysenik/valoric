@@ -34,6 +34,8 @@ class TestCam {
     clamp();
     anchor();
     rung();
+    hitmap();
+    fit();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -170,5 +172,88 @@ class TestCam {
         assert(Cam.LADDER.indexOf(n) >= 0, 'step from $z lands on a rung, got $n');
       }
     }
+  }
+
+  // The composed claim task 4 makes: a press at a part's DRAWN position returns
+  // that part. The old mapping divided the drawn box's width out of the client
+  // point, which is the display scale read back off the layout — correct only
+  // while the pan is zero. Here the pan is never zero, and the press point is
+  // computed by the same `screen` the drawing uses, so a hit that disagrees
+  // with the picture fails by name.
+  static function hitmap() {
+    var parts: Array<ui.Project.Hit> = [
+      {id: cast "inc", x: 16, y: 16, w: 96, h: 32},
+      {id: cast "cnt", x: 16, y: 96, w: 64, h: 24},
+      {id: cast "list", x: 160, y: 240, w: 200, h: 120}
+    ];
+    for (p in PANS) for (z in Cam.LADDER) {
+      var c: Cam = {x: p.x, y: p.y, z: z};
+      for (h in parts) {
+        // The part's centre, drawn: scene -> device through the camera.
+        var d = Cam.screen(c, h.x + Std.int(h.w / 2), h.y + Std.int(h.h / 2));
+        var at = Cam.scene(c, d.x, d.y);
+        var got = ui.Project.at(parts, at.x, at.y);
+        assert(got != null && (got : String) == (h.id : String),
+          'press at the drawn centre of ${h.id} under pan ${p.x},${p.y} at z=$z returns it, got $got');
+      }
+      // A press outside every part is nothing, not the nearest part: the
+      // mapping must not fold the miss back onto the scene.
+      var far = Cam.screen(c, -4000, -4000);
+      var off = Cam.scene(c, far.x, far.y);
+      assert(ui.Project.at(parts, off.x, off.y) == null,
+        'a press off the scene at z=$z takes nothing');
+    }
+  }
+
+  // `Fit` framed as an equation with one answer: the box is inside the region
+  // with its margin, and no larger legal zoom also achieves that. The second
+  // half is what makes it a fit rather than a zoom-out — a heuristic that lands
+  // somewhere near the right value passes the first half and fails here.
+  static function fit() {
+    var boxes = [
+      {x: 0, y: 0, w: 390, h: 844},        // a phone frame at the origin
+      {x: -120, y: -40, w: 2400, h: 300},  // wide, and left of the origin
+      {x: 900, y: 900, w: 24, h: 24},      // small and far out
+      {x: 0, y: 0, w: 100000, h: 100000}   // past the bottom of the range
+    ];
+    for (b in boxes) for (r in [{w: 1280, h: 800}, {w: 400, h: 900}, {w: 96, h: 96}]) {
+      var pad = 32;
+      var c = Cam.fit(b, r.w, r.h, pad);
+      assert(c.z >= Cam.Z_MIN && c.z <= Cam.Z_MAX, 'fit lands in range, got ${c.z}');
+      var inside = fits(b, c, r.w, r.h, pad);
+      // Only claim containment where the range can express it: a box larger
+      // than the region at Z_MIN cannot be framed, and the honest answer there
+      // is Z_MIN rather than an illegal zoom.
+      if (c.z > Cam.Z_MIN)
+        assert(inside, 'fit frames $b in ${r.w}x${r.h}, got $c');
+      // Maximality, stated at a resolution the integer arithmetic can carry:
+      // one percent more zoom does not fit. A `Fit` that lands a whole percent
+      // short is the zoom-out this assertion exists to catch.
+      if (inside && c.z < Cam.Z_MAX)
+        assert(!fitsAt(b, Std.int(c.z * 101 / 100) + 1, r.w, r.h, pad),
+          'no zoom a percent above ${c.z} also frames $b in ${r.w}x${r.h}');
+      // Centred: the slack left over is the same on both sides, within the one
+      // pixel the integer halving can lose.
+      var l = c.x + Std.int(b.x * c.z / Cam.Z_ONE);
+      var rr = r.w - (c.x + Std.int((b.x + b.w) * c.z / Cam.Z_ONE));
+      assert(Math.abs(l - rr) <= 2, 'fit centres $b horizontally, left $l right $rr');
+    }
+  }
+
+  // Whether the box, seen through this camera, lies inside the padded region.
+  static function fits(b: {x: Int, y: Int, w: Int, h: Int}, c: Cam, vw: Int, vh: Int, pad: Int): Bool {
+    var a = Cam.screen(c, b.x, b.y);
+    var d = Cam.screen(c, b.x + b.w, b.y + b.h);
+    return a.x >= pad && a.y >= pad && d.x <= vw - pad && d.y <= vh - pad;
+  }
+
+  // The same question at a zoom the fit did not choose, centred the same way.
+  static function fitsAt(b: {x: Int, y: Int, w: Int, h: Int}, z: Int, vw: Int, vh: Int, pad: Int): Bool {
+    if (z > Cam.Z_MAX) return false;
+    var cx = b.x + Std.int(b.w / 2);
+    var cy = b.y + Std.int(b.h / 2);
+    var c: Cam = {x: Std.int(vw / 2) - Std.int(cx * z / Cam.Z_ONE),
+                  y: Std.int(vh / 2) - Std.int(cy * z / Cam.Z_ONE), z: z};
+    return fits(b, c, vw, vh, pad);
   }
 }
