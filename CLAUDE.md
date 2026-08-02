@@ -171,7 +171,7 @@ A spec must be self-contained: implementable by a model that never saw the origi
 ## Browser Review Is the User's Instrument
 
 - **Claude never drives chrome-devtools MCP** — no navigate, click, key press, snapshot or screenshot loop. Enforced by `permissions.ask` in `.claude/settings.json`; if the prompt appears, the answer is to stop and hand over, not to ask for approval.
-- When a page needs looking at: build it, start `ui/serve.sh`, hand the user the URL, and **stop**. The live review is theirs.
+- When a page needs looking at: run `./v web` — the one dev command (builds the canvas, serves http://127.0.0.1:8011/bin/dom.html) — hand the user the URL, and **stop**. The live review is theirs.
 - One headless shot inside a gate script (measure, dump, exit) is allowed — an interactive driving session is not.
 - **Never run root `verify.sh` mid-change.** `mac/verify_mac.sh` launches `Valoric.app` to prove it stays alive, so every root run throws a window onto the user's screen and closes it. During feature work run only the subsystem gate for the code being touched (`haxe --main <Test> --interp` is usually enough). The root gate runs **once**, at the end, when the unit is finished — that is the only moment its output means anything anyway.
 

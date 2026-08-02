@@ -28,14 +28,14 @@ Everything below the status line is derived from disk on every regeneration — 
 | | |
 |---|---|
 | Wave | **4 of 5** |
-| Tasks | **244 done · 62 open** (80% of implementable) |
-| Gates | **76 of 94 passing** — `verify.sh` cumulative |
-| State recorded | 2026-08-01 |
+| Tasks | **261 done · 72 open** (78% of implementable) |
+| Gates | **79 of 97 passing** — `verify.sh` cumulative |
+| State recorded | 2026-08-02 |
 | Blocked | no |
 <!-- /gen:pulse -->
 
 <!-- gen:repo -->
-**52 commits** on `main` · HEAD `2b858ea docs: merge records, D115/D116 front door and mirror method` · 2026-07-31 12:24
+**54 commits** on `main` · HEAD `1c779fd feat(golem): teach the grammar in the prompt, surface provider faults` · 2026-08-01 14:24
 <!-- /gen:repo -->
 
 ### Progress by wave
@@ -54,16 +54,17 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 | 5 | ✓ `ship` | sync, one-click deploy, the paid tier | `████████████` | 9/9 |
 | — | `data` | collections in the algebra — the aggregate type | `████████████` | 29/29 |
 | — | `studio` | many projects — project store, per-project preview | `████████████` | 6/6 |
-| — | `golem` | the proposer seam — provider as a registry entry | `███████████░` | 13/14 |
+| — | `golem` | the proposer seam — provider as a registry entry | `████████████` | 14/14 |
 | — | `body` |  | `████████████` | 8/8 |
-| — | `clock` |  | `█████████░░░` | 5/7 |
+| — | `clock` |  | `██████████░░` | 6/7 |
 | — | `console` |  | `░░░░░░░░░░░░` | 0/33 |
 | — | `edit` | direct manipulation, Nim-era | `░░░░░░░░░░░░` | superseded by `editor` (D27) |
 | — | `emit` |  | `████████████` | 16/16 |
-| — | `expr` |  | `███████████░` | 11/12 |
-| — | `graft` |  | `██████░░░░░░` | 7/13 |
+| — | `expr` |  | `████████████` | 12/12 |
+| — | `graft` |  | `███████░░░░░` | 8/13 |
 | — | `grain` |  | `░░░░░░░░░░░░` | 0/13 |
 | — | `intake` |  | `░░░░░░░░░░░░` | 0/12 |
+| — | `justify` |  | `░░░░░░░░░░░░` | 0/10 |
 | — | `mac` |  | `████████████` | 7/7 |
 | — | `morph` |  | `████████████` | 9/9 |
 | — | `nav` |  | `████████████` | 10/10 |
@@ -71,8 +72,9 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 | — | `place` |  | `█████████░░░` | 9/12 |
 | — | `proof` |  | `░░░░░░░░░░░░` | 0/10 |
 | — | `range` |  | `████████████` | 8/8 |
-| — | `sect` |  | `█████████░░░` | 8/11 |
+| — | `sect` |  | `██████████░░` | 9/11 |
 | — | `summon` |  | `███████████░` | 12/13 |
+| — | `swap` |  | `████████░░░░` | 12/17 |
 | — | `tile` |  | `············` | 0/0 |
 | — | archived | `2026-07-30-editor`, `2026-07-30-golem`, `typed-scale` | `████████████` | — |
 <!-- /gen:progress -->
@@ -80,7 +82,7 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 ### Gates
 
 <!-- gen:gates -->
-**76 passing · 18 open or informational.**
+**79 passing · 18 open or informational.**
 
 Gates print what they did not prove; a gate is never restated as fresh without being re-run.
 
@@ -139,6 +141,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `editor_refusal` | CONTESTED 2026-07-31 (PM/QA) — THIS PASS IS FICTION IN PART AND MUST NOT BE BUILT ON. The record below claims Shell.hush() clears the refusal sentence and that… |
 | `editor_undo_live` | passed — selftest undo verdict on the served page: 2 presses, 2 undos, 1 redo, fork unreachable, document byte-identical |
 | `emit` | kernel/verify_emit.sh ALL GATES PASSED 2026-07-31, RE-RUN AND CONFIRMED BY PM/QA (exit 0, not self-reported) after emit 8b landed: 25 golden projects / 35 file… |
+| `emit_tape` | passed 2026-08-01T17:05+0200 -- 14 of 16 recordings emit through all 5 targets (70 projects), both sides of the count derived: records on disk, refusals the wr… |
 | `expr` | passed 2026-07-31 batch 4 (seat B): expr task 8 ticked — golem grammar rows for read-int + the five operators + the derived cell in golem/Golem.hx; TestGolem 8… |
 | `face_tokens` | respec pending — achromatic neutrals, 11/12/14px chrome, 2/4/6 radii, tracking scale; macOS register default 2026-07-27 (user direction): platform-first type s… |
 | `golem` | PASS 2026-07-30 — TestGolem 73/0; scorecard 10/10 valid, 0 copied, avg 21973ms (gpt-oss-120b) |
@@ -149,6 +152,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `ir_act` | passed — 36/0 counter reads 3, toggle/set/incr, edit-through-input, wrong-kind refusals, render determinism |
 | `ir_core` | PASS-EXCEPT-PERF 2026-07-30T02:10 — re-run on the expr 1-2 tree. Green: 4 negative compiles, ir types 174/0, serialize 21/0, parse 92/0, repair 17/0, eval 67/0… |
 | `ir_eval` | passed — 77/0 genesis pulse, diamond one-eval-per-edge, snapshot independence, write refusals, derived-cell init/topo-order/eval, derived-write refusal in pulse |
+| `ir_lisp` | passed — 32/0, 25 apps of 60 documents: print → read → Canonical.serialize is byte-identical to Ser.serializeApp over the whole tree; 7 syntax refusals; reach… |
 | `ir_parity` | passed — cpp == js == eval byte-identical on serialize, 20 refusals, repair, 20-step trace (golden parity.txt) |
 | `ir_parse` | passed — 117/0 gate-1 shape + gate-2 graph, exact path: msg renderings, 1000-app round-trip byte identity, expression type checks, XField-in-from refusal, deri… |
 | `ir_perf` | passed — 256 cells / 2341 nodes / 2048 edges: p50 0.15ms p99 0.41ms (bound 5ms, C++ release); 6ms injection exits non-zero |
@@ -168,6 +172,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `morph` | passed 2026-07-30 — TestMorph 29/0 (90-pair corpus golden), kernel/verify_morph.sh 6 legs ALL GATES PASSED, all six proven red; Doc.morph collapsed to one poli… |
 | `nav` | CONTESTED 2026-07-31 (PM/QA) — THE D68 LEG OF THIS PASS IS FICTION; the rest is unaudited. The claim below names Shell.boxes serializing ten chrome-region boxe… |
 | `openspec_validate` | passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, wh… |
+| `run_seat` | passed 2026-08-01T17:05+0200 -- `npm run build` in run/ exit 0, 415 modules transformed, 1.62s: 39 documents (25 corpus + 14 generated) x 4 mounted targets com… |
 | `scale_retarget` | passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user |
 | `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy… |
 | `ship_serve` | passed 2026-07-30 — task 6. sync/verify_ship.sh exit 0, ALL GATES PASSED: wire 64/0, store 37/0, http 29/0, serve 46/0, layering, four round-trip legs (seed/se… |
@@ -210,21 +215,27 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 ### Next actions
 
 <!-- gen:next -->
-1. **FACTORY** — PALETTE UNBUILT — workspace 10.2 UN-TICKED 2026-08-01 by PM/QA with grep inline. The Alfred-class command palette (openPal, score, sift, the .pal box, the Commands input) died in merge c639b1e and counts 0 in ui/. What renders as 'Palette' is cats(rows), a category panel pin. Recoverable IN FULL from `git show c4cf0c3…
-2. **FACTORY** — sect 4.2 — ui/Shell.hx Accept welds through Sect.weld and commits ONE op through ui/Hist.hx; a weld refusal renders in the status strip as the kernel's own text and the phase stays holding. Sect.weld and the section ask both landed 2026-08-01, so this is the last code between the tree and the demo's section-by-section…
-3. **FACTORY** — MERGE-LOSS RESIDUE narrowed 2026-08-01 by PM/QA: of the 19 functions c639b1e dropped, 7 are truly absent from every file in ui/ — boxOf, hushed, landNo, openPal, perform, shut, valOf. The other twelve survive elsewhere. Audit those 7 against their ticked tasks before trusting any workspace box.
-4. **FACTORY** — Q-sect-3 (filed 2026-08-01 by seat B, NOTES.md): tests.Parity.corpus() is a TEST fixture, so product code reading it drags kernel/tests onto the classpath and package `tests` collides with golem/tests. Worked around by classpath ordering. The real repair is moving corpus() into product code — a kernel unit.
-5. **FACTORY** — OVERLAP FIX IS UNGATED (seat C, 2026-08-01): flex:none on the device select is what stops Rulers clipping it to 'esktop', and deleting it leaves TestShell 12568/0 green. The only instrument that can go red is a headless box dump in ui/verify_canvas.sh — one leg asserting no two .top > * rects intersect at 1440px.
-6. **FACTORY** — DEMO 2026-08-02 (South Park Commons, filed 2026-08-01 by PM/QA from user direction) — the deadline is TOMORROW, not 08-05, and the paying target is comic-shop + restaurant websites with customers wanted in August. The demo script, in order: a sentence builds a comic-shop page SECTION BY SECTION (hero, features, hours,…
-7. **FACTORY** — EMIT GOLDEN NAMESPACE IS FLAT while the corpus read is now two-level — filed 2026-08-01 by PM/QA from seat A. kernel/tests/Emitted.hx stem() takes the BASENAME, so kernel/corpus/sect/hero.json emits to kernel/tests/golden/emit/hero.react with the sect/ prefix dropped. No collision today (the four section names are dis…
-8. **FACTORY** — Q-sect-1 NOW COVERS SIX BARE WORDS, not two — filed 2026-08-01 by PM/QA from seat A. Beyond `sect` and `weld`, the four shipped section files spend `hero`, `feat`, `price` and `foot` in the closed lexicon (D53). USER CLOSES. sect task 3 stays shut until then; tasks 1-2 are landed and verified.
-9. **FACTORY** — sect — NEW CHANGE written 2026-08-01 (teacher, attended): proposal + three specs (sect-corpus, sect-weld, sect-loop) + tasks. Next unit is task 1.1 (kernel/tests/Parity.hx, corpus() descends one level). Q-sect-1 (two lexicon words, `sect` and `weld`) blocks task 3 ONLY — tasks 1 and 2 proceed. USER CLOSES Q-sect-1.
-10. **FACTORY** — ui/verify_canvas.sh OWES A RUN — the drag-feedback unit (Edit.landing + Project.overlay bar + TestEdit.previews) landed 2026-08-01T00:25+0200 with TestEdit 9229/0, TestProject 1293/0, TestShell 9644/0, but the gate refused because port 8011 was bound by the live review. Run it once the review ends; nothing else in tha…
-11. **FACTORY** — TOOLBAR OVERLAP — filed 2026-08-01 by PM/QA from the user's screenshot: the Rulers button overlaps the device select ('esktop' visible), and Publish renders twice (top-right and bottom-right). Space is conserved (D68 rule 1: a box is sized by its slot) — this is a chrome defect, not a face preference. A `workspace` un…
-12. **FACTORY** — Q27 RESIDUE — Emit.lam (kernel/emit/Emit.hx:265) throws for FProject \| FSort \| FFilter, and Emit.app reaches it through expr() because derived cells are emitted. LATENT, not live: Ir.readFn has no wire word for any of the three, so no parsed document builds one. An `emit` unit. This is all Q27 now names; DOCS/DECISION…
-13. **FACTORY** — place task 12 — USER GATE, live review. The owner drives the canvas: wheel-zoom, space-pan, rulers, guides, snapping, the six align acts. No agent closes it. place is otherwise 10/12 with tasks 8 and 10 held by the D127 fork.
-14. **FACTORY** — place task 8 + Q29 — one D127 fork, not two: geometry is not a parameter today, which is why both reorder-within-stack and the two distribute acts are blocked. Route 2 (no kernel type) recommended, confidence 0.75. USER PROMOTES — no agent closes it.
-15. **FACTORY** — emit task 9 and expr 9b remain recorded forks; no agent may close them. Then act zero unchanged (generative web builder + D86 runtime in served pages), then the index (D111/D112), then component-library rows inside emit (D114). D107-D127 are proposed, not agreed — the user promotes.
+1. **FACTORY** — Q-swap-4 FILED 2026-08-02 by the swap 3.1 student: a shipped project has no token pack. Every skin's rules read var(--space-*), var(--ink-*) and nothing in frame, skin or ship registries writes the :root block, so a served static project renders with collapsed spacing and default colour while every emit leg is green.…
+2. **FACTORY** — ui/verify_canvas.sh OWES FOUR RUNS (was three), 2026-08-01: two banked drag-feedback runs, seat B's overlap leg from batch 12, and seat A's NEW `pal` selftest leg which has never been run at all. The palette's whole DOM behaviour (openPal, the .pal box, run(c.name), Escape, outside-dismiss) is #if js and reachable by…
+3. **FACTORY** — UNOWNED WRITER IN ui/, filed 2026-08-01 by PM/QA. ui/HarnessEdit.hx rewritten at 01:57:34 mid-session by no batch-13 seat (A diffs clean against its backups, B was kernel-only, C wrote zero bytes). The change converts the harness from a native select to drawn pick controls and makes refuse() return null, DELETING a me…
+4. **FACTORY** — workspace 10.1 UN-TICKED 2026-08-01 by PM/QA (seat C audit, counts re-run). The id-keyed command registry is fiction: perform( 0 across all 12 ui/*.hx, group( 0, TestShell.registry() 0, Shell.table() returns {name,key,menu} with no id, run(cmd) matches c.name. Dispatch survives as run: Void->Void closures from act(nam…
+5. **FACTORY** — workspace 4.4 FLAGGED (left ticked) 2026-08-01: Reset's act is real but the genesis compare died with valOf. The `run` selftest takes base = live() AFTER pressing Reset, so it compares Reset against its own last answer. One of the eight standing red selftests.
+6. **FACTORY** — THE TWELVE UNVERIFIED SURVIVORS, filed 2026-08-01 by PM/QA from seat C. Of the 19 functions c639b1e dropped, seven were audited; the other twelve were called 'survives elsewhere' and that claim has never been checked. 10.1 shows what the class costs: a whole subsystem claimed by a ticked box with a gate that does not…
+7. **FACTORY** — ui/verify_canvas.sh OWES THREE RUNS (was two) — the two banked drag-feedback runs plus seat B's new overlap leg. Port 8011 is bound by the owner's live review (pid 70590). One run with the port free closes three things no agent may self-grade: the in-page Accept check under weld semantics, the `rule` rename actually s…
+8. **FACTORY** — sect 4.2 — ui/Shell.hx Accept welds through Sect.weld and commits ONE op through ui/Hist.hx; a weld refusal renders in the status strip as the kernel's own text and the phase stays holding. Sect.weld and the section ask both landed 2026-08-01, so this is the last code between the tree and the demo's section-by-section…
+9. **FACTORY** — MERGE-LOSS RESIDUE narrowed 2026-08-01 by PM/QA: of the 19 functions c639b1e dropped, 7 are truly absent from every file in ui/ — boxOf, hushed, landNo, openPal, perform, shut, valOf. The other twelve survive elsewhere. Audit those 7 against their ticked tasks before trusting any workspace box.
+10. **FACTORY** — Q-sect-3 (filed 2026-08-01 by seat B, NOTES.md): tests.Parity.corpus() is a TEST fixture, so product code reading it drags kernel/tests onto the classpath and package `tests` collides with golem/tests. Worked around by classpath ordering. The real repair is moving corpus() into product code — a kernel unit.
+11. **FACTORY** — OVERLAP FIX IS UNGATED (seat C, 2026-08-01): flex:none on the device select is what stops Rulers clipping it to 'esktop', and deleting it leaves TestShell 12568/0 green. The only instrument that can go red is a headless box dump in ui/verify_canvas.sh — one leg asserting no two .top > * rects intersect at 1440px.
+12. **FACTORY** — DEMO 2026-08-02 (South Park Commons, filed 2026-08-01 by PM/QA from user direction) — the deadline is TOMORROW, not 08-05, and the paying target is comic-shop + restaurant websites with customers wanted in August. The demo script, in order: a sentence builds a comic-shop page SECTION BY SECTION (hero, features, hours,…
+13. **FACTORY** — EMIT GOLDEN NAMESPACE IS FLAT while the corpus read is now two-level — filed 2026-08-01 by PM/QA from seat A. kernel/tests/Emitted.hx stem() takes the BASENAME, so kernel/corpus/sect/hero.json emits to kernel/tests/golden/emit/hero.react with the sect/ prefix dropped. No collision today (the four section names are dis…
+14. **FACTORY** — Q-sect-1 NOW COVERS SIX BARE WORDS, not two — filed 2026-08-01 by PM/QA from seat A. Beyond `sect` and `weld`, the four shipped section files spend `hero`, `feat`, `price` and `foot` in the closed lexicon (D53). USER CLOSES. sect task 3 stays shut until then; tasks 1-2 are landed and verified.
+15. **FACTORY** — sect — NEW CHANGE written 2026-08-01 (teacher, attended): proposal + three specs (sect-corpus, sect-weld, sect-loop) + tasks. Next unit is task 1.1 (kernel/tests/Parity.hx, corpus() descends one level). Q-sect-1 (two lexicon words, `sect` and `weld`) blocks task 3 ONLY — tasks 1 and 2 proceed. USER CLOSES Q-sect-1.
+16. **FACTORY** — ui/verify_canvas.sh OWES A RUN — the drag-feedback unit (Edit.landing + Project.overlay bar + TestEdit.previews) landed 2026-08-01T00:25+0200 with TestEdit 9229/0, TestProject 1293/0, TestShell 9644/0, but the gate refused because port 8011 was bound by the live review. Run it once the review ends; nothing else in tha…
+17. **FACTORY** — TOOLBAR OVERLAP — filed 2026-08-01 by PM/QA from the user's screenshot: the Rulers button overlaps the device select ('esktop' visible), and Publish renders twice (top-right and bottom-right). Space is conserved (D68 rule 1: a box is sized by its slot) — this is a chrome defect, not a face preference. A `workspace` un…
+18. **FACTORY** — Q27 RESIDUE — Emit.lam (kernel/emit/Emit.hx:265) throws for FProject \| FSort \| FFilter, and Emit.app reaches it through expr() because derived cells are emitted. LATENT, not live: Ir.readFn has no wire word for any of the three, so no parsed document builds one. An `emit` unit. This is all Q27 now names; DOCS/DECISION…
+19. **FACTORY** — place task 12 — USER GATE, live review. The owner drives the canvas: wheel-zoom, space-pan, rulers, guides, snapping, the six align acts. No agent closes it. place is otherwise 10/12 with tasks 8 and 10 held by the D127 fork.
+20. **FACTORY** — place task 8 + Q29 — one D127 fork, not two: geometry is not a parameter today, which is why both reorder-within-stack and the two distribute acts are blocked. Route 2 (no kernel type) recommended, confidence 0.75. USER PROMOTES — no agent closes it.
+21. **FACTORY** — emit task 9 and expr 9b remain recorded forks; no agent may close them. Then act zero unchanged (generative web builder + D86 runtime in served pages), then the index (D111/D112), then component-library rows inside emit (D114). D107-D127 are proposed, not agreed — the user promotes.
 <!-- /gen:next -->
 
 ### Parked — the user's call, never the factory's
@@ -261,16 +272,16 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 <!-- gen:log -->
 | When | Role | Unit |
 |---|---|---|
-| 2026-08-01 01:19 | Pm/qa | batch 11 three seats, two units landed and one seat correctly wrote zero bytes |
-| 2026-08-01 01:09 | Pm/qa | batch 10 three seats green: clock 5 ticked (Shell delegates to Project, TestShell 9644->12568/0), clock 6 three-target… |
-| 2026-08-01 01:06 | Pm/qa | batch 10, three seats, attended, main |
-| 2026-08-01 00:44 | Teacher | sect change written (proposal + sect-corpus/sect-weld/sect-loop specs + tasks + NOTES): a section is a plain document i… |
-| 2026-08-01 00:25 | Pm/qa | drag feedback — the ghost was lying: it followed the pointer across open canvas while the release could only reorder wi… |
-| 2026-07-31 23:57 | Pm/qa | batch 8 — four seats: place 11 + the rAF defect (look() rebuilt every panel per pointermove, now one frame per camera c… |
-| 2026-07-31 23:56 | Pm/qa | review sitting SERVED — bin/canvas.js rebuilt clean (567095 bytes, haxe exit 0), python3 -m http.server 8011 at http://… |
-| 2026-07-31 23:50 | Pm/qa | batch 8 three seats dispatched, zero code produced: an out-of-batch session (PID 42035, 19:10) held every write set and… |
-| 2026-07-31 23:16 | Pm/qa | batch 6 integration: THREE seats on disjoint directories, all three green, all five gates re-run together on the combin… |
-| 2026-07-31 23:16 | Seat-c | batch 6 (ds/): range task 6 first clause LANDED, second clause reported blocked and later closed by a SIBLING batch 7 |
+| 2026-08-02 03:07 | Pm/qa | wrap-up — DOCS/2026-08-02-investor-note.md written (additive to 07-27, strikethrough for moved figures) |
+| 2026-08-02 02:33 | Pm/qa | tandem batch 16 — swap 2.4, 3.2, 4.1 landed |
+| 2026-08-02 02:31 | Teacher | justify spec written: NStack emits only direction+gap (Html.hx:215), justify-content and flex-grow absent from kernel+ui |
+| 2026-08-02 01:32 | Student | swap 3.1 — the ship registry: Ship.hx + ships/Static.hx + Emit.project(a,t,k,s), the one line where frame x skin x ship… |
+| 2026-08-02 01:14 | Student | swap 2.3 util skin: verify_emit 0 (22 legs/33 PASS), TestEmit 122/0, util.css 244 rules one checksum over 125 projects,… |
+| 2026-08-02 00:47 | Student | swap 2.2 — the sheet skin row: one rule per (role, declarations) in app.css, class = role word + ordinal, Registry hold… |
+| 2026-08-02 00:25 | Student | swap 2.1 — Skin interface + inline row |
+| 2026-08-01 21:56 | Student | swap 1.5 — Golem teaches the nine roles |
+| 2026-08-01 21:48 | Student | swap 1.4 roles onto the corpus: 131 roles on 21 documents, 16 pages now emit a real <ul>/<li> |
+| 2026-08-01 18:58 | Student | swap 1.3 role reaches the element: El.hx one table, five frames, goldens byte-identical |
 <!-- /gen:log -->
 
 ---
@@ -306,7 +317,7 @@ The laws that bind the code, in short form — the full canon is [`DOCS/VALORIC.
 ./verify.sh          # cumulative gate suite — every wave built so far
 ./status.sh          # three-horizon board, derived every run, stored nowhere
 tasks/timeline.sh    # the full story from session.log
-ui/serve.sh          # serve the workbench for live review
+./v web              # the one dev command: build + serve the workbench at http://127.0.0.1:8011/bin/dom.html
 ```
 
 `verify.sh` composes the repository gates (`tasks/verify_layout.sh`, the rundown check) and the per-subsystem gates (`ds/verify_ds.sh`, `kernel/verify_m10.sh`, `kernel/verify_ircore.sh`, `ui/verify_canvas.sh`). Gates print what they did **not** prove. Requires Haxe 4.3.7 + hxcpp; `bin/` is regenerable build output and is gitignored.
@@ -326,14 +337,14 @@ A third language in the tree is a **gate failure**, not a preference — that is
 | `ds/` | 75 |
 | `golem/` | 605 |
 | `golem/tests/` | 406 |
-| `kernel/` | 8,823 |
-| `kernel/tests/` | 6,911 |
-| `sync/` | 1,237 |
-| `sync/tests/` | 1,300 |
-| `tasks/` | 1,046 |
-| `ui/` | 6,458 |
-| `ui/tests/` | 4,091 |
-| **total** | **30,952** |
+| `kernel/` | 9,567 |
+| `kernel/tests/` | 7,513 |
+| `sync/` | 1,306 |
+| `sync/tests/` | 1,551 |
+| `tasks/` | 1,621 |
+| `ui/` | 6,877 |
+| `ui/tests/` | 4,834 |
+| **total** | **34,355** |
 <!-- /gen:code -->
 
 ### Repo map
@@ -390,7 +401,7 @@ The workbench is itself a creation — the shell is an IR document rendered by t
 
 ### Review is the user's instrument
 
-Claude never drives the browser. When a page needs looking at: build it, start `ui/serve.sh`, hand over the URL, stop. Norman's criteria — discoverability, signifiers, feedback, conceptual model, constraints — are acceptance criteria written as scenarios a person can fail. The face has been vetoed three times; each veto is recorded in the [decision ledger](#decision-ledger) rather than argued away.
+Claude never drives the browser. When a page needs looking at: build it with `./v web`, hand over the URL, stop. Norman's criteria — discoverability, signifiers, feedback, conceptual model, constraints — are acceptance criteria written as scenarios a person can fail. The face has been vetoed three times; each veto is recorded in the [decision ledger](#decision-ledger) rather than argued away.
 
 ---
 
@@ -469,7 +480,7 @@ Stated in advance, so the project can be proven wrong rather than defended:
 Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`**; a veto is binding and reverts dependent artifacts the same turn. Confidence is stated 0–1, one counter-argument maximum, then both positions are recorded. Full text with positions and confidences: [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md).
 
 <!-- gen:decisions -->
-**21** agreed · **6** contested · **1** superseded · **105** proposed
+**21** agreed · **6** contested · **1** superseded · **110** proposed
 
 | # | Decision | Status |
 |---|---|---|
@@ -602,10 +613,15 @@ Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`*
 | D126 | **A target method leads with the node's id.** `Target`'s eight NodeKind methods took the no… | proposed |
 | D127 | **Everything is parametric: a creation is a vector of named parameters, and generation is a… | proposed |
 | D128 | **Lean 4 enters as an emit target and a proof of the *checker*, never as a kernel dependency | proposed |
+| D133 | **Haxe is the moat, and the moat is that every competitor emits the language it is written… | proposed |
 | D129 | **Haxe's own ecosystem enters as target rows, never as our chrome or our organs.** The user… | proposed |
 | D130 | **HaxeUI for Valoric's own chrome is the standing D20 escalation and is the user's to close… | contested |
 | D131 | **The publishable library already exists | proposed |
 | D132 | **The demo is two customer sites building themselves from a sentence | proposed |
+| D134 | **One route holds the rest of the spend: React generation into a publishable, deployable, r… | proposed |
+| D128 | **The generative loop is an end-to-end test, and the ledger's devtool is the instrument tha… | proposed |
+| D135 | **The IR gets a text surface: an s-expression reader and printer, and it decides nothing.**… | proposed |
+| D136 | **The stack stays three languages | proposed |
 <!-- /gen:decisions -->
 
 ---

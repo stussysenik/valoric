@@ -306,7 +306,8 @@ A research entry is "bad" if:
 | IR types | Haxe ADTs, branded types, closed enums | exhaustive match, deep-copy | ~2k |
 | Face tokens | `ds/tokens.json` → `ds/lint.sh` | no raw values in ui/ | ~0.5k |
 | Canvas | Haxe → DOM (backend-submitted scene graph) | 13.2ms render, first frame | ~2.5k |
-| Workspace | Haxe Shell.hx + per-page layouts | 1774 workspace-shell tests | ~2k |
+| Workspace | Haxe Shell.hx + per-page layouts | ~~1774 workspace-shell tests~~ → 14004 / 0 (2026-08-02) | ~2k |
+| Emit line | `Emit.project(app, target, skin, ship)` | 25 legs / 40 PASS, 125 projects, 175 goldens unmoved | ~2k |
 
 ### Cross-change bindings
 
@@ -318,6 +319,8 @@ A research entry is "bad" if:
 | `project` (pure fold) | kernel | canvas, workspace |
 | `workbench.*` tokens | face (ds/tokens.json) | workspace shell |
 | `BackendKind` | canvas (Backend.hx) | extension gate |
+| `Skin` / `Ship` registries | kernel (emit/Skin.hx, emit/Ship.hx) | every emitted project |
+| `bin/creations.json` | `tasks/Creations.hx` (corpus + tape) | workbench project pane (swap 4.2) |
 
 ---
 
@@ -326,10 +329,13 @@ A research entry is "bad" if:
 | Iteration | Date | Change | Gate |
 |-----------|------|--------|------|
 | v0.0 | 2026-07-25 | Conviction memo + thesis | — |
-| v0.1 | 2026-07-26 | Waves 1-2: face + ledger + kernel | verify.sh green (241 assertions) |
+| v0.1 | 2026-07-26 | Waves 1-2: face + ledger + kernel | ~~verify.sh green (241 assertions)~~ → superseded 2026-08-02: 14004 workspace + 122 emit units |
 | v0.2 | 2026-07-27 | Wave 3: canvas + D19 workspace | Built, then REJECTED at live review |
 | v0.3 | 2026-07-27 | D24 Resolve page model respec | AWAITING USER VISUAL GATE |
 | v0.4 | — | D24 student build + canvas task 10 | gates + live review |
+| v0.5-pre | 2026-08-01 | `sect` / `nav` / `golem` — corpus sections, router, grammar in the prompt | archived; nav 10/10, golem 14/14 |
+| v0.5-pre | 2026-08-02 | `swap` 2.x–4.1 — the emit line: frame × skin × ship | verify_emit 25 legs / 40 PASS ×2, TestEmit 122/0, `js == cpp` |
+| v0.5-pre | 2026-08-02 | `tasks/Creations.hx` — one index over 35 creations | exit 0, membership by file shape not path list |
 | v0.5 | — | Edit wave (direct manipulation ≤100ms) | edit acceptance test |
 | v0.6 | — | Scale wave (typed sizes in IR) | scale round-trip |
 | v0.7 | — | Ship wave (sync, deploy, $40 tier) | e2e: create → edit → deploy |

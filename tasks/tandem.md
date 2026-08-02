@@ -1,3 +1,255 @@
+# Tandem — batch 15, dispatched 2026-08-01 (PM/QA, attended, main)
+
+**Direction (user, 2026-08-01):** generative end-to-end — *one text input, and
+the application is tested on that input*. And the Redux-DevTools instrument,
+re-derived in Haxe over the ledger, so **every distance is proven by math**.
+Fortran is named as a possible later formalization host; it is a decision to
+record, not a thing to build. Nothing in this batch writes Fortran.
+
+**Ground truth at open, verified not assumed.** `kernel/golem/tape/` holds 16
+recorded asks: **14 accepted, 2 refused** — 005 (photographer) and 011 (band),
+both with the same parser message `root.kids: expected "," or "]"`.
+`kernel/tests/TestTape.hx` replays them offline with no key and no socket and
+asserts verdict + serialized-document identity. That is the entire current
+proof: *a document that parses*. Nothing pulses it, renders a frame from it,
+emits it to a target, or checks it against the words the customer typed. The
+ledger organs both exist — `ui/Hist.hx` (versions, ops, head, undo/redo) and
+`ui/Log.hx` (the event corpus, refusals included) — and neither has an
+instrument over it.
+
+| Seat | Writes (exclusive) | Unit | Gate |
+|---|---|---|---|
+| **A** | `kernel/tests/Sweep.hx`, `kernel/tests/TestTape.hx`, new `kernel/tests/TestGen.hx`, `kernel/golem/asks.txt`, `kernel/golem/tape/**` | **the tape proves the app RUNS, not that it parsed.** Grow the record and the offline replay past `accepted`: pulse the accepted app, render its frame, emit it, and assert the ask's own nouns reach the output. One text input in, a tested application out | `haxe --class-path kernel --run tests.TestTape` 0 · new `TestGen` 0 · every new leg watched red-first |
+| **B** | `ui/Dev.hx` (new), `ui/tests/TestDev.hx` (new), `ui/Shell.hx` (**mount seam only**: one registry row + one panel placement, nothing else) | **the devtool over the ledger.** `state = fold(ledger)` already holds; the instrument does not. Event list, version DAG, select any version and read its state back, and a **distance** between two versions that is a proven number, not a rendering | `haxe -cp ui -cp kernel --main ui.tests.TestDev --interp` 0 · `TestShell` ≥13920/0, not regressed |
+| **C** | `kernel/golem/Golem.hx`, `kernel/ir/Repair.hx`, `kernel/ir/Parse.hx` | **the two refusals.** 005 and 011 die on one message. Read the recorded `doc` bytes, find the shape the model actually emitted, and say which of three it is: a prompt defect, a repair-round defect, or a correct grammar refusal. A correct refusal is a result — report it, do not weaken the parser to make it green | `kernel/verify_ircore.sh` 0 · `parity.txt` **additive only** · `js == cpp` |
+
+**Contract status: locked before any seat opened a file.**
+
+**Cross-seat hazards, named at dispatch:**
+
+1. **C's fix can flip A's records, and that failure is the evidence.** If 005/011
+   start parsing, the taped verdict `refused` becomes wrong and `TestTape` goes
+   red *by design*. Neither seat edits the other's file to resolve it: **C
+   reports the flip, A owns the record.** Re-recording needs `GOLEM_KEY` and a
+   live socket; if no key is at hand, A moves the expectation with the reason
+   written inline.
+2. **`ui/Shell.hx` is B's alone.** Three clobber-class events are recorded in
+   this file, two of them two-seats-on-Shell. B's seam there is one registry row
+   and one placement — anything larger is filed, not made.
+3. **`ui/verify_canvas.sh` is not B's gate.** It owes four runs, holds eight
+   standing red selftests, and its port is the owner's review. B proves its unit
+   in interp and stops at that boundary.
+4. Nobody runs root `verify.sh` — it throws `Valoric.app` onto the user's screen.
+5. Attended session: **nothing committed, nothing staged.**
+6. A tick is a claim — `grep -c` the identifier a **Gate:** line names before
+   building on any `- [x]`.
+
+## Results — batch 15, seat A landed 2026-08-01 (numbers re-run by PM/QA, not taken on report)
+
+**The floor was fiction and A measured it first.** `tests.TestTape` at open:
+**16 FAIL, exit 1**, every record `replays shapeless`. C's relay was exact. The
+offline-replay claim — the thing that made the tape a corpus rather than a log —
+had never once been true on this tree.
+
+| Gate | Before | After | Re-run by PM/QA |
+|---|---|---|---|
+| `tests.TestTape` | **16 FAIL, exit 1** | `alive 7 · refused 0 · short 9 · FAIL 0` | **confirmed, exit 0** |
+| `tests.TestGen` | did not exist | `14 apps live · claims 28/38 (floor 28)` | **confirmed, exit 0** |
+| `tests.Sweep` | compiles | compiles, `GOLEM_KEY unset` exit 1 | money guard held, never run |
+
+**The unit: one text input, a tested application out.** `kernel/tests/TestGen.hx`
+(300 new) runs two tiers over every recorded document — tier 1 liveness (the app
+pulses, projects a non-empty view, presses without refusing, emits) and tier 2
+**claims derived from the ask string itself**: a count word ("six photos") is
+checked as a count, money/phone/time/subject as detectors over the rendered
+output. No hand-written per-record expectation list — that would have been the
+second source of truth D107 refuses.
+
+`TestTape` now counts envelope draws, so exhaustion is a **fact rather than a
+guess**, and splits `refused` into syntax vs grammar **re-derived from the
+recorded bytes** — no new record field, so nothing has to be trusted. This is
+the "two failures wearing one word" gap C named, closed without growing the
+record. `Sweep.hx` records `rounds` on **both** arms, closing the
+`tries: 0`-means-nothing hole.
+
+Nine ablations watched red. The load-bearing ones: **A9** — blinding the
+`TestGen.live` call inside TestTape reds `FAIL 7: accepted, but the app is not
+alive`, which is the seam between "parses" and "runs"; **A1** — a sentinel in
+the shown copy reds ×14, proving the emit leg reads the real target output;
+**A4–A7** — blinding each detector drops the claim count under the floor.
+
+### Negative results — several worth more than the unit
+
+1. **9 of 16 records are permanently unreplayable, and no agent can fix it.**
+   Records 004–007, 009–011, 014, 015 spent repair rounds whose envelopes were
+   never written to disk. Migration cannot invent bytes. They report `short` —
+   a stated finding, neither a pass nor a failure. Replay coverage is **7/16**;
+   app coverage stays **14/14** through TestGen, which reads the recorded
+   document directly. → **`parked`, DEVICE sitting: one paid re-sweep with
+   `GOLEM_KEY` is the only act that closes it.**
+2. **Both refused records are among the short 9** — so this batch's own contract
+   line ("the 2 refusals replay") was itself unverified when written. Under
+   ablation they replay to `refused` with the **syntax** classifier firing on
+   both: an independent confirmation of C's diagnosis, reached from the other
+   end of the tree.
+3. **Record 006 is a dead-control page and only one claim sees it.** The coffee
+   shop's two buttons `set` a `page` cell, but the root is a plain `stack`, not
+   a `screen` — nothing reads the cell. Both press without refusing and change
+   nothing on screen. **Every gate that stops at "press does not refuse" calls
+   this accepted.** D44 at the grain of generated output.
+4. **Records 014 and 015 are hollow.** Six plant cards reading `0` where the ask
+   said prices; a tattoo deposit reading `0`. Structurally perfect, semantically
+   empty — the exact failure a parse-only gate cannot see.
+5. **`subject` misses 6 of 14** — generated pages rarely name their own subject.
+   The counter never says "counter"; the plant shop never says "plant".
+6. **A false trigger caught before it shipped:** "cof**fee**" matched the money
+   stem, scoring the coffee shop against a price it never asked for. Fixed with
+   whole-word matching. Same class is why the weekday list is full names — "money"
+   would otherwise answer a question about Monday.
+7. **One leg could not be made red honestly and is stated, not claimed:** the
+   genesis-pulse-refusal branch is unreachable from tape input, because
+   `Parse.parseApp` gates first.
+8. **`asks.txt` deliberately untouched.** New asks produce no records without a
+   paid sweep; adding lines would have been a tick with nothing behind it.
+9. **The record shape did not need growing.** `app` already carried everything
+   the run needs.
+
+## Results — batch 15, seat B landed 2026-08-01 (numbers re-run by PM/QA, not taken on report)
+
+**`ui/Dev.hx` (297 new) — the ledger read as a surface.** Pure core
+(`known chain depth meet path dist at walk`) + string renderings
+(`short acts dag cells`) + a `#if js` panel assembled entirely from existing
+styled blocks (`.pal .rows .node .v .prop .pk .pv`) — **zero CSS written**.
+`ui/tests/TestDev.hx` (292 new) drives it over a **forked** history
+(`root─v1─v2─v3`, `v1─v4` head), which is the only fixture shape where a
+distance is not the same as a count.
+
+**Distance, defined and gated:** ops on the walk down to the deepest shared
+ancestor and back up; `-1` for a version the ledger does not hold — unreachable
+is never zero away.
+
+| Gate | Before → After | Re-run by PM/QA |
+|---|---|---|
+| `ui.tests.TestDev --interp` | — → **536 / 0** | **confirmed, exit 0** |
+| `ui.tests.TestShell --interp` | 13956/0 → **14004 / 0** | **confirmed, exit 0** |
+| `ui.tests.TestHist` · `TestLog` | 33/0 · 23/0, unmoved | on report |
+| `ui.Main --js` | exit 0, 615587 bytes, 91 `ui_Dev` refs | on report |
+
+`git diff ui/Shell.hx` is **exactly two hunks, 5 insertions** — one `table()`
+row and one `act()` case. The mount-seam contract held to the byte.
+
+**The claim the whole instrument rests on, checked directly:** `Dev.at` calls
+`Ledger.state(h.genesis, h.versions, h.ops, v)` — the fold from genesis, never
+`h.cur`. Ablation A3 (return the cache instead) goes red 21 F with *"the tip
+reads 9, not 3"*. The devtool shows the theorem rather than a copy of it.
+
+Nine ablations watched red then restored. The three that matter: **A2** —
+`walk` applying `o` instead of `Ops.invert(o)` on the down leg reds 8 F with
+*"walking 3 ops from … did not land on …"*, which is the bridge between the
+number and its meaning; **A1** — dropping the down-leg reds 29 F including
+*"the distance is not symmetric"*, so symmetry is not a vacuous restatement;
+**A4** — `known` always true reds 5 F, *"an unknown version measured a distance"*.
+
+### Negative results, and the one that is a live defect elsewhere
+
+1. **`Ledger` failed the Face Law and the gate caught it.** `chrome string
+   "Ledger" leaked the grammar word "edge"` — L-**edge**-r. Renamed to
+   `History`. D53's substring-collision rule firing on real text, not a
+   hypothetical.
+2. **A registry row with no act ships past every cheap gate — filed, not
+   fixed.** Delete the `act()` case, keep the `table()` row: `Shell.act` is
+   written to `throw 'command "$n" is on the table with no act'` and
+   **TestShell stays green at 14004/0**. `commands()` is never called under
+   interp (it reads `st`, which only `mount()` sets), so D44's dead-control law
+   is enforced **only in the browser selftest** — the one gate that owes four
+   runs. `ui/tests/TestShell.hx` was outside B's write set. **This is the ninth
+   consecutive batch in which a gate's own reach was the defect found.**
+3. Deleting the seam row originally left TestShell green — nothing pinned the
+   seam's existence. Fixed inside the write set by adding `seam()` to TestDev,
+   which now reds 1 F.
+4. **One branch untested by construction, stated rather than claimed:**
+   `Dev.walk` takes inverses in reverse order *within* a version, but every
+   version in this ledger carries exactly one op (`Hist.step` commits one), so
+   no assertion distinguishes reverse from forward there.
+
+**What interp cannot reach, said plainly:** everything `#if js` in `Dev.hx` —
+`toggle shut open draw full span`, the panel's boxes, the version-row click
+that re-reads state, the toggle-off. They type-check and are in the bundle (91
+refs); **no assertion drives a click or measures a box.** All 536 assertions
+are the pure core and the string renderings. Panel geometry is inherited from
+existing CSS, not proven by a dump. **`TestDev` is not registered in
+`ui/verify_canvas.sh`** — that file was outside the write set. Standing debt.
+
+## Results — batch 15, seat C landed 2026-08-01 (numbers re-run by PM/QA)
+
+**Verdict: option 3 — a correct refusal, and C wrote zero bytes.** That is the
+right answer and it was reached by reading the taped bytes, not by assuming.
+
+Both documents are **malformed JSON**, not refused grammar: the model closed
+`root.kids` with `}` where `]` was due — char 575 on 011, char 907 on 005, the
+same offsets Python's `json.loads` refuses at. The throw is
+`kernel/canonical/Canonical.hx:159`, a textbook `parseArray` loop, and it is
+correct. **Neither document ever reached gate 1 or gate 2** — the grammar was
+never consulted. `finish_reason` is `stop` on both, so it is not truncation.
+
+**The prompt hypothesis was tested and killed, not waved off.** Record 015
+("six plants **in a grid** and their prices") is the same ask shape and parses
+clean; 011 uses only `stack`/`text`/`button`, the three commonest kinds in the
+corpus, and does not. The failure correlates with no feature of the ask, the
+kinds, or the prompt: 3 of 16 first calls arrived malformed, and the existing
+repair loop recovered 1 of the 3. Record **014 is the control that closes it** —
+identical defect class, identical tail signature `}]}}}`, repaired on try 1.
+
+**`tries=0` on a refused record is a hole in the record type, not a
+measurement.** `Repaired` is `RApp(app, attempts) | RTrail(trail)`
+(`kernel/ir/Ir.hx:185`) — the count exists only on the success arm, so a refusal
+writes the default. The real signal is `trail.length`: 005 spent its **full**
+budget (3, two live repair rounds, both still malformed); 011 stopped at 1
+because `Repair.take`'s identical-bytes rule caught a byte-identical echo and
+saved a paid call. Both mechanisms worked exactly as written.
+
+**Gate:** `kernel/verify_ircore.sh` exit 0, ALL GATES PASSED — parse 24/0,
+repair 16/0, `js` byte-identical to `cpp`, p50 0.227ms p99 0.838ms (bound 5ms).
+`parity.txt` **untouched** — `git status --porcelain` prints nothing, so
+additive-only holds trivially. No verdict flipped; seat A was not disturbed.
+
+**The negative result worth the most: the fix C refused to make.** A
+bracket-balancer in the reader, or accepting `}` where `]` is due, would have
+turned both records green — and is precisely the forbidden move, because it
+makes malformed documents parse. Generation proposes, the grammar decides.
+
+### Filed, not fixed — one real lever, and why it was not pulled
+
+`Golem.mend` (`kernel/golem/Golem.hx:164`) sends `why.render() + "\n" + bytes`
+as the *user* message under the unchanged `HOW` system prompt, which opens "You
+write one JSON document". **Nothing in the repair turn says the document was
+refused and a correction is wanted** — and 011's byte-identical echo is the
+evidence the model read the repair turn as a fresh ask. Adding one sentence to
+the mend turn is cheap and plausibly recovers a share of the 3-in-16 malformed
+first calls.
+
+C did not pull it, correctly: **a prompt change cannot be verified without
+spending provider money, and an unverified prompt edit is a claim, not a unit.**
+It needs `GOLEM_KEY` and a re-sweep, red-first against 005 and 011.
+→ **`parked`, DEVICE sitting** (the one act that closes it: one keyed sweep).
+
+### Found by C inside seat A's write set, relayed to A the same session
+
+1. **The tape is unreplayable at HEAD.** All 16 records carry `wire` as a
+   **string** (the first envelope only), never an array — verified across all 16
+   by PM/QA. `TestTape.replay:58` guards on exactly that and returns
+   `"shapeless"`, which equals no recorded verdict, so **every record should
+   fail**. The recorder grew an array; the tape predates it. The offline-replay
+   claim is fiction until this is repaired, and nobody had run it to see. The
+   guard did its job — the shape is the finding, as its own comment intends.
+   `kernel/golem/tape/` is **untracked**, so git will not recover a bad rewrite.
+2. **Two different failures wear one word.** `refused` in this tape means either
+   "bytes that are not JSON" or "a document the grammar refuses" — and today it
+   only ever means the first. Any assertion treating `refused` as a grammar
+   verdict measures the wrong thing.
+
+---
+
 # Tandem — batch 13, dispatched 2026-08-01T01:52+0200 (PM/QA, attended, main)
 
 Head of the batch is the finding batch 12 ended on: `ui/verify_canvas.sh` exits
@@ -448,3 +700,131 @@ record is the same class of defect as a false tick.
 (`Snap.hx`, `tests/TestBid.hx`, `TestMain.hx`, `TestSnap.hx`) are dated Jul 31
 13:07 – Aug 1 00:58, i.e. accumulated uncommitted work, **not** a live fourth
 writer. No unexplained concurrent process was found.
+
+# Tandem — batch 16, dispatched 2026-08-02 (PM/QA, attended, main)
+
+Batch 15 landed all three seats. This batch works the three open `swap` tasks,
+partitioned so no two seats share a file.
+
+| Seat | Writes (exclusive) | Unit | Gate |
+|---|---|---|---|
+| **A** | `kernel/emit/ships/Node.hx` (new), `kernel/emit/Ship.hx` (row only), `kernel/tests/Emitted.hx` | swap 3.2 — the `node` ship row, manifest only, no vendor name outside `ships/` | `tests.Emitted` 0 · vendor-name grep empty in any interface, `Registry`, `Emit.hx` |
+| **B** | `kernel/verify_emit.sh`, new files under `kernel/tests/` except `Emitted.hx` | swap 2.4 — `inline`, `sheet`, `util` on one document produce byte-identical computed-style dumps | one headless run inside `kernel/verify_emit.sh`, exit 0 |
+| **C** | `tasks/Creations.hx` (new), `ui/serve.sh` (embed line only) | swap 4.1 — one index resource read from `kernel/corpus/` + `kernel/golem/tape/` | `haxe -cp tasks --run Creations` 0 · a document added to either directory appears with no `ui/` edit |
+
+**Cross-seat hazards, named at dispatch:**
+
+1. `kernel/verify_emit.sh` is **B's alone** this batch — A's 3.2 gate is
+   `tests.Emitted` plus a grep and needs no leg there. 4.5 will want the file
+   later; it is not open.
+2. A adds a registry row while B measures emit output. The row is additive and
+   B measures under the `static` ship, but B re-runs rather than assumes if the
+   output shifts.
+3. Headless legs need the sandbox off — Chrome cannot reach localhost sandboxed
+   and the audit then fails on the error page's own text. B states it if hit.
+4. Nobody runs root `verify.sh`; it is task 4.6 and belongs to the end.
+5. Attended session: nothing committed, nothing staged. The PM re-runs every
+   number before it is written here.
+
+## Results — batch 16, seats A and C landed 2026-08-02 (numbers re-run by PM/QA)
+
+**Collision, recorded because it is the finding.** This file holds **two**
+batch-16 dispatch blocks with overlapping write sets — a concurrent session
+dispatched a seat onto swap 3.2 while seat A was reading it. A stopped
+implementing, verified the other seat's work independently, and wrote one line.
+Two live sessions on one tree is the clobber class the contract exists to
+prevent; the next dispatch reads this file for an open block before writing one.
+
+| Gate | Before → After | Re-run by PM/QA |
+|---|---|---|
+| `tests.TestEmit` | 122/0 → **122/0** | **confirmed, exit 0** |
+| row-name grep `"static"\|"node"` in `Ship/Skin/Target/Registry/Emit` | 1 → **0** | **confirmed** |
+| `haxe -cp tasks --run Creations` | did not exist → **35 creations · corpus 21 · tape 14 · dropped 2** | **confirmed, exit 0** |
+| `git diff --stat ui/serve.sh` | — → **5 insertions** | **confirmed** |
+
+**A's one byte:** `kernel/emit/Ship.hx` spelled its own row names in a comment —
+the generic interface naming its rows is a second registry, and the one place a
+host name leaked out of `ships/`.
+
+### Negative results carried forward
+
+1. **Three emit-gate legs are missing, and three ablations prove it.** Deleting
+   the manifest guard silently overwrites Next's own `package.json`; appending a
+   newline to every unit; corrupting the dependency table — **all three leave
+   every gate green.** Nothing pins a manifest byte, a manifest count, or the
+   no-ship equality of non-manifest units. Filed for the seat holding
+   `kernel/verify_emit.sh`.
+2. **The 3.2 gate line is unrunnable as written.** `grep node` over `Emit.hx`
+   returns ~30 hits — `NodeKind`, `NodeId` — because the IR's core word is also
+   the host's name. D53's substring-collision class, same as `L-edge-r`. The
+   discriminating query is `grep -E '"(static|node)"'`. Also
+   `tests.Emitted` with no argument exits **2**, printing usage; the tick means
+   the bare-directory form and the line should say so.
+3. **A shipped React project installs and cannot run.** No emitted unit contains
+   `createRoot` or `ReactDOM`; `static` writes `<div id="root">` and a module
+   script no browser resolves, while the manifest declares `react-dom`. D44 at
+   the grain of generated output — the same class as batch 15's dead-control
+   page. The manifest's dependency table is hand-written per extension rather
+   than read from the units' imports, which is why the corrupt-table ablation
+   costs nothing.
+4. **`kernel/corpus/lang/` is not documents** — three locale bundles that parse
+   to a refusal. The index fits the exclusion `Parity.hx` and `verify_corpus.sh`
+   already carry, which is why corpus reads 21, not 24.
+5. **`Emitted.save` breaks on an absolute output path**, creating a relative
+   `private/` tree and then throwing. Fixture only; removed, filed.
+
+## Results — batch 16, seat B (swap 2.4) 2026-08-02 (numbers re-run by PM/QA)
+
+**Seat B declined to tick and was right to.** It watched the leg print exit 0
+once and exit 1 once on the same tree, and stopped. The concurrent session had
+by then written its own `kernel/tests/Computed.hx` and gate leg **inside B's
+exclusive write set**; B deleted its own complete, independent probe
+(`Pack.hx`, `computed.html`, `computed.sh`) rather than leave two instruments
+over one claim (D107). The duplicate cost is the second collision of this batch.
+
+**The flake was the collision, not the leg.** Two seats were launching headless
+Chrome at once and a stray `--headless` process held the default profile for
+~25 minutes. On a quiet machine the PM ran `kernel/verify_emit.sh` three times
+consecutively:
+
+| Run | Exit | PASS | FAIL |
+|---|---|---|---|
+| 1 | **0** | 40 | 0 |
+| 2 | **0** | 40 | 0 |
+| 3 | **0** | 40 | 0 |
+
+`--- three skins, one appearance ---` PASS on all three. Task 2.4 is ticked on
+disk (the concurrent seat ticked it at its own green run; the tick is now
+independently confirmed 3/3).
+
+**The claim is true and was proven twice by instruments sharing no code:**
+`inline`, `sheet` and `util` compute one appearance over 266 elements across the
+25 shipped `html` documents — B's own deleted probe agreed byte-for-byte with a
+different property set, different geometry and `--headless=old`.
+
+### Ablations watched red
+
+- **`Util.split`/`Util.every` pruned of their `pad` rows** on a shadow classpath:
+  `util.css` drops to 0 `pad-` rules and the dump diverges naming
+  `padding-block-end / padding-bottom / padding-inline-*: 64px → 0px`.
+- **Token pack blanked** (the leg's standing falsifier): 0 vs 267 custom-property
+  reads. Without the pack all three skins agree on `initial` and the gate passes
+  by measuring nothing.
+
+### Negative results
+
+1. **The gate now depends on a browser on the machine** — a first for
+   `verify_emit.sh`. It degrades to a `NOT PROVEN` line when Chrome is absent.
+2. **New headless did not return in 120s on 3 of 3 runs** of this page (Chrome
+   150 / macOS); `--headless=old` wrote the dump in ~5s on 4 of 4. The leg would
+   otherwise hang the emit gate indefinitely. It also needs a throwaway
+   `--user-data-dir`: without one Chrome takes the owner's locked default
+   profile and the leg reds on `computed no style` — a machine fact reported as
+   a defect in a skin.
+3. **Only the `html` frame is measurable — 25 of 125 shipped projects.** The
+   other four ship an entry that mounts a component from source and no bundler
+   stands in the tree, so a browser renders an empty body and three empty bodies
+   compare equal while proving nothing. Structural ceiling, not an oversight.
+4. **A derived number was a claim:** the document count came from `ls *.html`,
+   which counts the probe page itself — 26 reported against 25 measured. Now
+   read off the dump.

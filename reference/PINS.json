@@ -46,6 +46,51 @@
       "why": "same seam as vue — the compiler defines legal .svelte input; internal/client shows the reactivity primitives the IR's pulse maps onto"
     },
     {
+      "name": "tldraw",
+      "repo": "https://github.com/tldraw/tldraw",
+      "ref": "main",
+      "sha": "4c6a5fbc75a082738cd6d3008c8497d54defcf6c",
+      "paths": [
+        "packages/editor/src/lib",
+        "packages/tldraw/src/lib/ui"
+      ],
+      "why": "CLAUDE.md's named open counter-reference: reactive store, shapes as records, and a style panel that renders only the properties the current selection carries — the answer to an inspector showing eighteen rows of em-dash"
+    },
+    {
+      "name": "penpot",
+      "repo": "https://github.com/penpot/penpot",
+      "ref": "main",
+      "sha": "5e5465a0fe8a18b4425247255f7899daa2aacd4e",
+      "paths": [
+        "frontend/src/app/main/ui/workspace",
+        "frontend/src/app/main/data/workspace"
+      ],
+      "why": "the only production-grade open design tool: a workspace shell with grouped toolbar zones, a real inspector, and a ClojureScript data layer that separates the workspace event from its rendering the way D2 requires"
+    },
+    {
+      "name": "xyflow",
+      "repo": "https://github.com/xyflow/xyflow",
+      "ref": "main",
+      "sha": "360f5b13e2bc6899ea06b4be1a49b068d86926cf",
+      "paths": [
+        "packages/system/src",
+        "packages/react/src",
+        "packages/svelte/src"
+      ],
+      "why": "D107 verbatim, and the reason it was named: one framework-agnostic core rendered by two frontends. react-flow and svelte-flow are the same graph seen twice, which is the shape a node surface over Project.flow(rt) must have"
+    },
+    {
+      "name": "onlook",
+      "repo": "https://github.com/onlook-dev/onlook",
+      "ref": "main",
+      "sha": "423e2e924366419e418ee049093872d535eea41a",
+      "paths": [
+        "apps/web/client/src/app/project",
+        "apps/web/client/src/components"
+      ],
+      "why": "the closest competitor by job description — canvas plus code plus publish in one window — so its top bar is the direct comparison for ours, which currently draws Publish twice"
+    },
+    {
       "name": "flutter",
       "repo": "https://github.com/flutter/flutter",
       "ref": "master",
