@@ -16,14 +16,14 @@ export default function App() {
     <div>
       {at === "feed" && (
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-within-group)"}}>
-          <span>Feed</span>
+          <h1>Feed</h1>
           <div>
             {posts.map((item) => (
               <div key={item.key}>
-                <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
-                  <span>{item.author}</span>
-                  <span>{item.body}</span>
-                </div>
+                <li style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
+                  <h2>{item.author}</h2>
+                  <p>{item.body}</p>
+                </li>
               </div>
             ))}
           </div>
@@ -32,7 +32,7 @@ export default function App() {
       )}
       {at === "one" && (
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-within-group)"}}>
-          <span>Post</span>
+          <h1>Post</h1>
           <button type="button" onClick={on_back}>Feed</button>
         </div>
       )}

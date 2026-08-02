@@ -10,7 +10,7 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-within-group)"}}>
-      <span>{String(t)}</span>
+      <data>{String(t)}</data>
       <button type="button" onClick={on_inc}>+1</button>
     </div>
   );

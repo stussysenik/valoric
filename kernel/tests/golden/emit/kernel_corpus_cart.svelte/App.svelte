@@ -17,37 +17,37 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-page)">
-  <span>Cart</span>
+  <h1>Cart</h1>
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-between-groups)">
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Unit</span>
-      <span>{String(unit)}</span>
+      <small>Unit</small>
+      <data>{String(unit)}</data>
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Qty</span>
+      <small>Qty</small>
       <input bind:value={typed} placeholder="Qty" />
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Line</span>
-      <span>{String(line)}</span>
+      <small>Line</small>
+      <data>{String(line)}</data>
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Due</span>
-      <span>{String(due)}</span>
+      <small>Due</small>
+      <data>{String(due)}</data>
     </div>
   </div>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-    <span>To free ship</span>
-    <span>{String(left)}</span>
+    <small>To free ship</small>
+    <data>{String(left)}</data>
   </div>
   <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
     <div>
       {#each opts as item (item.key)}
         <div>
-          <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+          <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
             <span>{item.name}</span>
-            <span>{String(item.on)}</span>
-          </div>
+            <data>{String(item.on)}</data>
+          </li>
         </div>
       {/each}
     </div>

@@ -1,0 +1,14 @@
+{
+  "app": "{\"cells\":[{\"id\":\"count\",\"init\":0,\"ty\":\"int\"}],\"edges\":[{\"dst\":\"cnt\",\"fn\":\"show-int\",\"slot\":\"text\",\"src\":\"count\"}],\"root\":{\"dir\":\"v\",\"gap\":\"within-group\",\"id\":\"col\",\"k\":\"stack\",\"kids\":[{\"content\":\"0\",\"id\":\"cnt\",\"k\":\"text\",\"pos\":\"a0\"},{\"act\":{\"a\":\"incr\",\"cell\":\"count\"},\"id\":\"inc\",\"k\":\"button\",\"label\":\"+1\",\"pos\":\"aG\"}]},\"v\":0}",
+  "ask": "a counter with one button that adds one",
+  "doc": "{\"v\":0,\"cells\":[{\"id\":\"count\",\"ty\":\"int\",\"init\":0}],\"edges\":[{\"src\":\"count\",\"fn\":\"show-int\",\"dst\":\"cnt\",\"slot\":\"text\"}],\"root\":{\"id\":\"col\",\"k\":\"stack\",\"dir\":\"v\",\"gap\":\"within-group\",\"kids\":[{\"id\":\"cnt\",\"k\":\"text\",\"content\":\"0\",\"pos\":\"a0\"},{\"id\":\"inc\",\"k\":\"button\",\"label\":\"+1\",\"act\":{\"a\":\"incr\",\"cell\":\"count\"},\"pos\":\"aG\"}]}}",
+  "fault": "",
+  "model": "gpt-oss-120b",
+  "provider": "cerebras",
+  "trail": [],
+  "tries": 0,
+  "verdict": "accepted",
+  "wire": [
+    "{\"id\":\"chatcmpl-8058e3b8-b103-40ff-b273-c3a61dc75d2b\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"v\\\":0,\\\"cells\\\":[{\\\"id\\\":\\\"count\\\",\\\"ty\\\":\\\"int\\\",\\\"init\\\":0}],\\\"edges\\\":[{\\\"src\\\":\\\"count\\\",\\\"fn\\\":\\\"show-int\\\",\\\"dst\\\":\\\"cnt\\\",\\\"slot\\\":\\\"text\\\"}],\\\"root\\\":{\\\"id\\\":\\\"col\\\",\\\"k\\\":\\\"stack\\\",\\\"dir\\\":\\\"v\\\",\\\"gap\\\":\\\"within-group\\\",\\\"kids\\\":[{\\\"id\\\":\\\"cnt\\\",\\\"k\\\":\\\"text\\\",\\\"content\\\":\\\"0\\\",\\\"pos\\\":\\\"a0\\\"},{\\\"id\\\":\\\"inc\\\",\\\"k\\\":\\\"button\\\",\\\"label\\\":\\\"+1\\\",\\\"act\\\":{\\\"a\\\":\\\"incr\\\",\\\"cell\\\":\\\"count\\\"},\\\"pos\\\":\\\"aG\\\"}]}}\",\"reasoning\":\"We need JSON as per spec. Include cell count, edge to text, root stack v within-group? For page maybe simple. Use within-group. Provide one text node and one button.\",\"role\":\"assistant\"}}],\"created\":1785587350,\"model\":\"gpt-oss-120b\",\"system_fingerprint\":\"fp_109d9dad056b2cea1f40\",\"object\":\"chat.completion\",\"usage\":{\"total_tokens\":987,\"completion_tokens\":160,\"completion_tokens_details\":{\"accepted_prediction_tokens\":0,\"rejected_prediction_tokens\":0,\"reasoning_tokens\":38},\"prompt_tokens\":827,\"prompt_tokens_details\":{\"cached_tokens\":768}},\"time_info\":{\"created\":1785587350.1986077,\"queue_time\":0.003903687,\"prompt_time\":0.005821486,\"completion_time\":0.056914047,\"total_time\":0.06831002235412598}}"
+  ]
+}

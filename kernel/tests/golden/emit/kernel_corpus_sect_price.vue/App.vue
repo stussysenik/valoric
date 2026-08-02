@@ -8,13 +8,13 @@ const state = reactive({
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-between-sections);background-color:var(--paper-0);max-width:var(--measure-wide);padding:var(--space-page);margin-inline:auto">
-    <span style="color:var(--ink-100);font:var(--type-3)">Plans</span>
+    <h2 style="color:var(--ink-100);font:var(--type-3)">Plans</h2>
     <div>
       <div v-for="item in state.plans" :key="item.key">
-        <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-between-groups);padding:var(--space-within-group)">
+        <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-between-groups);padding:var(--space-within-group)">
           <span style="color:var(--ink-100);font:var(--type-1)">{{ item.tier }}</span>
-          <span style="color:var(--ink-70);font:var(--type-mono0)">{{ item.rate }}</span>
-        </div>
+          <data style="color:var(--ink-70);font:var(--type-mono0)">{{ item.rate }}</data>
+        </li>
       </div>
     </div>
   </div>

@@ -24,7 +24,7 @@ class TestReact {
   }
 
   static function emit(n: String): String {
-    return Emit.app(golden(n), new React());
+    return Emit.app(golden(n), new React(), new kernel.emit.skins.Inline());
   }
 
   static function main() {
@@ -118,7 +118,7 @@ class TestReact {
   // type declares, and what the press consumed goes back to its zero.
   static function rows() {
     var src = switch Parse.parseApp(sys.io.File.getContent("kernel/corpus/todos.json")) {
-      case PApp(a): Emit.app(a, new React());
+      case PApp(a): Emit.app(a, new React(), new kernel.emit.skins.Inline());
       case PRefusal(r): throw 'todos refused: ${r.render()}';
     };
     assert(src.indexOf("function on_mark(item) {") >= 0, "a row press takes no row");
@@ -139,7 +139,7 @@ class TestReact {
   // the same document. stock.json carries the item tally beside its listing.
   static function tally() {
     var src = switch Parse.parseApp(sys.io.File.getContent("kernel/corpus/stock.json")) {
-      case PApp(a): Emit.app(a, new React());
+      case PApp(a): Emit.app(a, new React(), new kernel.emit.skins.Inline());
       case PRefusal(r): throw 'stock refused: ${r.render()}';
     };
     assert(src.indexOf("const n = items.length;") >= 0, "count did not render as the source length");
@@ -152,7 +152,7 @@ class TestReact {
   // a field name written as a subscript so a document string needs no identifier
   // rule, and a predicate operand evaluated once at the call.
   static function collections() {
-    var src = Emit.app(shop(), new React());
+    var src = Emit.app(shop(), new React(), new kernel.emit.skins.Inline());
     assert(src.indexOf("_x[0] - _y[0]") >= 0, "the sort breaks no tie by authored index");
     assert(src.indexOf(": _d; }") >= 0 && src.indexOf(": -_d; }") >= 0,
       "up and down emitted the same comparator");

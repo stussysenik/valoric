@@ -3,14 +3,14 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-  <span>Gallery</span>
+  <h1>Gallery</h1>
   <div>
     {#each images as item (item.key)}
       <div>
-        <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
+        <li style="display:flex;flex-direction:column;gap:var(--space-micro)">
           <span>{item.alt.toUpperCase()}</span>
-          <span>{item.url}</span>
-        </div>
+          <small>{item.url}</small>
+        </li>
       </div>
     {/each}
   </div>

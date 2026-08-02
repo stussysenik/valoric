@@ -25,6 +25,7 @@ class TestIr {
     typingRules();
     deepCopy();
     rebuild();
+    roles();
     refusalRender();
 
     Sys.println('$passed passed, $failed failed');
@@ -144,6 +145,29 @@ class TestIr {
     assert(app.cells.length == 2, "withRoot copies the cell array");
     switch got.root.k { case NStack(_, _, ks): ks.push({id: "y", pos: "a1", k: NText("")}); case _: }
     switch next.k { case NStack(_, _, ks): assert(ks.length == 1, "withRoot copies the root node");
+      case _: assert(false, "unreachable"); }
+  }
+
+  // role is a closed nine-word domain on both node seats. A tenth constructor
+  // fails the list assertion here and roleName's exhaustive switch; a role that
+  // only reached Node would leave a stack's kids unnameable.
+  static function roles() {
+    assert(Type.getEnumConstructs(Role).length == Ir.roles.length, "Role list complete");
+    assert([for (r in Ir.roles) Ir.roleName(r)].join(",")
+      == "head,sub,body,note,nav,item,media,val,none", "the nine words, in order");
+    for (r in Ir.roles) assert(Ir.readRole(Ir.roleName(r)) == r, 'readRole round-trips ${Ir.roleName(r)}');
+    assert(Ir.readRole("headline") == null, "an unknown word is not a role");
+
+    var n: Node = {id: "app", k: NStack(DV, Within, [{id: "t", pos: "a0", k: NText("x")}])};
+    assert(n.role == RNone, "a node names no role by default");
+    switch n.k { case NStack(_, _, ks): assert(ks[0].role == RNone, "a kid names no role by default");
+      case _: assert(false, "unreachable"); }
+
+    var titled: Node = {id: "app", role: RHead,
+      k: NStack(DV, Within, [{id: "t", pos: "a0", k: NText("x"), role: RItem}])};
+    var got = Ir.copyNode(titled);
+    assert(got.role == RHead, "copyNode carries the role");
+    switch got.k { case NStack(_, _, ks): assert(ks[0].role == RItem, "the copy carries a kid's role");
       case _: assert(false, "unreachable"); }
   }
 

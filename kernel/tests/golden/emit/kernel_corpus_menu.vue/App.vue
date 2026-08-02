@@ -21,31 +21,31 @@ function on_goview() {
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-    <span>Menu</span>
-    <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-within-group)">
+    <h1>Menu</h1>
+    <nav style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-within-group)">
       <button type="button" @click="on_gofile">File</button>
       <button type="button" @click="on_goedit">Edit</button>
       <button type="button" @click="on_goview">View</button>
-    </div>
+    </nav>
     <div>
       <div v-for="item in state.items" :key="item.key">
-        <span>{{ item.label.toUpperCase() }}</span>
+        <li>{{ item.label.toUpperCase() }}</li>
       </div>
     </div>
     <div>
       <div v-if="state.at === &quot;file&quot;">
         <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-          <span>File</span>
+          <h2>File</h2>
         </div>
       </div>
       <div v-if="state.at === &quot;edit&quot;">
         <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-          <span>Edit</span>
+          <h2>Edit</h2>
         </div>
       </div>
       <div v-if="state.at === &quot;view&quot;">
         <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-          <span>View</span>
+          <h2>View</h2>
         </div>
       </div>
     </div>

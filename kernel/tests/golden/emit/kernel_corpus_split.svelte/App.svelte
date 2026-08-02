@@ -39,7 +39,7 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-between-sections)">
-  <span>Split</span>
+  <h1>Split</h1>
   <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-group-pad)">
     <button type="button" onclick={on_p1}>10</button>
     <button type="button" onclick={on_p2}>20</button>
@@ -49,27 +49,27 @@
     <button type="button" onclick={on_p6}>500</button>
   </div>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-    <span>Total</span>
-    <span>{String(amount)}</span>
+    <small>Total</small>
+    <data>{String(amount)}</data>
   </div>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-    <span>Heads</span>
-    <span>{String(heads)}</span>
+    <small>Heads</small>
+    <data>{String(heads)}</data>
     <button type="button" onclick={on_more}>Add</button>
     <button type="button" onclick={on_few}>Reset</button>
   </div>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-    <span>Share</span>
-    <span>{String(share)}</span>
+    <small>Share</small>
+    <data>{String(share)}</data>
   </div>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-    <span>Odd</span>
-    <span>{String(odd)}</span>
+    <small>Odd</small>
+    <data>{String(odd)}</data>
   </div>
   <div>
     {#each party as item (item.key)}
       <div>
-        <span>{item.name}</span>
+        <li>{item.name}</li>
       </div>
     {/each}
   </div>

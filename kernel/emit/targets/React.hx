@@ -2,10 +2,11 @@ package kernel.emit.targets;
 
 import kernel.emit.Target;
 import kernel.emit.Target.Screen;
+import kernel.emit.El;
 import kernel.emit.Target.Built;
+import kernel.emit.Target.Kid;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
-import kernel.scale.Scale;
 import kernel.scale.Scale.Style;
 
 // The IR rendered as one React component. Every method answers in JSX or in the
@@ -26,6 +27,15 @@ class React implements Target {
 
   public function name(): String return "react";
   public function ext(): String return ".jsx";
+
+  // The skin this emit writes through, handed over by the walk before the first
+  // node. Held rather than passed because the seats below compute the container
+  // declarations a skin has to see.
+  var sk: kernel.emit.Skin = new kernel.emit.skins.Inline();
+
+  public function skin(k: kernel.emit.Skin): Void {
+    this.sk = k;
+  }
 
   // --- names ------------------------------------------------------------
   // A cell id is [a-z0-9-]; a JS identifier admits no hyphen, so a hyphen joins
@@ -141,23 +151,15 @@ class React implements Target {
 
   // --- paint ------------------------------------------------------------
 
-  // Scale.cssOf is the one derivation — the served page reads the same string —
-  // camelised because JSX takes an object and not a declaration block. The
-  // values stay var() references to the token sheet, so a creation wears its own
-  // tokens wherever it runs.
-  static function paint(st: Style, ?lead: String): String {
-    var own = Scale.cssOf(st);
-    var all = lead == null || lead == "" ? own : (own == "" ? lead : '$lead;$own');
-    // A measure is a column, and a column sits in its page: max-width alone
-    // flushes it to the start. Web.css holds the same line, and folding React
-    // onto that pack is where the two become one (NOTES, task 5).
-    switch st.measure {
-      case Some(MeFull) | None:
-      case Some(_): all = all == "" ? "margin-inline:auto" : '$all;margin-inline:auto';
-    }
-    if (all == "") return "";
-    var props = [for (d in all.split(";")) if (d != "") decl(d)];
-    return ' style={{' + props.join(", ") + '}}';
+  // The skin's answer, spelled as JSX: a declaration block camelised into an
+  // object, because JSX takes no block. The values stay var() references to the
+  // token sheet, so a creation wears its own tokens wherever it runs.
+  function paint(id: NodeId, role: Role, st: Style, ?lead: String): String {
+    var p = sk.paint(id, role, st, lead == null ? "" : lead);
+    var cls = p.cls == "" ? "" : ' className={${str(p.cls)}}';
+    if (p.css == "") return cls;
+    var props = [for (d in p.css.split(";")) if (d != "") decl(d)];
+    return cls + ' style={{' + props.join(", ") + '}}';
   }
 
   static function decl(d: String): String {
@@ -174,11 +176,13 @@ class React implements Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                        role: Role): String {
     // A row wraps: side by side is the author's intent while the width holds,
     // and past it the alternative is a page that scrolls sideways.
     var d = dir == DH ? "row;flex-wrap:wrap" : "column";
-    return box('display:flex;flex-direction:$d;${gapOf(gap)}', kids, st);
+    return box(id, role, 'display:flex;flex-direction:$d;${gapOf(gap)}', kids, st,
+               El.box(kids, role, "div"));
   }
 
   // The column count is inline, so an emitted grid holds its shape at every
@@ -186,29 +190,44 @@ class React implements Target {
   // stylesheet beside the component needs the token pack no target is handed.
   // The served page answers it from its own envelope, which is why `html` can be
   // a registry entry without `Target` ever growing a token seat.
-  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                       role: Role): String {
     var t = 'repeat(${Ir.colsCount(cols)},minmax(0,1fr))';
-    return box('display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st);
+    return box(id, role, 'display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st,
+               El.box(kids, role, "div"));
   }
 
   static function gapOf(g: SpaceRank): String {
     return 'gap:var(--space-${Ir.rankName(g)})';
   }
 
-  static function box(lead: String, kids: Array<String>, st: Style): String {
-    var open = '<div${paint(st, lead)}>';
-    if (kids.length == 0) return '$open</div>';
-    return '$open\n' + [for (k in kids) pad(k, 1)].join("\n") + "\n</div>";
+  function box(id: NodeId, role: Role, lead: String, kids: Array<Kid>, st: Style,
+               e: String): String {
+    var open = '<$e${paint(id, role, st, lead)}>';
+    if (kids.length == 0) return '$open</$e>';
+    return '$open\n' + [for (k in kids) pad(k.body, 1)].join("\n") + '\n</$e>';
   }
 
-  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String {
-    return '<span${paint(st)}>${slot(content, bound)}</span>';
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style,
+                       role: Role): String {
+    var e = El.tag(role, "span");
+    return '<$e${paint(id, role, st)}>${slot(content, bound)}</$e>';
   }
 
+  // A control keeps the element that makes it a control: a role names where the
+  // control sits, so it wraps rather than replaces.
   public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
-                         st: Style): String {
+                         st: Style, role: Role): String {
     var press = row ? '() => $on($ROW)' : on;
-    return '<button type="button" onClick={$press}${paint(st)}>${slot(label, bound)}</button>';
+    return wrap('<button type="button" onClick={$press}${paint(id, role, st)}>${slot(label, bound)}</button>',
+                role);
+  }
+
+  // RNone answers the empty tag, which is no wrapper at all — the bytes a
+  // roleless document carried before the parameter existed.
+  static function wrap(inner: String, role: Role): String {
+    var e = El.tag(role, "");
+    return e == "" ? inner : '<$e>\n' + pad(inner, 1) + '\n</$e>';
   }
 
   // An edge is the slot's value; the authored content is what shows without one.
@@ -227,16 +246,18 @@ class React implements Target {
 
   // Controlled, because the cell is the value: the field shows what the cell
   // holds and every keystroke is a write, so no second copy of the text exists.
-  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String {
-    return '<input value={${ident(cell)}} placeholder={${str(placeholder)}} '
-      + 'onChange={(e) => ${setter(cell)}(e.target.value)}${paint(st)} />';
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
+                        role: Role): String {
+    return wrap('<input value={${ident(cell)}} placeholder={${str(placeholder)}} '
+      + 'onChange={(e) => ${setter(cell)}(e.target.value)}${paint(id, role, st)} />', role);
   }
 
   // The row's key is the kernel's, so React's identity and the document's are
   // the same value — a reorder moves an element, it does not rebuild one.
-  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String {
-    var rows = [for (k in kids) pad(k, 3)].join("\n");
-    return '<div${paint(st)}>\n'
+  public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style,
+                       role: Role): String {
+    var rows = [for (k in kids) pad(k.body, 3)].join("\n");
+    return '<div${paint(id, role, st)}>\n'
       + '  {$src.map(($ROW) => (\n'
       + '    <div key={$ROW.key}>\n'
       + rows + "\n"
@@ -253,11 +274,11 @@ class React implements Target {
       for (k in kids)
         '{${read(at)} === ${str(k.name)} && (\n' + pad(k.body, 1) + '\n)}'
     ];
-    return box('', arms, st);
+    return box(id, RNone, '', [for (a in arms) {role: RNone, body: a}], st, "div");
   }
 
-  public function img(id: NodeId, src: String, alt: String, st: Style): String {
-    return '<img src={${str(src)}} alt={${str(alt)}}${paint(st)} />';
+  public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String {
+    return wrap('<img src={${str(src)}} alt={${str(alt)}}${paint(id, role, st)} />', role);
   }
 
   // --- actions ----------------------------------------------------------

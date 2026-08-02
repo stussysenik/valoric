@@ -13,17 +13,17 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-between-groups)"}}>
-      <span>Desk</span>
+      <h1>Desk</h1>
       <div>
         {rows.map((item) => (
           <div key={item.key}>
-            <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
+            <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
               <span>{item.who}</span>
-              <span>{item.at}</span>
-              <span>{item.state.toUpperCase()}</span>
+              <data>{item.at}</data>
+              <small>{item.state.toUpperCase()}</small>
               <button type="button" onClick={() => on_hold(item)}>Hold</button>
               <button type="button" onClick={() => on_done(item)}>Done</button>
-            </div>
+            </li>
           </div>
         ))}
       </div>

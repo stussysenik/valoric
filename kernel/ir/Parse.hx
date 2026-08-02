@@ -766,7 +766,9 @@ class Parse {
     var o = obj(v, path);
     if (o.get("k") == null) g1(path, 'missing key "k"');
     var kName = str(o.get("k"), '$path.k');
-    return switch kName {
+    // The kind is walked first so a node with both an unknown kind and an
+    // unknown role refuses on the kind; the role is read once the id is known.
+    var n = switch kName {
       case "stack":
         keys(o, path, ["dir", "gap", "id", "k", "kids"]);
         var dirName = str(o.get("dir"), '$path.dir');
@@ -825,7 +827,9 @@ class Parse {
         screens(kids, path);
         ({id: nid, k: NScreen(at, kids), style: sty(o, path)} : Node);
       default: g1('$path.k', 'unknown kind "$kName"');
-    }
+    };
+    n.role = roleOf(o, path, n.id);
+    return n;
   }
 
   // A rank seat refuses a number with its two nearest tokens and an unknown
@@ -962,6 +966,25 @@ class Parse {
   }
 
   // A column count is a member of a closed set, never an authored integer.
+  // A role is optional and absence is the canonical form, so "none" spelled out
+  // is refused the way an empty style is. The domain is derived from Ir.roles,
+  // so a tenth word reaches the refusal without a second list.
+  static function roleOf(o: JsonObject, path: String, nid: String): Role {
+    var v = o.get("role");
+    if (v == null) return RNone;
+    var p = '$path.role';
+    var s = str(v, p);
+    var r = Ir.readRole(s);
+    if (r == null) {
+      var domain = [for (w in Ir.roles) if (!w.match(RNone)) Ir.roleName(w)].join(", ");
+      g1(p, 'unknown role "$s" on node "$nid"; roles: $domain');
+    }
+    if (r.match(RNone)) {
+      g1(p, 'role "none" on node "$nid" is not canonical; an absent role is the canonical form');
+    }
+    return r;
+  }
+
   static function colsOf(v: JsonValue, path: String): Cols {
     if (v.kind == JInt) g1(path, 'column count ${v.ival} is not a member; grids take 2, 3, 4, 6');
     var s = str(v, path);
@@ -1028,7 +1051,7 @@ class Parse {
         NScreen(at, kids);
       default: g1('$path.k', 'unknown kind "$kName"');
     };
-    return {id: cid, pos: pos, k: k, style: sty(o, path)};
+    return {id: cid, pos: pos, k: k, style: sty(o, path), role: roleOf(o, path, cid)};
   }
 
   // A router's cell is read at gate 1: the cells are parsed before the root,
@@ -1177,7 +1200,7 @@ class Parse {
     var prefix = path == "" ? "" : '$path.';
     for (k in required) if (o.get(k) == null) g1(path, 'missing key "$k"');
     var allow = opt == null ? required.copy() : required.concat(opt);
-    if (required.indexOf("k") >= 0) allow.push("style");
+    if (required.indexOf("k") >= 0) { allow.push("style"); allow.push("role"); }
     var found = [for (k in o.keys()) k];
     found.sort(Canonical.compareUtf8);
     for (k in found) if (allow.indexOf(k) < 0) g1('$prefix$k', 'unknown key "$k"');

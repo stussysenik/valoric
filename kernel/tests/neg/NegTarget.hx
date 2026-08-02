@@ -1,6 +1,7 @@
 package tests.neg;
 
 import kernel.emit.Target;
+import kernel.emit.Target.Kid;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
 import kernel.scale.Scale.Style;
@@ -25,12 +26,12 @@ class NegTarget implements Target {
                        handlers: Array<String>, body: String): String return "";
   public function tree(unit: String): Array<Unit> return [];
 
-  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String return "";
-  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String return "";
-  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String return "";
-  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String return "";
-  public function img(id: NodeId, src: String, alt: String, st: Style): String return "";
-  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String return "";
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style, role: Role): String return "";
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style, role: Role): String return "";
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style, role: Role): String return "";
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style, role: Role): String return "";
+  public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String return "";
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>, st: Style, role: Role): String return "";
 
   public function set(cell: CellId, to: Val): String return "";
   public function toggle(p: Path): String return "";

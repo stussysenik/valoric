@@ -79,6 +79,7 @@ class TestParse {
     totality();
     range();
     predicateTypes();
+    roles();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -107,6 +108,37 @@ class TestParse {
     refuses(swap('"cells":[{"id":"count","init":0,"ty":"int"}],"edges":',
                  '"cells":[{"id":"count","init":0,"ty":"int"},{"id":"name","init":"x","ty":"str"}],"clock":"name","edges":'),
       G2Graph, 'clock: cell "name" is str, the clock wants int', "a clock of the wrong type");
+  }
+
+  // A role is one optional word from a closed domain, on a node or on a kid.
+  // Absence is the canonical form, so the golden bytes are the no-role proof
+  // and "none" spelled out is refused the way "style":{} is.
+  static function roles() {
+    var kid = swap('"pos":"a0"}', '"pos":"a0","role":"head"}');
+    var a = accepts(kid, "a kid carrying a role");
+    assert(kids(a)[0].role == RHead, 'the kid carries head, found ${Ir.roleName(kids(a)[0].role)}');
+    assert(Ser.serializeApp(a) == kid, "a role-bearing kid round-trips byte-identically");
+
+    var top = swap(']},"v":0}', '],"role":"nav"},"v":0}');
+    var b = accepts(top, "a root carrying a role");
+    assert(b.root.role == RNav, 'the root carries nav, found ${Ir.roleName(b.root.role)}');
+    assert(Ser.serializeApp(b) == top, "a role-bearing root round-trips byte-identically");
+
+    assert(accepts(base, "the golden counter").root.role == RNone,
+      "a document without a role carries none");
+
+    refuses(swap('"pos":"a0"}', '"pos":"a0","role":"headline"}'),
+      G1Shape,
+      'root.kids[0].role: unknown role "headline" on node "cnt"; roles: head, sub, body, note, nav, item, media, val',
+      "an unknown role on a kid");
+    refuses(swap(']},"v":0}', '],"role":"headline"},"v":0}'),
+      G1Shape,
+      'root.role: unknown role "headline" on node "col"; roles: head, sub, body, note, nav, item, media, val',
+      "an unknown role on the root");
+    refuses(swap('"pos":"a0"}', '"pos":"a0","role":"none"}'),
+      G1Shape,
+      'root.kids[0].role: role "none" on node "cnt" is not canonical; an absent role is the canonical form',
+      "the absent role spelled out");
   }
 
   static function unknownKeys() {

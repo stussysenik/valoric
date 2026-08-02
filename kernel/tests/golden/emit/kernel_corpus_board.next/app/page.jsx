@@ -20,31 +20,31 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-between-groups)"}}>
-      <span>Board</span>
+      <h1>Board</h1>
       <input value={draft} placeholder={"Card"} onChange={(e) => setDraft(e.target.value)} />
       <button type="button" onClick={on_add}>Add</button>
       <div style={{display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: "var(--space-within-group)"}}>
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
-          <span>Open</span>
+          <h2>Open</h2>
           <div>
             {open.map((item) => (
               <div key={item.key}>
-                <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
+                <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
                   <span>{item.name}</span>
                   <button type="button" onClick={() => on_odrop(item)}>Drop</button>
-                </div>
+                </li>
               </div>
             ))}
           </div>
         </div>
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
-          <span>Done</span>
+          <h2>Done</h2>
           <div>
             {done.map((item) => (
               <div key={item.key}>
-                <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
+                <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
                   <span>{item.name}</span>
-                </div>
+                </li>
               </div>
             ))}
           </div>

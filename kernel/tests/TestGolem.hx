@@ -76,6 +76,7 @@ class TestGolem {
     quota();
     junked();
     sealed();
+    lexicon();
     leak();
 
     Sys.println('$passed passed, $failed failed');
@@ -243,6 +244,60 @@ class TestGolem {
     assert(held != null && held.sval == Ser.serializeApp(app),
       "applyOp is what put the accepted document into state");
     assert(e.p == after, "the event carries exactly the state applyOp returned");
+  }
+
+  // The prompt is the only place the closed word set reaches the provider, so a
+  // word the algebra holds and the prompt omits is a word every answer spells
+  // in HTML and every answer is refused for. Both lists are read off `Ir`, not
+  // retyped: a tenth kind or a tenth role fails `kindName`/`roleName` to
+  // compile, and a word dropped from the prompt fails here.
+  // `each` and `screen` are the two kinds the prompt does not teach, and the
+  // reason is upstream of the prompt: `each` needs a list cell and `screen` a
+  // route cell, and the prompt teaches int, str and bool only. Naming them here
+  // is what keeps the hole a tracked fact — teaching either one moves it out of
+  // this list or reds the gate, and neither can be taught without teaching its
+  // cell type first. Measured 2026-08-01.
+  static final untaught = ["each", "screen"];
+
+  static function lexicon() {
+    var kinds = [
+      NStack(DV, Within, []), NText(""), NButton("", AIncr("c")), NInput("c", ""),
+      NEach("c", []), NImg("", ""), NGrid(C2, Within, []), NScreen("c", [])
+    ].map(Ir.kindName);
+    for (n in kinds) {
+      var named = Golem.HOW.indexOf('"$n"') >= 0;
+      if (untaught.indexOf(n) >= 0)
+        assert(!named, 'the prompt names $n but it is listed untaught');
+      else
+        assert(named, 'the prompt never names the kind $n');
+    }
+
+    // Every role is offered by name. `none` is the one the prompt must name
+    // without showing written down: Ser omits it, so a document spelling it out
+    // is refused as non-canonical and the model would have been taught a
+    // refusal.
+    for (r in Ir.roles)
+      assert(Golem.HOW.indexOf(Ir.roleName(r)) >= 0,
+        'the prompt never names the role ${Ir.roleName(r)}');
+    assert(Golem.HOW.indexOf('"role"') >= 0, "the prompt never names the role key");
+    assert(Golem.HOW.indexOf('"role":"none"') < 0,
+      "the prompt shows a document writing role none, which Ser omits");
+
+    // The number the sweep refuses on, proven offline against two documents of
+    // known shape: the counter predates the parameter and names no part, the
+    // comic shop names thirteen. Round-tripped rather than counted on the file
+    // bytes, so the count is over what the parser accepted.
+    assert(Sweep.roles(canon("kernel/tests/golden/counter.json")) == 0,
+      "the counter names a part");
+    assert(Sweep.roles(canon("kernel/corpus/cargo.json")) == 13,
+      'the comic shop names ${Sweep.roles(canon("kernel/corpus/cargo.json"))} parts, not 13');
+  }
+
+  static function canon(path: String): String {
+    return switch Parse.parseApp(sys.io.File.getContent(path)) {
+      case PApp(a): Ser.serializeApp(a);
+      case PRefusal(r): { assert(false, '$path refused: ${r.render()}'); ""; }
+    };
   }
 
   // The key lives in the wire's closure and nowhere else. This writes the very

@@ -1,12 +1,16 @@
 package kernel.emit;
 
 import kernel.emit.Target.Built;
+import kernel.emit.Target.Kid;
+import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
 import kernel.scale.Scale.Style;
 
-// The one walk over a document, parameterised by the target it renders into.
-// Nothing here names a target: the only way out is the interface, so adding a
-// stack adds a file and a registry line and changes no line of this walk.
+// The one walk over a document, parameterised by the target it renders into and
+// the skin it writes declarations through. Nothing here names either: the only
+// way out is the two interfaces, so adding a stack — or a fourth place for a
+// declaration to live — adds a file and a registry line and changes no line of
+// this walk.
 //
 // Every match is exhaustive with no default branch. A NodeKind or ActionData
 // constructor added to the grammar breaks this file at compile time, which is
@@ -22,7 +26,8 @@ import kernel.scale.Scale.Style;
 class Emit {
   // The emitted unit: state from the cell list, derived values in dependency
   // order, one handler per button, and the root node rendered into the body.
-  public static function app(a: App, t: Target): String {
+  public static function app(a: App, t: Target, k: Skin): String {
+    t.skin(k);
     var states: Array<String> = [];
     for (c in a.cells) if (c.from == null) states.push(t.state(c.id, c.ty, c.init));
 
@@ -34,8 +39,16 @@ class Emit {
 
     var bound = slots(a.edges, t);
     var handlers: Array<String> = [];
-    var body = node(a.root.k, a.root.id, a.root.style, bound, handlers, tys, false, t);
+    var body = node(a.root.k, a.root.id, a.root.style, a.root.role, bound, handlers, tys, false, t);
     return t.file(states, derives, handlers, body);
+  }
+
+  // The whole project: the frame's tree, the skin's stylesheets, and the host's
+  // own units, composed in that order. The three registries meet here and
+  // nowhere else — this is the one line that says a project is a frame times a
+  // skin times a ship, and it holds no name from any of the three.
+  public static function project(a: App, t: Target, k: Skin, s: Ship): Array<Unit> {
+    return s.project(t, t.tree(app(a, t, k)).concat(k.units()));
   }
 
   // Derived cells in an order where a value is declared before it is read. The
@@ -105,32 +118,38 @@ class Emit {
   // `row` carries the one fact a target cannot see: whether this node sits
   // inside a repeater, and so whether a press here has a row to read. It is set
   // once, where the repeater is, and inherited by everything below it.
-  static function node(k: NodeKind, id: NodeId, st: Style, bound: Map<String, String>,
+  //
+  // `role` travels beside `st` because both are parameters of the node rather
+  // than facts about its kind, and both reach the target untouched: the walk
+  // holds no element name, which is what keeps a sixth frame from editing this
+  // file to say what a heading is.
+  static function node(k: NodeKind, id: NodeId, st: Style, role: Role,
+                       bound: Map<String, String>,
                        handlers: Array<String>, tys: Map<String, Ty>, row: Bool,
                        t: Target): String {
     return switch k {
       case NText(content):
-        t.text(id, content, bound.get(seat(id, SText)), st);
+        t.text(id, content, bound.get(seat(id, SText)), st, role);
       case NStack(dir, gap, kids):
-        t.stack(id, dir, gap, walk(kids, bound, handlers, tys, row, t), st);
+        t.stack(id, dir, gap, walk(kids, bound, handlers, tys, row, t), st, role);
       case NGrid(cols, gap, kids):
-        t.grid(id, cols, gap, walk(kids, bound, handlers, tys, row, t), st);
+        t.grid(id, cols, gap, walk(kids, bound, handlers, tys, row, t), st, role);
       case NEach(src, kids):
-        t.each(id, t.read(src), walk(kids, bound, handlers, tys, true, t), st);
+        t.each(id, t.read(src), walk(kids, bound, handlers, tys, true, t), st, role);
       case NScreen(at, kids):
         t.screen(id, at, [
           for (kid in ordered(kids))
             {name: (kid.id : String),
-             body: node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)}
+             body: node(kid.k, kid.id, kid.style, kid.role, bound, handlers, tys, row, t)}
         ], st);
       case NImg(src, alt):
-        t.img(id, src, alt, st);
+        t.img(id, src, alt, st, role);
       case NInput(cell, placeholder):
-        t.input(id, cell, placeholder, st);
+        t.input(id, cell, placeholder, st, role);
       case NButton(label, act):
         var on = handlerName(id);
         handlers.push(t.handler(on, action(act, tys, t), row));
-        t.button(id, label, bound.get(seat(id, SLabel)), on, row, st);
+        t.button(id, label, bound.get(seat(id, SLabel)), on, row, st, role);
     }
   }
 
@@ -138,8 +157,12 @@ class Emit {
   // is the order the author sees. Site.ordered is the same read.
   static function walk(kids: Array<ChildEntry>, bound: Map<String, String>,
                        handlers: Array<String>, tys: Map<String, Ty>, row: Bool,
-                       t: Target): Array<String> {
-    return [for (kid in ordered(kids)) node(kid.k, kid.id, kid.style, bound, handlers, tys, row, t)];
+                       t: Target): Array<Kid> {
+    return [
+      for (kid in ordered(kids))
+        {role: kid.role,
+         body: node(kid.k, kid.id, kid.style, kid.role, bound, handlers, tys, row, t)}
+    ];
   }
 
   static function ordered(kids: Array<ChildEntry>): Array<ChildEntry> {

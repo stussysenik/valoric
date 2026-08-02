@@ -1,6 +1,8 @@
 package kernel.emit.targets;
 
+import kernel.emit.El;
 import kernel.emit.Target.Built;
+import kernel.emit.Target.Kid;
 import kernel.emit.Target.Screen;
 import kernel.emit.Target.Unit;
 import kernel.eval.Site;
@@ -27,6 +29,11 @@ class Html implements kernel.emit.Target {
   // static page has no rules for and draws nothing.
   final nav = new Map<String, String>();
 
+  // The skin this emit writes through, handed over by the walk before the first
+  // node. Held rather than passed because the seats below compute the container
+  // declarations a skin has to see.
+  var sk: kernel.emit.Skin = new kernel.emit.skins.Inline();
+
   public function new(runtime: Bool = false, ?vals: Map<String, String>) {
     this.runtime = runtime;
     this.vals = vals == null ? new Map() : vals;
@@ -34,6 +41,10 @@ class Html implements kernel.emit.Target {
 
   public function name(): String return "html";
   public function ext(): String return ".html";
+
+  public function skin(k: kernel.emit.Skin): Void {
+    this.sk = k;
+  }
 
   // --- expressions ------------------------------------------------------
   // A served page shows a value, never an expression: Eval.fold resolved every
@@ -77,29 +88,39 @@ class Html implements kernel.emit.Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String {
-    return '<p id="${eid(id)}"${sty(st)}>${Site.esc(content)}</p>\n';
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style,
+                       role: Role): String {
+    var e = El.tag(role, "p");
+    return '<$e id="${eid(id)}"${sty(id, role, st)}>${Site.esc(content)}</$e>\n';
   }
 
-  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>,
-                        st: Style): String {
-    return box('<div id="${eid(id)}"${sty(st, flex(dir, gap))}>\n', kids);
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>,
+                        st: Style, role: Role): String {
+    var e = El.box(kids, role, "div");
+    return box('<$e id="${eid(id)}"${sty(id, role, st, flex(dir, gap))}>\n', kids, e);
   }
 
   // The column count rides on the class, not on the declaration: an inline
   // grid-template-columns outranks every rule, so a page carrying one could not
   // narrow. Gap stays inline — it is spacing, and spacing does not collapse.
-  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>,
-                       st: Style): String {
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>,
+                       st: Style, role: Role): String {
     var lead = 'gap:var(--space-${Ir.rankName(gap)})';
-    return box('<div id="${eid(id)}" class="g${Ir.colsName(cols)}"${sty(st, lead)}>\n', kids);
+    var e = El.box(kids, role, "div");
+    // The column class goes *through* the skin's answer, never beside it: two
+    // `class` attributes on one element is the first one, and a parser dropping
+    // the skin's class silently unstyles the node.
+    return box('<$e id="${eid(id)}"${sty(id, role, st, lead, "g" + Ir.colsName(cols))}>\n',
+               kids, e);
   }
 
   // Eval.fold expands a repeater into the rows it holds, so a folded document
   // never reaches here. An unfolded one draws the template in the same box the
   // rows would have stood in.
-  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String {
-    return box('<div id="${eid(id)}"${sty(st, flex(DV, Within))}>\n', kids);
+  public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style,
+                       role: Role): String {
+    var e = El.box(kids, role, "div");
+    return box('<$e id="${eid(id)}"${sty(id, role, st, flex(DV, Within))}>\n', kids, e);
   }
 
   // One screen stands and the rest are absent. Eval.fold already chose it, so
@@ -107,31 +128,50 @@ class Html implements kernel.emit.Target {
   // which draws nothing rather than an empty box.
   public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     if (kids.length == 0) return "";
-    return box('<div id="${eid(id)}"${sty(st, flex(DV, Within))}>\n', [kids[0].body]);
+    return box('<div id="${eid(id)}"${sty(id, RNone, st, flex(DV, Within))}>\n',
+               [{role: RNone, body: kids[0].body}], "div");
   }
 
-  public function img(id: NodeId, src: String, alt: String, st: Style): String {
-    return '<img id="${eid(id)}" src="${Site.esc(src)}" alt="${Site.esc(alt)}"${sty(st)}>\n';
+  // An `img` is void, so a role that names a wrapper wraps it: `media` is a
+  // `<figure>` around the image, not an image spelled `<figure>`.
+  public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String {
+    return wrap('<img id="${eid(id)}" src="${Site.esc(src)}" alt="${Site.esc(alt)}"${sty(id, role, st)}>\n',
+                role);
   }
 
   // A static page has no evaluator, so a control that does not act is not drawn
   // (D44) — except a navigation, which is a link between the pages the screens
   // were emitted as and needs no script. A runtime page carries the evaluator,
   // so every control stands and the link becomes the button it was authored as.
+  // A control keeps the element that makes it a control: a role names where the
+  // control sits, so it wraps rather than replaces. A press on an `<h1>` is not
+  // a press.
   public function button(id: NodeId, label: String, bound: Null<String>, on: String,
-                         row: Bool, st: Style): String {
+                         row: Bool, st: Style, role: Role): String {
     if (runtime)
-      return '<button id="${eid(id)}"${sty(st)}>${Site.esc(label)}</button>\n';
+      return wrap('<button id="${eid(id)}"${sty(id, role, st)}>${Site.esc(label)}</button>\n', role);
     var to = nav.get(on);
     return to == null
       ? ""
-      : '<a id="${eid(id)}" href="${Site.esc(to)}.html"${sty(st)}>${Site.esc(label)}</a>\n';
+      : wrap('<a id="${eid(id)}" href="${Site.esc(to)}.html"${sty(id, role, st)}>'
+             + '${Site.esc(label)}</a>\n',
+             role);
   }
 
-  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String {
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
+                        role: Role): String {
     if (!runtime) return "";
     var v = vals.exists(cell) ? Site.esc(vals.get(cell)) : "";
-    return '<input id="${eid(id)}" placeholder="${Site.esc(placeholder)}" value="$v"${sty(st)}>\n';
+    return wrap('<input id="${eid(id)}" placeholder="${Site.esc(placeholder)}" '
+      + 'value="$v"${sty(id, role, st)}>\n', role);
+  }
+
+  // The wrapper a void or interactive element takes instead of a rename. RNone
+  // answers the empty tag, which is no wrapper at all — the bytes of a roleless
+  // document, unchanged.
+  static function wrap(inner: String, role: Role): String {
+    var e = El.tag(role, "");
+    return e == "" ? inner : '<$e>\n' + Web.pad(inner, 1) + '</$e>\n';
   }
 
   // --- actions ----------------------------------------------------------
@@ -161,11 +201,11 @@ class Html implements kernel.emit.Target {
 
   // Children arrive rendered at the root's indent and are pushed down one level
   // here, which composes to the tree's own depth.
-  static function box(open: String, kids: Array<String>): String {
+  static function box(open: String, kids: Array<Kid>, e: String): String {
     var b = new StringBuf();
     b.add(open);
-    for (kid in kids) b.add(Web.pad(kid, 1));
-    b.add("</div>\n");
+    for (kid in kids) b.add(Web.pad(kid.body, 1));
+    b.add('</$e>\n');
     return b.toString();
   }
 
@@ -177,8 +217,15 @@ class Html implements kernel.emit.Target {
     return 'display:flex;flex-direction:$d;gap:var(--space-${Ir.rankName(gap)})';
   }
 
-  static function sty(st: Style, ?lead: String): String {
-    var all = Web.css(st, lead);
-    return all == "" ? "" : ' style="${Site.esc(all)}"';
+  // The skin's answer, spelled as this frame's attributes. A class leads a
+  // block the way it does in a hand-written page.
+  // `own` is the frame's own class — the grid's column count, which rides on a
+  // class because an inline grid-template-columns outranks every rule. It joins
+  // the skin's names here so the element carries one class attribute.
+  function sty(id: NodeId, role: Role, st: Style, ?lead: String, ?own: String): String {
+    var p = sk.paint(id, role, st, lead == null ? "" : lead);
+    var cls = own == null ? p.cls : (p.cls == "" ? own : '$own ${p.cls}');
+    return (cls == "" ? "" : ' class="${Site.esc(cls)}"')
+      + (p.css == "" ? "" : ' style="${Site.esc(p.css)}"');
   }
 }

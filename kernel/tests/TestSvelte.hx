@@ -26,7 +26,7 @@ class TestSvelte {
   }
 
   static function emit(n: String): String {
-    return Emit.app(golden(n), new Svelte());
+    return Emit.app(golden(n), new Svelte(), new kernel.emit.skins.Inline());
   }
 
   static function main() {

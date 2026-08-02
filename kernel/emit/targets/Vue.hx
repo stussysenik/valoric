@@ -2,7 +2,9 @@ package kernel.emit.targets;
 
 import kernel.emit.Target;
 import kernel.emit.Target.Screen;
+import kernel.emit.El;
 import kernel.emit.Target.Built;
+import kernel.emit.Target.Kid;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
 import kernel.scale.Scale.Style;
@@ -23,6 +25,15 @@ class Vue implements Target {
 
   public function name(): String return "vue";
   public function ext(): String return ".vue";
+
+  // The skin this emit writes through, handed over by the walk before the first
+  // node. Held rather than passed because the seats below compute the container
+  // declarations a skin has to see.
+  var sk: kernel.emit.Skin = new kernel.emit.skins.Inline();
+
+  public function skin(k: kernel.emit.Skin): Void {
+    this.sk = k;
+  }
 
   // The record every cell is a field of. `state` rather than a letter, because
   // the name is read in every expression the emitted unit holds.
@@ -94,46 +105,65 @@ class Vue implements Target {
 
   // --- paint ------------------------------------------------------------
 
-  static function sty(st: Style, ?lead: String): String {
-    var all = Web.css(st, lead);
-    return all == "" ? "" : ' style="${Web.attr(all)}"';
+  // The skin's answer, spelled as this frame's attributes. A class leads a
+  // block the way it does in a hand-written template.
+  function sty(id: NodeId, role: Role, st: Style, ?lead: String): String {
+    var p = sk.paint(id, role, st, lead == null ? "" : lead);
+    return (p.cls == "" ? "" : ' class="${Web.attr(p.cls)}"')
+      + (p.css == "" ? "" : ' style="${Web.attr(p.css)}"');
   }
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                        role: Role): String {
     // A row wraps: side by side is the author's intent while the width holds,
     // and past it the alternative is a page that scrolls sideways.
     var d = dir == DH ? "row;flex-wrap:wrap" : "column";
-    return box('display:flex;flex-direction:$d;${gapOf(gap)}', kids, st);
+    return box(id, role, 'display:flex;flex-direction:$d;${gapOf(gap)}', kids, st,
+               El.box(kids, role, "div"));
   }
 
   // The column count is inline, so an emitted grid holds its shape at every
   // width. The served page carries media queries on a class instead; a
   // stylesheet beside the component is a tree, which arrives with task 6.
-  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String {
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                       role: Role): String {
     var t = 'repeat(${Ir.colsCount(cols)},minmax(0,1fr))';
-    return box('display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st);
+    return box(id, role, 'display:grid;grid-template-columns:$t;${gapOf(gap)}', kids, st,
+               El.box(kids, role, "div"));
   }
 
   static function gapOf(g: SpaceRank): String {
     return 'gap:var(--space-${Ir.rankName(g)})';
   }
 
-  static function box(lead: String, kids: Array<String>, st: Style): String {
-    var open = '<div${sty(st, lead)}>';
-    if (kids.length == 0) return '$open</div>';
-    return '$open\n' + [for (k in kids) Web.pad(k, 1)].join("\n") + "\n</div>";
+  function box(id: NodeId, role: Role, lead: String, kids: Array<Kid>, st: Style,
+               e: String): String {
+    var open = '<$e${sty(id, role, st, lead)}>';
+    if (kids.length == 0) return '$open</$e>';
+    return '$open\n' + [for (k in kids) Web.pad(k.body, 1)].join("\n") + '\n</$e>';
   }
 
-  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String {
-    return '<span${sty(st)}>${slot(content, bound)}</span>';
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style,
+                       role: Role): String {
+    var e = El.tag(role, "span");
+    return '<$e${sty(id, role, st)}>${slot(content, bound)}</$e>';
+  }
+
+  // A control keeps the element that makes it a control: a role names where the
+  // control sits, so it wraps rather than replaces. RNone answers the empty tag,
+  // which is no wrapper at all.
+  static function wrap(inner: String, role: Role): String {
+    var e = El.tag(role, "");
+    return e == "" ? inner : '<$e>\n' + Web.pad(inner, 1) + '\n</$e>';
   }
 
   public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
-                         st: Style): String {
+                         st: Style, role: Role): String {
     var press = row ? '$on(${Web.ROW})' : on;
-    return '<button type="button" @click="$press"${sty(st)}>${slot(label, bound)}</button>';
+    return wrap('<button type="button" @click="$press"${sty(id, role, st)}>${slot(label, bound)}</button>',
+                role);
   }
 
   // An edge is the slot's value; the authored content is what shows without one.
@@ -145,9 +175,10 @@ class Vue implements Target {
 
   // Two-way bound, because the cell is the value: the field shows what the cell
   // holds and every keystroke is a write, so no second copy of the text exists.
-  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String {
-    return '<input v-model="${of(cell)}" '
-      + 'placeholder="${Web.attr(placeholder)}"${sty(st)} />';
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
+                        role: Role): String {
+    return wrap('<input v-model="${of(cell)}" '
+      + 'placeholder="${Web.attr(placeholder)}"${sty(id, role, st)} />', role);
   }
 
   // The row's key is the kernel's, so the renderer's identity and the
@@ -155,9 +186,10 @@ class Vue implements Target {
   // rebuild one. The repeat sits on the row's own box, which is the box the
   // other targets write too: a document lays out the same way whichever stack
   // it is emitted into.
-  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String {
-    var rows = [for (k in kids) Web.pad(k, 2)].join("\n");
-    return '<div${sty(st)}>\n'
+  public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style,
+                       role: Role): String {
+    var rows = [for (k in kids) Web.pad(k.body, 2)].join("\n");
+    return '<div${sty(id, role, st)}>\n'
       + '  <div v-for="${Web.ROW} in $src" :key="${Web.ROW}.key">\n'
       + rows + "\n"
       + '  </div>\n'
@@ -168,7 +200,7 @@ class Vue implements Target {
   // the screen that does not stand keeps no inputs alive behind it.
   public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     var b = new StringBuf();
-    b.add('<div${sty(st)}>\n');
+    b.add('<div${sty(id, RNone, st)}>\n');
     for (k in kids) {
       b.add('  <div v-if="${read(at)} === ${Web.attr(Web.str(k.name))}">\n');
       b.add(Web.pad(k.body, 2) + "\n");
@@ -178,8 +210,8 @@ class Vue implements Target {
     return b.toString();
   }
 
-  public function img(id: NodeId, src: String, alt: String, st: Style): String {
-    return '<img src="${Web.attr(src)}" alt="${Web.attr(alt)}"${sty(st)} />';
+  public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String {
+    return wrap('<img src="${Web.attr(src)}" alt="${Web.attr(alt)}"${sty(id, role, st)} />', role);
   }
 
   // --- actions ----------------------------------------------------------

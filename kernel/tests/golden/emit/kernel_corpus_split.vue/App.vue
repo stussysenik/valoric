@@ -44,7 +44,7 @@ function on_few() {
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-between-sections)">
-    <span>Split</span>
+    <h1>Split</h1>
     <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-group-pad)">
       <button type="button" @click="on_p1">10</button>
       <button type="button" @click="on_p2">20</button>
@@ -54,26 +54,26 @@ function on_few() {
       <button type="button" @click="on_p6">500</button>
     </div>
     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-      <span>Total</span>
-      <span>{{ String(state.amount) }}</span>
+      <small>Total</small>
+      <data>{{ String(state.amount) }}</data>
     </div>
     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-      <span>Heads</span>
-      <span>{{ String(state.heads) }}</span>
+      <small>Heads</small>
+      <data>{{ String(state.heads) }}</data>
       <button type="button" @click="on_more">Add</button>
       <button type="button" @click="on_few">Reset</button>
     </div>
     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-      <span>Share</span>
-      <span>{{ String(state.share) }}</span>
+      <small>Share</small>
+      <data>{{ String(state.share) }}</data>
     </div>
     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-      <span>Odd</span>
-      <span>{{ String(state.odd) }}</span>
+      <small>Odd</small>
+      <data>{{ String(state.odd) }}</data>
     </div>
     <div>
       <div v-for="item in state.party" :key="item.key">
-        <span>{{ item.name }}</span>
+        <li>{{ item.name }}</li>
       </div>
     </div>
   </div>

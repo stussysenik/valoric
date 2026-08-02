@@ -2,20 +2,21 @@ package kernel.emit.targets;
 
 import kernel.emit.Target.Built;
 import kernel.ir.Ir;
-import kernel.scale.Scale;
 import kernel.scale.Scale.Style;
 
 // What every target whose script is JS and whose template is HTML answers the
-// same way: identifiers, literal syntax, the statements an action runs, and the
-// declaration block a node's paint becomes. A target passes the two seats that
-// actually vary — how a cell is read, and how one is written — and holds its own
-// framework syntax itself.
+// same way: identifiers, literal syntax, and the statements an action runs. A
+// target passes the two seats that actually vary — how a cell is read, and how
+// one is written — and holds its own framework syntax itself.
 //
 // The seats are the whole difference this file exists to isolate. React writes
 // through a setter, Svelte assigns a rune, Vue assigns a field of one reactive
 // record; every statement below is that difference applied and nothing more.
-// React predates this pack and still holds its own copy — folding it needs no
-// change here, only the two closures (NOTES, task 5).
+// React predates this pack and still holds its own copy of the two closures;
+// folding it needs no change here (NOTES, task 5).
+//
+// Where a declaration lives is no longer here: that is the skin's, and one copy
+// of the composition stands in `kernel.emit.skins.Inline`.
 class Web {
   final read: CellId -> String;
   final write: (CellId, String) -> String;
@@ -85,22 +86,6 @@ class Web {
   }
 
   // --- paint ------------------------------------------------------------
-
-  // Scale.cssOf is the one derivation — the served page reads the same string —
-  // and an HTML template takes it as it stands. The values stay var() references
-  // to the token sheet, so a creation wears its own tokens wherever it runs.
-  public static function css(st: Style, ?lead: String): String {
-    var own = Scale.cssOf(st);
-    var all = lead == null || lead == "" ? own : (own == "" ? lead : '$lead;$own');
-    // A measure is a column, and a column sits in its page: max-width alone
-    // flushes it to the start. React.paint still holds its own copy; folding it
-    // onto this pack is where the two become one (NOTES, task 5).
-    switch st.measure {
-      case Some(MeFull) | None:
-      case Some(_): all = all == "" ? "margin-inline:auto" : '$all;margin-inline:auto';
-    }
-    return all;
-  }
 
   // An attribute value is delimited by a double quote, so a double quote inside
   // it is the one character that has to move. Token references carry none; a

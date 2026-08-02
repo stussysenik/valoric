@@ -21,28 +21,28 @@ function on_odrop(item) {
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-between-groups)">
-    <span>Board</span>
+    <h1>Board</h1>
     <input v-model="state.draft" placeholder="Card" />
     <button type="button" @click="on_add">Add</button>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-within-group)">
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Open</span>
+        <h2>Open</h2>
         <div>
           <div v-for="item in state.open" :key="item.key">
-            <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+            <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
               <span>{{ item.name }}</span>
               <button type="button" @click="on_odrop(item)">Drop</button>
-            </div>
+            </li>
           </div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Done</span>
+        <h2>Done</h2>
         <div>
           <div v-for="item in state.done" :key="item.key">
-            <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+            <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
               <span>{{ item.name }}</span>
-            </div>
+            </li>
           </div>
         </div>
       </div>

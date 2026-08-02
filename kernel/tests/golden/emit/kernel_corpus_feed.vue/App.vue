@@ -19,13 +19,13 @@ function on_back() {
   <div>
     <div v-if="state.at === &quot;feed&quot;">
       <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-        <span>Feed</span>
+        <h1>Feed</h1>
         <div>
           <div v-for="item in state.posts" :key="item.key">
-            <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-              <span>{{ item.author }}</span>
-              <span>{{ item.body }}</span>
-            </div>
+            <li style="display:flex;flex-direction:column;gap:var(--space-micro)">
+              <h2>{{ item.author }}</h2>
+              <p>{{ item.body }}</p>
+            </li>
           </div>
         </div>
         <button type="button" @click="on_open">Post</button>
@@ -33,7 +33,7 @@ function on_back() {
     </div>
     <div v-if="state.at === &quot;one&quot;">
       <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-        <span>Post</span>
+        <h1>Post</h1>
         <button type="button" @click="on_back">Feed</button>
       </div>
     </div>

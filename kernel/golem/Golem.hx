@@ -14,10 +14,10 @@ class Golem {
   // lexicon: a provider that is not told the closed word set answers in the
   // vocabulary it was trained on (HTML), and every such answer is refused at
   // gate 1 for a key it was never told to write. The words below are the ones
-  // Ir.kindName/fnName/actName/spaceName emit, and TestGolem.lexicon asserts
-  // this string names every NodeKind constructor, so a widened algebra fails
-  // the gate here rather than silently going unspoken.
-  static inline var HOW =
+  // Ir.kindName/fnName/actName/spaceName/roleName emit, and TestGolem.lexicon
+  // asserts this string names every NodeKind and every Role constructor, so a
+  // widened algebra fails the gate here rather than silently going unspoken.
+  public static inline var HOW =
 "You write one JSON document in a fixed grammar. No prose, no markdown, no HTML.
 
 Top level: {\"v\":0,\"cells\":[...],\"edges\":[...],\"root\":{...}}
@@ -41,6 +41,20 @@ base-64 sort key ascending over 0-9 A-Z a-z, e.g. \"a0\" \"aG\" \"aa\" \"b0\".
   gap is one of: micro inline within-group group-pad between-groups
   between-sections page
 
+A node may carry \"role\", the part it plays in the document. Nine words:
+  head   the headline of the page or of a section
+  sub    a subheading under a headline
+  body   a paragraph of prose
+  note   fine print — a caption, a price note, an aside
+  nav    a group of links or page buttons
+  item   one entry of a list. A stack whose kids are all item is the list
+  media  a picture with its caption
+  val    a number or measured value shown in place
+  none   the default. Omit the key rather than writing \"none\"
+Write a role on every node that carries meaning. A document with no roles
+is a page of nameless boxes, and it is the roles that make it a page:
+  {\"id\":\"hero\",\"k\":\"text\",\"content\":\"Ramen Bar\",\"role\":\"head\",\"pos\":\"a0\"}
+
 An act is what a button does:
   {\"a\":\"incr\",\"cell\":\"count\"}
   {\"a\":\"set\",\"cell\":\"page\",\"to\":\"menu\"}
@@ -61,11 +75,12 @@ Ids are one short lowercase word: cnt, inc, col, hero, price. Never
 increment-button, never a hyphenated phrase.
 
 Example, a counter:
-{\"v\":0,\"cells\":[{\"id\":\"count\",\"ty\":\"int\",\"init\":0}],\"edges\":[{\"src\":\"count\",\"fn\":\"show-int\",\"dst\":\"cnt\",\"slot\":\"text\"}],\"root\":{\"id\":\"col\",\"k\":\"stack\",\"dir\":\"v\",\"gap\":\"within-group\",\"kids\":[{\"id\":\"cnt\",\"k\":\"text\",\"content\":\"0\",\"pos\":\"a0\"},{\"id\":\"inc\",\"k\":\"button\",\"label\":\"+1\",\"act\":{\"a\":\"incr\",\"cell\":\"count\"},\"pos\":\"aG\"}]}}
+{\"v\":0,\"cells\":[{\"id\":\"count\",\"ty\":\"int\",\"init\":0}],\"edges\":[{\"src\":\"count\",\"fn\":\"show-int\",\"dst\":\"cnt\",\"slot\":\"text\"}],\"root\":{\"id\":\"col\",\"k\":\"stack\",\"dir\":\"v\",\"gap\":\"within-group\",\"kids\":[{\"id\":\"cnt\",\"k\":\"text\",\"content\":\"0\",\"role\":\"val\",\"pos\":\"a0\"},{\"id\":\"inc\",\"k\":\"button\",\"label\":\"+1\",\"act\":{\"a\":\"incr\",\"cell\":\"count\"},\"pos\":\"aG\"}]}}
 
 For a page with sections, make root a stack with dir v and gap
-between-sections, and give each section its own stack of text and button
-nodes. Answer with the JSON document alone.";
+between-sections, and give each section its own stack: a text node with role
+head, then body text, then whatever the section is for. Answer with the JSON
+document alone.";
 
   // Text becomes candidate document bytes, answered through a continuation. A
   // fault carries its refusal rather than collapsing to no bytes: empty bytes

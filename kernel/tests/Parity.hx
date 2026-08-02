@@ -26,6 +26,13 @@ class Parity {
     say(Ser.serializeApp(Fix.styled()));
     say(Ser.serializeApp(Fix.clock()));
     say(Ser.serializeApp(Fix.tip()));
+    // A role on a kid, parsed and re-emitted: the optional key is written the
+    // same way on every target, and absence stays the canonical form above.
+    var roled = StringTools.replace(Ser.serializeApp(Fix.counter()), '"pos":"a0"}', '"pos":"a0","role":"head"}');
+    say(switch Parse.parseApp(roled) {
+      case PApp(a): Ser.serializeApp(a);
+      case PRefusal(r): 'refused ${r.render()}';
+    });
 
     say("--- generated corpus ---");
     var g = new Gen(12345);
@@ -241,6 +248,8 @@ class Parity {
     out.push(refuse(StringTools.replace(base, '"gap":"within-group"', '"gap":"8"')));
     out.push(refuse(StringTools.replace(base, '"k":"text"', '"k":"table"')));
     out.push(refuse(StringTools.replace(base, '"a":"incr"', '"a":"reset"')));
+    out.push(refuse(StringTools.replace(base, '"pos":"a0"}', '"pos":"a0","role":"headline"}')));
+    out.push(refuse(StringTools.replace(base, '"pos":"a0"}', '"pos":"a0","role":"none"}')));
 
     // gate 2: meaning
     var dup = Fix.counter();

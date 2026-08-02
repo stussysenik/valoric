@@ -5,14 +5,14 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-between-sections)", backgroundColor: "var(--paper-0)", maxWidth: "var(--measure-wide)", padding: "var(--space-page)", marginInline: "auto"}}>
-      <span style={{color: "var(--ink-100)", font: "var(--type-3)"}}>Plans</span>
+      <h2 style={{color: "var(--ink-100)", font: "var(--type-3)"}}>Plans</h2>
       <div>
         {plans.map((item) => (
           <div key={item.key}>
-            <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-between-groups)", padding: "var(--space-within-group)"}}>
+            <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-between-groups)", padding: "var(--space-within-group)"}}>
               <span style={{color: "var(--ink-100)", font: "var(--type-1)"}}>{item.tier}</span>
-              <span style={{color: "var(--ink-70)", font: "var(--type-mono0)"}}>{item.rate}</span>
-            </div>
+              <data style={{color: "var(--ink-70)", font: "var(--type-mono0)"}}>{item.rate}</data>
+            </li>
           </div>
         ))}
       </div>

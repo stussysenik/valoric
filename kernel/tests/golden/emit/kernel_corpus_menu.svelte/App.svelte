@@ -16,33 +16,33 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-  <span>Menu</span>
-  <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-within-group)">
+  <h1>Menu</h1>
+  <nav style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-within-group)">
     <button type="button" onclick={on_gofile}>File</button>
     <button type="button" onclick={on_goedit}>Edit</button>
     <button type="button" onclick={on_goview}>View</button>
-  </div>
+  </nav>
   <div>
     {#each items as item (item.key)}
       <div>
-        <span>{item.label.toUpperCase()}</span>
+        <li>{item.label.toUpperCase()}</li>
       </div>
     {/each}
   </div>
   <div>
     {#if at === "file"}
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>File</span>
+        <h2>File</h2>
       </div>
     {/if}
     {#if at === "edit"}
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Edit</span>
+        <h2>Edit</h2>
       </div>
     {/if}
     {#if at === "view"}
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>View</span>
+        <h2>View</h2>
       </div>
     {/if}
   </div>

@@ -27,15 +27,15 @@ export default function App() {
     <div>
       {at === "list" && (
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-within-group)"}}>
-          <span>Stock</span>
-          <span>{String(n)}</span>
+          <h1>Stock</h1>
+          <data>{String(n)}</data>
           <div>
             {items.map((item) => (
               <div key={item.key}>
-                <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
+                <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
                   <span>{item.name}</span>
-                  <span>{String(item.qty)}</span>
-                </div>
+                  <data>{String(item.qty)}</data>
+                </li>
               </div>
             ))}
           </div>

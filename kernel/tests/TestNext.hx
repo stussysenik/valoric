@@ -35,7 +35,7 @@ class TestNext {
 
   static function project(n: String): Array<Unit> {
     var t = new Next();
-    return t.tree(Emit.app(golden(n), t));
+    return t.tree(Emit.app(golden(n), t, new kernel.emit.skins.Inline()));
   }
 
   static function at(p: Array<Unit>, path: String): Null<String> {
@@ -97,7 +97,7 @@ class TestNext {
       var page = at(project(n), "app/page.jsx");
       var lead = '"use client";\n\n';
       assert(page.substr(0, lead.length) == lead, '$n: the route file carries no directive');
-      assert(page.substr(lead.length) == Emit.app(golden(n), r),
+      assert(page.substr(lead.length) == Emit.app(golden(n), r, new kernel.emit.skins.Inline()),
              '$n: the route file is not the React unit');
     }
   }

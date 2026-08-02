@@ -27,7 +27,7 @@ class TestVue {
   }
 
   static function emit(n: String): String {
-    return Emit.app(golden(n), new Vue());
+    return Emit.app(golden(n), new Vue(), new kernel.emit.skins.Inline());
   }
 
   static function main() {

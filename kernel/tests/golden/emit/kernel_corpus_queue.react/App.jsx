@@ -20,28 +20,28 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-between-groups)"}}>
-      <span>Queue</span>
+      <h1>Queue</h1>
       <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-within-group)"}}>
         <button type="button" onClick={on_call}>Seat</button>
         <button type="button" onClick={on_back}>Recall</button>
       </div>
       <div style={{display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: "var(--space-within-group)"}}>
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
-          <span>Waiting</span>
+          <h2>Waiting</h2>
           <div>
             {wait.map((item) => (
               <div key={item.key}>
-                <span>{item.name}</span>
+                <li>{item.name}</li>
               </div>
             ))}
           </div>
         </div>
         <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
-          <span>Seated</span>
+          <h2>Seated</h2>
           <div>
             {seat.map((item) => (
               <div key={item.key}>
-                <span>{item.name}</span>
+                <li>{item.name}</li>
               </div>
             ))}
           </div>

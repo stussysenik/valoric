@@ -13,7 +13,7 @@ function on_inc() {
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-    <span>{{ String(state.t) }}</span>
+    <data>{{ String(state.t) }}</data>
     <button type="button" @click="on_inc">+1</button>
   </div>
 </template>

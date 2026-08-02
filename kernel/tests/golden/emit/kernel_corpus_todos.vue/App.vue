@@ -28,11 +28,11 @@ function on_del(item) {
     <button type="button" @click="on_add">Add</button>
     <div>
       <div v-for="item in state.todos" :key="item.key">
-        <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+        <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
           <span>{{ item.txt }}</span>
           <button type="button" @click="on_mark(item)">{{ String(item.done) }}</button>
           <button type="button" @click="on_del(item)">Drop</button>
-        </div>
+        </li>
       </div>
     </div>
   </div>

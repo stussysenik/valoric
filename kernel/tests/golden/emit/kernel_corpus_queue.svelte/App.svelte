@@ -18,28 +18,28 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-between-groups)">
-  <span>Queue</span>
+  <h1>Queue</h1>
   <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-within-group)">
     <button type="button" onclick={on_call}>Seat</button>
     <button type="button" onclick={on_back}>Recall</button>
   </div>
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-within-group)">
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Waiting</span>
+      <h2>Waiting</h2>
       <div>
         {#each wait as item (item.key)}
           <div>
-            <span>{item.name}</span>
+            <li>{item.name}</li>
           </div>
         {/each}
       </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-      <span>Seated</span>
+      <h2>Seated</h2>
       <div>
         {#each seat as item (item.key)}
           <div>
-            <span>{item.name}</span>
+            <li>{item.name}</li>
           </div>
         {/each}
       </div>

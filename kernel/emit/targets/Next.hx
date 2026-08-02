@@ -3,6 +3,7 @@ package kernel.emit.targets;
 import kernel.emit.Target;
 import kernel.emit.Target.Screen;
 import kernel.emit.Target.Built;
+import kernel.emit.Target.Kid;
 import kernel.emit.Target.Unit;
 import kernel.ir.Ir;
 import kernel.scale.Scale.Style;
@@ -30,6 +31,12 @@ class Next implements Target {
   // The route file is JSX, so the unit's language is React's. Named once here
   // and read by tree(), never written a second time.
   public function ext(): String return r.ext();
+
+  // Forwarded: every rendering below is React's, so the skin the walk hands
+  // over must reach the target that spells the attribute.
+  public function skin(k: kernel.emit.Skin): Void {
+    r.skin(k);
+  }
 
   // --- the project ------------------------------------------------------
 
@@ -99,19 +106,25 @@ class Next implements Target {
 
   // --- nodes ------------------------------------------------------------
 
-  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String
-    return r.stack(id, dir, gap, kids, st);
-  public function text(id: NodeId, content: String, bound: Null<String>, st: Style): String
-    return r.text(id, content, bound, st);
-  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String
-    return r.button(id, label, bound, on, row, st);
-  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String
-    return r.input(id, cell, placeholder, st);
-  public function each(id: NodeId, src: String, kids: Array<String>, st: Style): String
-    return r.each(id, src, kids, st);
-  public function img(id: NodeId, src: String, alt: String, st: Style): String return r.img(id, src, alt, st);
-  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String
-    return r.grid(id, cols, gap, kids, st);
+  public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                        role: Role): String
+    return r.stack(id, dir, gap, kids, st, role);
+  public function text(id: NodeId, content: String, bound: Null<String>, st: Style,
+                       role: Role): String
+    return r.text(id, content, bound, st, role);
+  public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
+                         st: Style, role: Role): String
+    return r.button(id, label, bound, on, row, st, role);
+  public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
+                        role: Role): String
+    return r.input(id, cell, placeholder, st, role);
+  public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style, role: Role): String
+    return r.each(id, src, kids, st, role);
+  public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String
+    return r.img(id, src, alt, st, role);
+  public function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>, st: Style,
+                       role: Role): String
+    return r.grid(id, cols, gap, kids, st, role);
   public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String
     return r.screen(id, at, kids, st);
 

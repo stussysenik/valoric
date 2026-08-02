@@ -8,6 +8,6 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-  <span>{String(t)}</span>
+  <data>{String(t)}</data>
   <button type="button" onclick={on_inc}>+1</button>
 </div>

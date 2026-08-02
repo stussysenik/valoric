@@ -11,17 +11,17 @@
 </script>
 
 <div style="display:flex;flex-direction:column;gap:var(--space-between-groups)">
-  <span>Desk</span>
+  <h1>Desk</h1>
   <div>
     {#each rows as item (item.key)}
       <div>
-        <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+        <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
           <span>{item.who}</span>
-          <span>{item.at}</span>
-          <span>{item.state.toUpperCase()}</span>
+          <data>{item.at}</data>
+          <small>{item.state.toUpperCase()}</small>
           <button type="button" onclick={() => on_hold(item)}>Hold</button>
           <button type="button" onclick={() => on_done(item)}>Done</button>
-        </div>
+        </li>
       </div>
     {/each}
   </div>

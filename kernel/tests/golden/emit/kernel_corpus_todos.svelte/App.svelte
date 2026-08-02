@@ -24,11 +24,11 @@
   <div>
     {#each todos as item (item.key)}
       <div>
-        <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+        <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
           <span>{item.txt}</span>
           <button type="button" onclick={() => on_mark(item)}>{String(item.done)}</button>
           <button type="button" onclick={() => on_del(item)}>Drop</button>
-        </div>
+        </li>
       </div>
     {/each}
   </div>

@@ -215,6 +215,9 @@ class Ser {
     var m = new Map<String, JsonValue>();
     m.set("id", new JsonString(n.id));
     m.set("k", new JsonString(Ir.kindName(n.k)));
+    // Emitted iff the node names one: absence is the canonical form, so every
+    // roleless document keeps the bytes it had before the field.
+    if (!n.role.match(RNone)) m.set("role", new JsonString(Ir.roleName(n.role)));
     var sj = styleJson(n.style);
     if (sj != null) m.set("style", sj);
     switch n.k {
@@ -260,6 +263,7 @@ class Ser {
     m.set("id", new JsonString(e.id));
     m.set("pos", new JsonString(e.pos));
     m.set("k", new JsonString(Ir.kindName(e.k)));
+    if (!e.role.match(RNone)) m.set("role", new JsonString(Ir.roleName(e.role)));
     var sj = styleJson(e.style);
     if (sj != null) m.set("style", sj);
     switch e.k {

@@ -14,14 +14,14 @@
 <div>
   {#if at === "feed"}
     <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-      <span>Feed</span>
+      <h1>Feed</h1>
       <div>
         {#each posts as item (item.key)}
           <div>
-            <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-              <span>{item.author}</span>
-              <span>{item.body}</span>
-            </div>
+            <li style="display:flex;flex-direction:column;gap:var(--space-micro)">
+              <h2>{item.author}</h2>
+              <p>{item.body}</p>
+            </li>
           </div>
         {/each}
       </div>
@@ -30,7 +30,7 @@
   {/if}
   {#if at === "one"}
     <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
-      <span>Post</span>
+      <h1>Post</h1>
       <button type="button" onclick={on_back}>Feed</button>
     </div>
   {/if}

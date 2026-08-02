@@ -1,0 +1,26 @@
+# asks.txt — the sweep's input, one plain-English app per line.
+#
+# Act zero is the small-business web builder, so the list is what a paying
+# customer says out loud, not what the grammar wants to hear. A line that
+# reads like IR vocabulary is testing the prompt against itself and proves
+# nothing; keep every ask in the customer's words.
+#
+# Blank lines and lines starting with # are skipped. Order is the record
+# order in kernel/golem/tape/.
+
+a counter with one button that adds one
+a page for a ramen shop with the name, the hours, and three dishes with prices
+a comic book shop page with a header, four featured titles, and the address
+a bookstore page with a staff picks section of five books and opening hours
+a photographer portfolio with a title, a short bio, and a grid of six photos
+a coffee shop page with the menu and a button that switches to the hours
+a barber shop page with the prices for four cuts and a phone number
+a bike repair shop page with three service tiers and what each one costs
+a dog grooming page with a list of services and a booking phone number
+a tutoring page with rates for three subjects and a short intro
+a band page with the tour dates and a link to the record
+a food truck page with today's menu and where it is parked
+a yoga studio page with the class schedule and a drop-in price
+a tattoo studio page with the artists, their styles, and the deposit
+a plant shop page with six plants in a grid and their prices
+a todo list where I type a task, press add, and see how many are left

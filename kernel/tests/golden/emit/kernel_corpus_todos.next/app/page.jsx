@@ -28,11 +28,11 @@ export default function App() {
       <div>
         {todos.map((item) => (
           <div key={item.key}>
-            <div style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
+            <li style={{display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "var(--space-micro)"}}>
               <span>{item.txt}</span>
               <button type="button" onClick={() => on_mark(item)}>{String(item.done)}</button>
               <button type="button" onClick={() => on_del(item)}>Drop</button>
-            </div>
+            </li>
           </div>
         ))}
       </div>

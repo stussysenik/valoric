@@ -22,36 +22,36 @@ function on_note() {
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-page)">
-    <span>Cart</span>
+    <h1>Cart</h1>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-between-groups)">
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Unit</span>
-        <span>{{ String(state.unit) }}</span>
+        <small>Unit</small>
+        <data>{{ String(state.unit) }}</data>
       </div>
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Qty</span>
+        <small>Qty</small>
         <input v-model="state.typed" placeholder="Qty" />
       </div>
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Line</span>
-        <span>{{ String(state.line) }}</span>
+        <small>Line</small>
+        <data>{{ String(state.line) }}</data>
       </div>
       <div style="display:flex;flex-direction:column;gap:var(--space-micro)">
-        <span>Due</span>
-        <span>{{ String(state.due) }}</span>
+        <small>Due</small>
+        <data>{{ String(state.due) }}</data>
       </div>
     </div>
     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
-      <span>To free ship</span>
-      <span>{{ String(state.left) }}</span>
+      <small>To free ship</small>
+      <data>{{ String(state.left) }}</data>
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--space-within-group)">
       <div>
         <div v-for="item in state.opts" :key="item.key">
-          <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
+          <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-micro)">
             <span>{{ item.name }}</span>
-            <span>{{ String(item.on) }}</span>
-          </div>
+            <data>{{ String(item.on) }}</data>
+          </li>
         </div>
       </div>
       <button type="button" @click="on_gift">Gift</button>

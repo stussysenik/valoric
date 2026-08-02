@@ -141,7 +141,7 @@ class Site {
     // Emit walk every stack goes through renders it. What stays here is the
     // envelope — the sheet needs the token pack, which no target is handed.
     var folded = Eval.fold(rt, lang.txt);
-    var page = Emit.app(folded, new Html(run, strs(rt)));
+    var page = Emit.app(folded, new Html(run, strs(rt)), new kernel.emit.skins.Inline());
     var b = new StringBuf();
     b.add('<!doctype html>\n<html lang="');
     b.add(esc(lang.code));

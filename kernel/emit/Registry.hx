@@ -27,6 +27,29 @@ private final reg: Array<Target> = [
   new kernel.emit.targets.Vue()
 ];
 
+// The skins, listed the same way and for the same reason: a row here and a file
+// under skins/, and no target changes. `inline` leads because it is the identity
+// row — the bytes the product emitted before a skin was a parameter.
+//
+// Constructors rather than instances, which the targets above do not need: a
+// skin that hoists declarations collects them over one walk, so a shared row
+// would carry one document's rules into the next document's stylesheet. Every
+// read below hands back a fresh row, and a caller that emits twice asks twice.
+private final skinReg: Array<Void -> Skin> = [
+  function() return new kernel.emit.skins.Inline(),
+  function() return new kernel.emit.skins.Sheet(),
+  function() return new kernel.emit.skins.Util()
+];
+
+// The ships, the third list and the same shape. Instances rather than
+// constructors: a row is handed the units it transforms and keeps nothing, so
+// unlike a skin it cannot carry one project into the next. `static` leads
+// because it is the identity row — a directory, and no step above it.
+private final shipReg: Array<Ship> = [
+  new kernel.emit.ships.Static(),
+  new kernel.emit.ships.Node()
+];
+
 // A copy, so a caller cannot reorder or extend the registry by holding it.
 function registry(): Array<Target> {
   return reg.copy();
@@ -34,5 +57,26 @@ function registry(): Array<Target> {
 
 function find(name: String): Null<Target> {
   for (t in reg) if (t.name() == name) return t;
+  return null;
+}
+
+function skins(): Array<Skin> {
+  return [for (f in skinReg) f()];
+}
+
+function skin(name: String): Null<Skin> {
+  for (f in skinReg) {
+    var k = f();
+    if (k.name() == name) return k;
+  }
+  return null;
+}
+
+function ships(): Array<Ship> {
+  return shipReg.copy();
+}
+
+function ship(name: String): Null<Ship> {
+  for (s in shipReg) if (s.name() == name) return s;
   return null;
 }

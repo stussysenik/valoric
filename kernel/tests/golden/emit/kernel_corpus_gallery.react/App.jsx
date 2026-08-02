@@ -5,14 +5,14 @@ export default function App() {
 
   return (
     <div style={{display: "flex", flexDirection: "column", gap: "var(--space-within-group)"}}>
-      <span>Gallery</span>
+      <h1>Gallery</h1>
       <div>
         {images.map((item) => (
           <div key={item.key}>
-            <div style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
+            <li style={{display: "flex", flexDirection: "column", gap: "var(--space-micro)"}}>
               <span>{item.alt.toUpperCase()}</span>
-              <span>{item.url}</span>
-            </div>
+              <small>{item.url}</small>
+            </li>
           </div>
         ))}
       </div>

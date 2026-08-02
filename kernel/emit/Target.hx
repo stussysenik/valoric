@@ -20,6 +20,15 @@ typedef Unit = {
   var body: String;
 }
 
+// One rendered child and the role it was authored with. A container is handed
+// the roles beside the bodies because what makes a box a list is that its
+// contents are items — a fact no pre-rendered string carries, and one the walk
+// must not read, since reading it there would put an element name in the walk.
+typedef Kid = {
+  var role: Role;
+  var body: String;
+}
+
 // One screen of a router: the value the router's cell takes when this screen
 // stands, and the screen's already-rendered body. The name is the screen node's
 // id, which is what a navigation sets the cell to, so a target renders the
@@ -44,6 +53,13 @@ interface Target {
   function name(): String;
   // The emitted unit's extension, leading dot included: ".jsx".
   function ext(): String;
+
+  // The skin this emit writes through, handed over once before the walk. It
+  // arrives here rather than at every seat because a frame's own container
+  // declarations are computed inside the seat, and a skin that hoists
+  // declarations into a sheet must see those too — so the frame asks, and the
+  // walk stays free of both the question and the answer.
+  function skin(k: Skin): Void;
 
   // --- expression primitives -------------------------------------------
   // The three seats where the frameworks actually differ. A literal is a value
@@ -83,14 +99,21 @@ interface Target {
   // `bound` is an edge's reactive read for the node's slot, or null when no
   // edge feeds it; the authored content is the fallback. `on` is the name of
   // the handler the walk emitted for the button's action.
+  //
+  // `role` is the node's own parameter, travelling beside `style` because both
+  // are rows on the node rather than facts about its kind. A target answers a
+  // semantic element for every role it is handed and its own element for
+  // `RNone`, so a document naming no role emits the bytes it emitted before the
+  // parameter existed. The table the HTML-family frames share is `El`.
 
-  function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<String>, st: Style): String;
-  function text(id: NodeId, content: String, bound: Null<String>, st: Style): String;
-  function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style): String;
-  function input(id: NodeId, cell: CellId, placeholder: String, st: Style): String;
-  function each(id: NodeId, src: String, kids: Array<String>, st: Style): String;
-  function img(id: NodeId, src: String, alt: String, st: Style): String;
-  function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<String>, st: Style): String;
+  function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style, role: Role): String;
+  function text(id: NodeId, content: String, bound: Null<String>, st: Style, role: Role): String;
+  function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style,
+                  role: Role): String;
+  function input(id: NodeId, cell: CellId, placeholder: String, st: Style, role: Role): String;
+  function each(id: NodeId, src: String, kids: Array<Kid>, st: Style, role: Role): String;
+  function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String;
+  function grid(id: NodeId, cols: Cols, gap: SpaceRank, kids: Array<Kid>, st: Style, role: Role): String;
   // A router. One cell names which screen stands; every other screen is absent
   // from the output rather than hidden by style, so an emitted app carries the
   // same navigation the evaluator performs.

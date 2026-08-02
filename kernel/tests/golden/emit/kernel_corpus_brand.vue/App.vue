@@ -8,16 +8,16 @@ const state = reactive({
 
 <template>
   <div style="display:flex;flex-direction:column;gap:var(--space-between-sections);background-color:var(--paper-10);max-width:var(--measure-text);padding:var(--space-page);margin-inline:auto">
-    <span style="color:var(--ink-100);font:var(--type-3)">Studio</span>
-    <span style="color:var(--ink-70);font:var(--type-1)">Design and software, made in one place.</span>
+    <h1 style="color:var(--ink-100);font:var(--type-3)">Studio</h1>
+    <p style="color:var(--ink-70);font:var(--type-1)">Design and software, made in one place.</p>
     <div>
       <div v-for="item in state.proj" :key="item.key">
-        <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-between-groups);padding:var(--space-within-group)">
+        <li style="display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--space-between-groups);padding:var(--space-within-group)">
           <span style="color:var(--ink-100);font:var(--type-0)">{{ item.txt.toUpperCase() }}</span>
-          <span style="color:var(--ink-50);font:var(--type-mono0)">{{ item.note }}</span>
-        </div>
+          <small style="color:var(--ink-50);font:var(--type-mono0)">{{ item.note }}</small>
+        </li>
       </div>
     </div>
-    <span style="color:var(--ink-70);font:var(--type-mono0)">hello@studio</span>
+    <small style="color:var(--ink-70);font:var(--type-mono0)">hello@studio</small>
   </div>
 </template>

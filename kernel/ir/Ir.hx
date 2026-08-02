@@ -104,14 +104,28 @@ enum ActionData {
   AMove(from: CellId, to: CellId, key: String, before: Null<String>);
 }
 
+// What a node is, as one parameter over a closed nine-word domain. The kind
+// says how a node behaves; the role says what part it plays, which is what a
+// target reads to answer a semantic element instead of a bare div. RNone is the
+// default and Ser omits it, so every document written before this field
+// existed carries the bytes it carried then. The R prefix is not decoration:
+// bare None collides with haxe.ds.Option in Style's seats and bare Val with the
+// Val enum.
+enum Role {
+  RHead; RSub; RBody; RNote; RNav; RItem; RMedia; RVal; RNone;
+}
+
 // A child with a stable identity, a fractional position for ordering, and a
 // node kind. The pos field is a base-64 fraction between neighbors — only the
 // moved child's pos changes on reorder (single Set patch in the ledger).
+// role lives here as well as on Node: a stack's kids are ChildEntry, so a role
+// on Node alone could not reach a list item.
 @:structInit class ChildEntry {
   public var id: NodeId;
   public var pos: String;
   public var k: NodeKind;
   public var style: Style = {};
+  public var role: Role = RNone;
 }
 
 enum NodeKind {
@@ -152,6 +166,7 @@ enum NodeKind {
   public var id: NodeId;
   public var k: NodeKind;
   public var style: Style = {};
+  public var role: Role = RNone;
 }
 
 @:structInit class App {
@@ -912,7 +927,38 @@ class Ir {
     }
   }
 
+  public static function roleName(r: Role): String {
+    return switch r {
+      case RHead: "head";
+      case RSub: "sub";
+      case RBody: "body";
+      case RNote: "note";
+      case RNav: "nav";
+      case RItem: "item";
+      case RMedia: "media";
+      case RVal: "val";
+      case RNone: "none";
+    }
+  }
+
+  public static function readRole(s: String): Null<Role> {
+    return switch s {
+      case "head": RHead;
+      case "sub": RSub;
+      case "body": RBody;
+      case "note": RNote;
+      case "nav": RNav;
+      case "item": RItem;
+      case "media": RMedia;
+      case "val": RVal;
+      case "none": RNone;
+      default: null;
+    }
+  }
+
   public static final dirs: Array<Dir> = [DH, DV];
+  public static final roles: Array<Role> =
+    [RHead, RSub, RBody, RNote, RNav, RItem, RMedia, RVal, RNone];
   public static final cols: Array<Cols> = [C2, C3, C4, C6];
   public static final ranks: Array<SpaceRank> = [Micro, Inline, Within, GroupPad, Between, Sections, Page];
   // Scalar types only — composite types (TList, TRec) need JSON object format.
@@ -1043,7 +1089,7 @@ class Ir {
   }
 
   public static function copyNode(n: Node): Node {
-    return {id: n.id, k: copyKind(n.k), style: copyStyle(n.style)};
+    return {id: n.id, k: copyKind(n.k), style: copyStyle(n.style), role: n.role};
   }
 
   // Option payloads are immutable enum values; only the holder is fresh.
@@ -1105,6 +1151,6 @@ class Ir {
   }
 
   static function copyEntry(e: ChildEntry): ChildEntry {
-    return {id: e.id, pos: e.pos, k: copyKind(e.k), style: copyStyle(e.style)};
+    return {id: e.id, pos: e.pos, k: copyKind(e.k), style: copyStyle(e.style), role: e.role};
   }
 }
