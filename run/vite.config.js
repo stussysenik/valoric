@@ -17,4 +17,14 @@ export default defineConfig({
     // bin/ and ds/ sit above this root; both are generated and read-only here.
     fs: { allow: ['..'] },
   },
+  build: {
+    rollupOptions: {
+      // A generated document may name an image its owner places beside the app
+      // — record 012 asks for /truck-location.png and no such byte is in the
+      // tree. The seat holds no asset pipeline (assets are typed nodes, not a
+      // second build), so an absolute image reference is left exactly as the
+      // walk wrote it and resolves, or does not, where the app is served.
+      external: (id) => /^\/[^/].*\.(png|jpe?g|gif|svg|webp)$/i.test(id),
+    },
+  },
 })

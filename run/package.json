@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "emit": "cd .. && haxe -cp kernel --run tests.Emitted bin/emit/a && haxe -cp kernel --run tests.Emitted tape bin/emit/gen",
+    "dev": "npm run emit && vite",
+    "build": "npm run emit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

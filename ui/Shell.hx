@@ -562,6 +562,10 @@ class Shell {
     // reached from inside itself. `View` because what it opens is a reading of
     // this table, not a second place acts are declared.
     out.push({name: "Commands", key: "k", menu: "View"});
+    // The ledger read as a surface, on the same terms: one row, so the acts,
+    // the versions and the state a version names are reached the way every
+    // other act is reached. It renders and navigates and writes no op.
+    out.push({name: "History", key: "", menu: "View"});
     out.push({name: "Publish", key: "", menu: "File"});
     // One entry per registered stack, off the same read the picker makes, so
     // the menu item, the option and the command are three renderings of one
@@ -1013,6 +1017,7 @@ class Shell {
       case "Reject": drop;
       case "Publish": toggle;
       case "Commands": openPal;
+      case "History": function() Dev.toggle(Browser.document.querySelector(".top"), hist);
       case _: throw 'command "$n" is on the table with no act';
     };
   }
@@ -1808,7 +1813,7 @@ class Shell {
   // only ever set from the same registry read the picker offers.
   static function project(): Array<kernel.emit.Target.Unit> {
     var t = kernel.emit.Registry.find(st.stack);
-    return t.tree(kernel.emit.Emit.app(rt.app, t));
+    return t.tree(kernel.emit.Emit.app(rt.app, t, new kernel.emit.skins.Inline()));
   }
 
   // The project as one clipboard text. A project is a tree of files and a

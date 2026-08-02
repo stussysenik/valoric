@@ -35,14 +35,24 @@ html, body {
   border-bottom: 1px solid var(--paper-40);
 }
 
-#doc {
-  font-size: 12px;
-  font-weight: var(--weight-med);
-  letter-spacing: -0.01em;
+/* The document row takes the slack so the target picker and the count sit at
+   fixed slots: a longer document name scrolls, it never moves a neighbour. */
+
+#docs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
+#docs button { white-space: nowrap; }
+#picker { flex: none; }
+
 #count {
-  margin-left: auto;
+  flex: none;
+  padding-left: var(--space-unit);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-50);
@@ -57,6 +67,7 @@ html, body {
   gap: 1px;
 }
 
+#docs button,
 #picker button {
   height: 18px;
   padding: 0 6px;
@@ -68,8 +79,10 @@ html, body {
   cursor: pointer;
 }
 
+#docs button:hover,
 #picker button:hover { color: var(--ink-100); background: var(--paper-20); }
 
+#docs button[aria-selected="true"],
 #picker button[aria-selected="true"] {
   background: var(--ink-100);
   color: var(--paper-0);
