@@ -30,6 +30,35 @@ Valoric's architecture spans three synchronized repositories representing its ev
 
 Everything below the status line is derived from disk on every regeneration — see [how this file stays true](#how-this-file-stays-true). Depth beyond this file lives in [`DOCS/VALORIC.mdx`](DOCS/VALORIC.mdx), the single live source of truth.
 
+### Documentation Knowledge Base & Index
+
+The repository contains a complete, self-contained documentation suite in [`DOCS/`](file:///Users/s3nik/Desktop/valoric/DOCS):
+
+| Domain | Document | Key Purpose & Spec |
+|---|---|---|
+| **Thesis & Vision** | [`DOCS/VALORIC.mdx`](file:///Users/s3nik/Desktop/valoric/DOCS/VALORIC.mdx) | Single live source of truth: thesis, canon, evidence, decisions, roadmap. |
+| | [`DOCS/VISION.md`](file:///Users/s3nik/Desktop/valoric/DOCS/VISION.md) & [`DOCS/VISION-LOCK.md`](file:///Users/s3nik/Desktop/valoric/DOCS/VISION-LOCK.md) | Locked one-product Haxe/Rust/TS direction. |
+| | [`DOCS/CONSTRUCTIVE_MODELING.md`](file:///Users/s3nik/Desktop/valoric/DOCS/CONSTRUCTIVE_MODELING.md) | Positive space typing & "Parse, Don't Validate" paradigm (Alexis King SSW 2026). |
+| | [`DOCS/transcript_alexis_king.md`](file:///Users/s3nik/Desktop/valoric/DOCS/transcript_alexis_king.md) | Transcript of SSW 2026 talk on constructive data modeling. |
+| **Generative Quality** | [`DOCS/GENERATIVE-LOOP.md`](file:///Users/s3nik/Desktop/valoric/DOCS/GENERATIVE-LOOP.md) | Generative depth gate protocol: grammar fold, component count, determinism, responsiveness. |
+| | [`DOCS/APP-LADDER.md`](file:///Users/s3nik/Desktop/valoric/DOCS/APP-LADDER.md) | Progressive app ladder (Rung 01 to Rung 25) from intake to enterprise multi-tenant. |
+| | [`DOCS/LAUNCH-FACTORY.md`](file:///Users/s3nik/Desktop/valoric/DOCS/LAUNCH-FACTORY.md) | Parallel agent swarm launch protocol and worktree partitioning. |
+| | [`DOCS/FORMAT.md`](file:///Users/s3nik/Desktop/valoric/DOCS/FORMAT.md) | Machine-readable log and transcript format specification. |
+| **Operational Rules** | [`DOCS/AGENT-REASONING.md`](file:///Users/s3nik/Desktop/valoric/DOCS/AGENT-REASONING.md) | The -1→0→1 agent execution contract & discovery gates. |
+| | [`DOCS/EXECUTION-STYLE.md`](file:///Users/s3nik/Desktop/valoric/DOCS/EXECUTION-STYLE.md) | Artisan session loop: red repro, minimal diff, focused verification. |
+| | [`DOCS/GIT-PROTOCOL.md`](file:///Users/s3nik/Desktop/valoric/DOCS/GIT-PROTOCOL.md) | Automated commit discipline: one closed slice, one local commit. |
+| | [`DOCS/NIGHT.md`](file:///Users/s3nik/Desktop/valoric/DOCS/NIGHT.md) | Unattended overnight Ralph loop (`night.sh`). |
+| | [`DOCS/DEV-OPS.md`](file:///Users/s3nik/Desktop/valoric/DOCS/DEV-OPS.md) | Stale-session guard (`pnpm devops:stale`) & resource governance. |
+| | [`DOCS/PICKUP.md`](file:///Users/s3nik/Desktop/valoric/DOCS/PICKUP.md) | 5-minute session pickup guide for fresh agents. |
+| **Design System** | [`DESIGN.md`](file:///Users/s3nik/Desktop/valoric/DESIGN.md) | Closed token set: 12 colors, 6 type sizes, 9 spacing scale, 5 radii, 5 motion durations. |
+| | [`DOCS/PAPER-VS-VALORIC.md`](file:///Users/s3nik/Desktop/valoric/DOCS/PAPER-VS-VALORIC.md) | Competitive analysis vs Paper, Figma, and legacy web builders. |
+| | [`DOCS/FIGMA-VS-VALORIC.md`](file:///Users/s3nik/Desktop/valoric/DOCS/FIGMA-VS-VALORIC.md) | Structural comparison between Figma scene graph and Valoric's closed IR. |
+| **Historical & Spec** | [`DOCS/NIM-IR-SPEC.md`](file:///Users/s3nik/Desktop/valoric/DOCS/NIM-IR-SPEC.md) | Canonical Nim IR JSON schema and AST specification (`~/Desktop/ir-experiment`). |
+| | [`DOCS/NIM-IR-README.md`](file:///Users/s3nik/Desktop/valoric/DOCS/NIM-IR-README.md) | Nim IR runtime v0 documentation and Playwright e2e harness notes. |
+| **Product & Business** | [`DOCS/PRODUCT-STRATEGY.md`](file:///Users/s3nik/Desktop/valoric/DOCS/PRODUCT-STRATEGY.md) | BYOK economic model, substrate pricing, and competitive positioning. |
+| | [`DOCS/ROADMAP.md`](file:///Users/s3nik/Desktop/valoric/DOCS/ROADMAP.md) | Master wave roadmap and falsifiable milestone gates. |
+| | [`DOCS/DECISIONS.md`](file:///Users/s3nik/Desktop/valoric/DOCS/DECISIONS.md) | Decision ledger with confidence scores and user promotion state. |
+
 ---
 
 ## Where the build stands
