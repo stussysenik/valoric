@@ -30,7 +30,9 @@
       "Bash(rg:*)",
       "Bash(ls:*)",
       "Bash(wc:*)",
-      "Bash(sed -n:*)"
+      "Bash(sed -n:*)",
+      "Bash(bin/deepseek-claude.sh*)",
+      "Bash(tasks/progress.sh*)"
     ]
   },
   "hooks": {

@@ -1,0 +1,16 @@
+# Valoric — Low-Token Working Agreement (DeepSeek V4 Flash Optimized)
+
+## Session Start (Mandatory)
+- **Primary Source of Truth**: Read `DOCS/VALORIC.mdx` on demand for thesis, canon, evidence, decisions, roadmap, and open gates.
+- **Factory Execution**: Refer to `DOCS/FACTORY.md` for mechanism details (roles, 6 records, provenance trace, gate rules).
+- **Progress Ledger**: Check `tasks/progress.md` for current state before proposing changes.
+
+## Compiler & Code Laws
+- **Substrate First**: Valoric transforms intent into running applications via a typed IR in Haxe (`Lisp.hx`). Kernel pulse bound ≤5ms; actions ≤100ms.
+- **Atomic Batching**: Diff target <100 LOC per atomic step. Surgical strike only.
+- **Primitive Law**: 7 NodeKind constructors, 7 ActionData constructors. IR is timeless; emit exhaustiveness required without default branches.
+- **Parametric & Face Law**: Displayed means ready; dense, neutral chrome; every visible control works.
+
+## Subagent & Context Isolation
+- **Background Tasks**: Delegate heavy file exploration, search, and testing loops to background subagents (`CLAUDE_CODE_SUBAGENT_MODEL=deepseek-v4-flash`).
+- **Context Maintenance**: Use `./tasks/progress.sh "summary"` to log milestones into `tasks/progress.md` before executing `/clear`.

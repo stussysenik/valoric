@@ -13,6 +13,14 @@ Application construction is a closed algebra. Apps are data — a strict typed I
 
 > **The sentence no incumbent can say:** *you cannot be billed for a failure — failures are unrepresentable.*
 
+### Multi-Implementation Ecosystem & Lineage
+
+Valoric's architecture spans three synchronized repositories representing its evolution and multi-target substrate:
+
+1. **[`~/Desktop/valoric`](file:///Users/s3nik/Desktop/valoric) (Main Core Platform)** — Haxe / Rust / Native Metal & WebGPU substrate. The primary compiler, universal IR engine, statecharts, and production desktop/web workbench (`verify.sh`, `exe.sh`).
+2. **[`~/Desktop/valoric-typescript`](file:///Users/s3nik/Desktop/valoric-typescript) (TypeScript Harness & Generative Loop)** — TS / React / Vite / Tauri harness (`pnpm check`, `npx tsx ts/test.ts`). Features high-velocity generative loops, breakterapy catalog validation (`ts/breakterapy/catalog.ts`), app ladder (`apps/rung-*`), and web emitter proof bench.
+3. **[`~/Desktop/ir-experiment`](file:///Users/s3nik/Desktop/ir-experiment) (Nim Attempt)** — Nim / Playwright AST compiler (`ir_experiment.nimble`). High-performance IR proof of concept and deterministic grammar specification ([`DOCS/NIM-IR-SPEC.md`](DOCS/NIM-IR-SPEC.md)).
+
 | Door | Start here |
 |---|---|
 | **Developer** | [Architecture](#architecture) · [Build and verify](#build-and-verify) · [Repo map](#repo-map) |
