@@ -28,6 +28,16 @@ Valoric transforms intent into running applications through a typed IR. The gram
 
 **The DaVinci Resolve ambition.** Centralize the paradigm. Figma + Framer + Rive + Origami in one tool. WebGPU/OpenGL/Metal. Everything we know about graphics, composition, animation, and interaction — put together.
 
+## One product, two repos — this tree is the GUI workbench (2026-08-09)
+
+This tree authors the canonical GUI and the design system (`ds/tokens.json`).
+The one-product home is `~/Desktop/valoric-typescript`: Rust kernel (`core/`),
+TypeScript web seam (`ts/`/`apps/`/`api/`), Tauri desktop shell. The pinned
+snapshot `sibling/valoric` is what its gates probe — compiled from, never
+written; the pin is re-advanced deliberately. Every surface consumes the one
+token store and the one document contract; a stack choice that creates a second
+token set is refused.
+
 ## Product Direction — Haxe is the product (D137, 2026-08-07)
 
 The product is Haxe, permanently — *"Haxe code will never go out of fashion"* (user). `~/Desktop/clojure-valoric` is a **proof bench, never a second product**: it exists because proving points in a Lisp is faster (the reader/printer, persistent data and REPL liveness are the organs a web product spends the most lines on), and what it proves folds back into this tree as direction. Its EDN/CLJS artifacts are evidence for this repo, not a sibling. Three folds, all product promises rather than dev conveniences:
