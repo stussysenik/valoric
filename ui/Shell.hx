@@ -47,6 +47,8 @@ typedef Pick = {
 };
 #end
 
+typedef CreationRow = { kind: String, value: String, depth: Int };
+
 // One workspace, switched by the bottom rail.
 enum PageKind { PDesign; PLogic; PMotion; }
 
@@ -100,6 +102,7 @@ class Shell {
     "Accept", "Reject",
     "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
+    "Code",
     "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out",
     "Pan", "100%", "Zoom Selection", "Rulers", "Guides"
   ].concat([for (a in aligns()) a.w]).concat([for (s in stacks()) cap(s)]);
@@ -379,6 +382,22 @@ class Shell {
     return [for (t in kernel.emit.Registry.registry()) t.name()];
   }
 
+  // The code pane's text: the selection rendered as source. A node names its
+  // own emitted fragment — the same walk the file uses, scoped to that node —
+  // and nothing selected, or a selection the document no longer holds, names
+  // the project's entry unit, the way the inspector falls back to the
+  // creation. The pane is a rendering, never a second editor: this text is
+  // read, and nothing writes through it.
+  public static function code(a: App, stack: String, sel: Null<NodeId>): String {
+    var t = kernel.emit.Registry.find(stack);
+    if (t == null) return "";
+    var k = new kernel.emit.skins.Inline();
+    if (sel != null) for (n in Project.order(a))
+      if ((n.id : String) == (sel : String))
+        return kernel.emit.Emit.fragment(a, t, k, sel);
+    return kernel.emit.Emit.app(a, t, k);
+  }
+
   // One sample per NodeKind constructor, both stack directions. The Insert
   // list is these samples spoken by Say, so it carries the words the Layers
   // rows carry and nothing the grammar cannot hold. A constructor added to
@@ -637,13 +656,18 @@ class Shell {
   // A label's nominal advance at the label step. The face draws proportional
   // letterforms, so a character occupies a fraction of the step's size; this
   // is that fraction, and it is only ever used to size a slot upward onto the
-  // lattice — never to place a glyph.
-  static inline var ADVANCE = 0.62;
+  // lattice — never to place a glyph. Measured, not guessed: the geometry
+  // probe read the widest device word wider than the slot the first cut fit
+  // it in, so the fraction that makes the slot cover its widest content on
+  // the lattice is 0.7, not the 0.62 the first cut estimated.
+  static inline var ADVANCE = 0.7;
 
   // The box a pick declares, from the scale it offers rather than from the
   // value standing in it: the widest word the scale can hold, plus the control
-  // box's pair of pads, rounded up onto the lattice. Choosing a shorter value
-  // therefore leaves every neighbour where it was (D68.1, D68.3).
+  // box's pair of pads and hairlines — the box is border-box, so a declared
+  // width must clear all three on both sides — rounded up onto the lattice.
+  // Choosing a shorter value therefore leaves every neighbour where it was
+  // (D68.1, D68.3).
   public static function pickWidth(scale: Array<String>): Int {
     var n = 0;
     for (s in scale) {
@@ -651,7 +675,7 @@ class Shell {
       if (l > n) n = l;
     }
     var u = Tok.unit();
-    var w = n * Tok.size(TrLabel) * ADVANCE + 2 * Tok.space(GroupPad);
+    var w = n * Tok.size(TrLabel) * ADVANCE + 2 * (Tok.space(GroupPad) + Tok.hairline());
     return Math.ceil(w / u) * u;
   }
 
@@ -884,6 +908,28 @@ class Shell {
   static var pulse0 = 0.0;
   static var t0: Float = 0;
   static var first = true;
+  // The pane's hydration deferral is scoped to the mount that first paint is
+  // measured on; every later build hydrates in place. `first` is the paint
+  // latch and must not carry this — its first frame writes the render number.
+  static var firstPaint = true;
+  static var bound = false;
+  static var activeCreation: Null<String> = null;
+  // The creation pane is a read-only projection of the index; its rows change
+  // only when a different creation is selected. The subtree is therefore built
+  // once per selection and re-attached by later rebuilds — every rebuild walks
+  // the whole pane again would be hundreds of rows of churn per act, which is
+  // real time a headless gate cannot buy. `creationFor` is the selection the
+  // cached subtree was built for; opening a creation rebuilds it in place.
+  static var creationBox: Null<Element> = null;
+  static var creationFor: Null<String> = null;
+  // The code pane's cached text: one string per (selection, stack, document
+  // bytes), so the pane emits again only when what it states changed. The
+  // document is in the key because a mount under the same selection and stack
+  // is a different creation — the stale projection defect, in this pane's own
+  // terms.
+  static var codeEl: Null<Element> = null;
+  static var codeKey = "";
+  static var codeValue = "";
   static var flashCount = 0;
   static var flashId: Null<NodeId> = null;
 
@@ -907,6 +953,12 @@ class Shell {
     name = appName;
     t0 = started;
     st = start();
+    // `first` is armed at declaration and consumed by the first paint: the
+    // render number is a page-load measurement, so a later mount (a creation
+    // opening) must not re-arm it or the strip would report the opening's
+    // paint as the load's.
+    firstPaint = true;
+    cachedFrame = null;
     
     root = Browser.document.getElementById("wb");
     root.innerHTML = "";
@@ -920,6 +972,11 @@ class Shell {
     cvwrap = null;
     
     buildPage();
+    // The first paint is the one the render bound is measured on, so the
+    // creation pane defers its hydration behind it. Every rebuild after that
+    // hydrates in place: a rebuild is a row's act and must land in the frame
+    // it lands in, not in a frame a headless walk cannot wait for.
+    firstPaint = false;
     
     // The native host's one seam into the face: read the registry, dispatch a
     // command by name. It carries no state and no command of its own, so the
@@ -934,22 +991,25 @@ class Shell {
     // taking them.
     Log.clock = function() return Std.int(Date.now().getTime());
 
-    Browser.window.addEventListener("resize", function(_) { contentDirty = true; overlayDirty = true; });
-    Browser.window.addEventListener("keydown", key);
-    // Space arms the pan for as long as it is held. Bound beside the command
-    // dispatch rather than inside it: a held modifier is not a command, and
-    // routing it through the registry would make it one.
-    Browser.window.addEventListener("keyup", function(e: js.html.KeyboardEvent) {
-      if (e.key == " ") spaceHeld = false;
-    });
-    Browser.window.addEventListener("pointerdown", away);
-    loop();
-    // The self-test drives dozens of gestures through the surface, so it runs
-    // behind the first frame: `loop` registered its callback above and fires
-    // first, which is where the render is measured. Taken ahead of it, the
-    // number in the strip would be reporting the harness, not the render.
-    if (Browser.window.location.search.indexOf("selftest") >= 0)
-      Browser.window.requestAnimationFrame(function(_) selfTest());
+    if (!bound) {
+      bound = true;
+      Browser.window.addEventListener("resize", function(_) { contentDirty = true; overlayDirty = true; });
+      Browser.window.addEventListener("keydown", key);
+      // Space arms the pan for as long as it is held. Bound beside the command
+      // dispatch rather than inside it: a held modifier is not a command, and
+      // routing it through the registry would make it one.
+      Browser.window.addEventListener("keyup", function(e: js.html.KeyboardEvent) {
+        if (e.key == " ") spaceHeld = false;
+      });
+      Browser.window.addEventListener("pointerdown", away);
+      loop();
+      // The self-test drives dozens of gestures through the surface, so it runs
+      // behind the first frame: `loop` registered its callback above and fires
+      // first, which is where the render is measured. Taken ahead of it, the
+      // number in the strip would be reporting the harness, not the render.
+      if (Browser.window.location.search.indexOf("selftest") >= 0)
+        Browser.window.requestAnimationFrame(function(_) selfTest());
+    }
   }
 
   // Handlers bind to the table by name — one row, one act. A row with no act
@@ -1840,6 +1900,22 @@ class Shell {
     }
     var v = Browser.document.getElementById("files");
     if (v != null) v.textContent = files();
+    // The creation pane's Target rows are the pane's reading of the stack —
+    // one row per creation, same value — and a change must reach them where
+    // they stand: a rebuild here would close the sheet the choice was made
+    // in, and a pane left stale would read as another act's change when the
+    // next rebuild catches it up.
+    var ks = Browser.document.querySelectorAll(".creation-k");
+    for (i in 0...ks.length) {
+      if (ks[i].textContent != "Target") continue;
+      var val = ks[i].parentElement.querySelector(".creation-v");
+      if (val != null) val.textContent = st.stack;
+    }
+    // The code pane is the second reading of the stack: its source is the
+    // project through the chosen target, so a stack change must reach the
+    // pane where it stands — a pane left stale would read as another act's
+    // change when the next rebuild catches it up.
+    codePane();
   }
 
   // A part placed, through the one seam every structural move goes through: the
@@ -2327,6 +2403,7 @@ class Shell {
   static function tree(): Void {
     if (layers == null) return;
     layers.innerHTML = "";
+    layers.appendChild(creationTree());
     var flat: Array<{n: Node, d: Int}> = [];
     depth(rt.app.root, 0, flat);
     for (r in flat) {
@@ -2349,6 +2426,128 @@ class Shell {
       b.onclick = function(_) tap(r.n.id);
       layers.appendChild(b);
     }
+    codePane();
+  }
+
+  // The code pane: the selection rendered as the source the emit produced for
+  // it, standing at the bottom of the panel the list lives in. Its box is its
+  // slot — a fragment of any length never moves the panel (D68.1) — and its
+  // text is cached by (selection, stack, document bytes), so the pane emits
+  // again only when what it states changed. The first fill defers behind the
+  // first paint like the creation index: the render number is the load's,
+  // never the pane's.
+  static function codePane(): Void {
+    var pane = layers.parentElement;
+    if (pane == null) return;
+    if (codeEl != null && codeEl.parentNode == pane) pane.removeChild(codeEl);
+    var pre = el("pre", "code");
+    codeEl = pre;
+    pane.appendChild(pre);
+    if (firstPaint) {
+      Browser.window.requestAnimationFrame(function(_) {
+        if (pre.parentNode != null) codeText(pre);
+      });
+    } else {
+      codeText(pre);
+    }
+  }
+
+  static function codeText(pre: Element): Void {
+    // The document's identity in the key is the ledger head, not a
+    // re-serialization: every committed op moves the head and nothing else
+    // changes the document, so a head that did not move is a document that
+    // did not change.
+    var key = (st.sel == null ? "" : (st.sel : String)) + "|" + st.stack
+      + "|" + hist.head;
+    if (key != codeKey) {
+      codeKey = key;
+      codeValue = code(rt.app, st.stack, st.sel);
+    }
+    pre.textContent = codeValue;
+  }
+
+  static function creationTree(): Element {
+    if (creationBox != null && creationFor == activeCreation) return creationBox;
+    creationFor = activeCreation;
+    creationBox = el("div", "creation-tree");
+    if (firstPaint) {
+      // The first paint is the one the render bound is measured on; the pane
+      // is hydrated behind it.
+      Browser.window.requestAnimationFrame(function(_) {
+        if (creationBox != null && creationBox.parentNode != null) populateCreations(creationBox);
+      });
+    } else {
+      populateCreations(creationBox);
+    }
+    return creationBox;
+  }
+
+  static function populateCreations(box: Element): Void {
+    var raw = creationList();
+    var expanded = false;
+    for (entry in raw) {
+      var id: String = Reflect.field(entry, "id");
+      var title: String = Reflect.field(entry, "name");
+      var entryId = id;
+      var entryTitle = title;
+      var c = el("button", "ctl creation-row");
+      c.setAttribute("data-creation", entryId);
+      c.setAttribute("aria-label", short(entryTitle));
+      c.textContent = short(entryTitle);
+      c.onclick = function(_) openCreation(entryId, entryTitle);
+      box.appendChild(c);
+      row(box, "Target", st.stack, 1);
+      row(box, "Skin", "inline", 1);
+      row(box, "Ship", "static", 1);
+      if (expanded || activeCreation != id) continue;
+      expanded = true;
+      var bytes: String = Reflect.field(entry, "doc");
+      switch Parse.parseApp(bytes) {
+        case PRefusal(r): row(box, "Refusal", r.render(), 2);
+        case PApp(app):
+          row(box, "Unit", "index.html", 2);
+          for (n in Project.order(app)) {
+            row(box, "Part", (n.id : String), 3);
+            for (p in Say.rows(Eval.init(app), n)) row(box, p.name, p.val, 4);
+          }
+      }
+      if (id == "") row(box, "Refusal", "unnamed creation", 1);
+    }
+  }
+
+  static function creationList(): Array<Dynamic> {
+    try return cast haxe.Json.parse(haxe.Resource.getString("creations"))
+    catch (_: Dynamic) return [];
+  }
+
+  static function openCreation(id: String, title: String): Void {
+    for (entry in creationList()) {
+      if (Reflect.field(entry, "id") != id) continue;
+      var bytes: String = Reflect.field(entry, "doc");
+      switch Parse.parseApp(bytes) {
+        case PApp(app):
+          activeCreation = id;
+          mount(app, short(title), Browser.window.performance.now());
+        case PRefusal(r): say(r);
+      }
+      return;
+    }
+  }
+
+  static function row(parent: Element, kind: String, value: String, depth: Int): Void {
+    var b = el("div", "creation-row");
+    b.style.paddingLeft = (Tok.space(Within) + depth * Tok.space(GroupPad)) + "px";
+    var k = el("div", "creation-k");
+    k.textContent = kind;
+    var v = el("div", "creation-v");
+    v.textContent = value;
+    b.appendChild(k);
+    b.appendChild(v);
+    parent.appendChild(b);
+  }
+
+  static function short(value: String): String {
+    return value.length <= MAX ? value : value.substr(0, MAX);
   }
 
   static function depth(n: Node, d: Int, out: Array<{n: Node, d: Int}>): Void {
@@ -2622,6 +2821,29 @@ class Shell {
       case PApp(a): { into(Eval.init(a), "open"); fill(); }
       case _: {}
     }
+    // A creation row is the same parse-and-mount path a person uses. The edit
+    // is made through the existing Insert command and walked back through the
+    // ledger, so an indexed document cannot be a read-only preview.
+    var creation = Browser.document.querySelector('[data-creation="tape/003"]');
+    if (creation == null) creation = Browser.document.querySelector("[data-creation]");
+    var creationOk = creation != null;
+    if (creationOk) {
+      var before = Ser.serializeApp(rt.app);
+      (cast creation : js.html.ButtonElement).click();
+      var mounted = Ser.serializeApp(rt.app);
+      run("Insert");
+      var added: js.html.ButtonElement = cast pop == null ? null : pop.querySelector(".prow");
+      if (added != null) added.click();
+      var edited = Ser.serializeApp(rt.app) != mounted;
+      run("Undo");
+      creationOk = edited && Ser.serializeApp(rt.app) == mounted;
+      switch Parse.parseApp(haxe.Resource.getString("counter")) {
+        case PApp(a): { into(Eval.init(a), "open"); name = "Counter"; fill(); }
+        case _: creationOk = false;
+      }
+      creationOk = creationOk && before != "";
+    }
+    put("creation", creationOk);
     var doc0 = Ser.serializeApp(rt.app);
     tap("inc");
     tap("inc");
@@ -3085,6 +3307,34 @@ class Shell {
     ran = ran && dbg("rn.motion", Browser.document.querySelector(".top .rst") == null);
     run(pageName(PDesign));
 
+    // The code pane is the selection rendered as source: a node's fragment —
+    // the same walk the file it came from uses, scoped to that node — never
+    // the whole file. Read off the pane's own text, so a pane that renders
+    // nothing or the wrong scope fails here. The first part of the document
+    // is chosen, never assumed: a fixture whose root shape changes moves the
+    // verdict with it.
+    var cod = false;
+    var csel: Null<NodeId> = null;
+    switch rt.app.root.k {
+      case NStack(_, _, ks): if (ks.length > 0) csel = ks[0].id;
+      case _:
+    }
+    var cwas = st.sel;
+    if (csel != null) {
+      tap(csel);
+      var cpane = Browser.document.querySelector(".code");
+      var ct = kernel.emit.Registry.find(st.stack);
+      if (cpane != null && ct != null) {
+        var want = kernel.emit.Emit.fragment(rt.app, ct,
+          new kernel.emit.skins.Inline(), csel);
+        var whole = kernel.emit.Emit.app(rt.app, ct, new kernel.emit.skins.Inline());
+        cod = cpane.textContent == want && want != whole
+          && cpane.textContent != whole;
+      }
+      st = select(st, cwas);
+      fill();
+    }
+
     // D40 — the page edge is the margin token and the panel inside it is
     // dense. Three readings: the padding the centre region computes against
     // the token the shell reads, the distance the stage actually stands in
@@ -3379,6 +3629,7 @@ class Shell {
     put("pick", got);
     put("peek", peek);
     put("run", ran);
+    put("code", cod);
     put("chord", chord);
     put("gol", gol);
     put("wait", wait);

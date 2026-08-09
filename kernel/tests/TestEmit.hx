@@ -35,6 +35,7 @@ class TestEmit {
     stable();
     neutral();
     util();
+    frag();
     Sys.println('TestEmit: $passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);
   }
@@ -262,6 +263,35 @@ class TestEmit {
     };
   }
 
+  // The fragment enters the walk at the node: the subtree renders, everything
+  // above it does not. The stub's trace is the proof — a fragment of `inc`
+  // names its own button and no stack, a fragment of `cnt` is the text alone,
+  // and the root's fragment is the file's body, never the file (the trace
+  // ends on the stack's seat and names no `file`). An id the tree does not
+  // hold refuses, having walked only the context.
+  static function frag() {
+    var s = new Stub();
+    Emit.fragment(golden("counter"), s, new kernel.emit.skins.Inline(), "inc");
+    assert(s.calls.join(",") == "skin inline,read:count,incr:count,handler:on_inc,button",
+      'the inc fragment walked ${s.calls.join(",")}');
+    s = new Stub();
+    Emit.fragment(golden("counter"), s, new kernel.emit.skins.Inline(), "cnt");
+    assert(s.calls.join(",") == "skin inline,read:count,text",
+      'the cnt fragment walked ${s.calls.join(",")}');
+    s = new Stub();
+    Emit.fragment(golden("counter"), s, new kernel.emit.skins.Inline(), "col");
+    assert(s.calls[s.calls.length - 1] == "stack" && count(s, "file") == 0,
+      'the root fragment ended ${s.calls[s.calls.length - 1]}, not the file');
+    s = new Stub();
+    var threw = false;
+    try Emit.fragment(golden("counter"), s, new kernel.emit.skins.Inline(), "ghost")
+    catch (e: Dynamic) threw = true;
+    assert(threw && s.calls.join(",") == "skin inline,read:count",
+      "an id the tree does not hold refuses, having walked only the context");
+  }
+
+  // How many times the stub heard one seat. The traces above are spelled
+  // exactly; the counts here are for the walks whose shape is the claim.
   static function count(s: Stub, call: String): Int {
     var n = 0;
     for (c in s.calls) if (c == call) n++;

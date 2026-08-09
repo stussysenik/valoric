@@ -128,9 +128,9 @@ class Fix {
         id: "app",
         k: NStack(DV, Between, [
           {id: "head", pos: "a0", k: NStack(DH, Within, [
-            {id: "title", pos: "a0", k: NText("Habits"),
+            {id: "title", pos: "a0", k: NText("Habits"), role: RHead,
               style: {fg: Some(PPaper(Pa0)), step: Some(Ts3)}},
-            {id: "tally", pos: "aG", k: NText("Today"),
+            {id: "tally", pos: "aG", k: NText("Today"), role: RNote,
               style: {fg: Some(PBlue(Bl20)), step: Some(Ts1)}}
           ]), style: {bg: Some(PBlue(Bl70)), pad: Some(GroupPad), radius: Some(RaM)}},
           {id: "new", pos: "aG", k: NInput("draft", "Habit"),
@@ -146,7 +146,7 @@ class Fix {
                 style: {bg: Some(PAmber(Am20)), fg: Some(PAmber(Am70)), pad: Some(Inline), radius: Some(RaFull)}},
               {id: "del", pos: "az", k: NButton("Drop", ADrop("habits", XField("key"))),
                 style: {fg: Some(PRed(Rd60)), pad: Some(Inline), step: Some(TsM1)}}
-            ]), style: {bg: Some(PPaper(Pa0)), pad: Some(Within), radius: Some(RaS)}}
+            ]), role: RItem, style: {bg: Some(PPaper(Pa0)), pad: Some(Within), radius: Some(RaS)}}
           ])}
         ]),
         style: {bg: Some(PPaper(Pa20)), pad: Some(Sections)}

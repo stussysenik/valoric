@@ -51,6 +51,48 @@ class Emit {
     return s.project(t, t.tree(app(a, t, k)).concat(k.units()));
   }
 
+  // One node's emitted fragment: the bytes the file holds for that node and
+  // its subtree, rendered by the same walk the file came from. The code pane
+  // is a rendering of the selection, so the fragment has to be the file's own
+  // bytes for that node — never a second walk with different rules.
+  // `row` is true when the node stands inside a repeater, exactly as the
+  // file's walk would have set it. An id the tree does not hold throws, the
+  // way gate 2 refuses a document the walk cannot reach: a selection the
+  // tree never had is a defect, not a rendering.
+  public static function fragment(a: App, t: Target, k: Skin, id: NodeId): String {
+    t.skin(k);
+    var tys = new Map<String, Ty>();
+    for (c in a.cells) tys.set(c.id, c.ty);
+    var bound = slots(a.edges, t);
+    var handlers: Array<String> = [];
+    var seat = find(a.root, id, false);
+    if (seat == null) throw 'the document holds no node "$id"';
+    return node(seat.k, seat.id, seat.style, seat.role, bound, handlers, tys, seat.row, t);
+  }
+
+  // The node's kind, style and role, plus whether it sits inside a repeater.
+  // The walk sets `row` once, where the each stands, and inherits it below;
+  // this descent is the same inheritance, so the fragment and the file agree
+  // on the flag a press reads.
+  static function find(n: Node, id: NodeId, row: Bool): Null<{k: NodeKind, id: NodeId,
+      style: Style, role: Role, row: Bool}> {
+    if ((n.id : String) == (id : String))
+      return {k: n.k, id: n.id, style: n.style, role: n.role, row: row};
+    return switch n.k {
+      case NText(_) | NImg(_, _) | NInput(_, _): null;
+      case NStack(_, _, ks) | NGrid(_, _, ks) | NEach(_, ks) | NScreen(_, ks):
+        var deeper = row || n.k.match(NEach(_, _));
+        for (kid in ks) {
+          var hit = find({k: kid.k, id: kid.id, style: kid.style, role: kid.role},
+                         id, deeper);
+          if (hit != null) return hit;
+        }
+        null;
+      case NButton(_, _): null;
+    }
+  }
+
+
   // Derived cells in an order where a value is declared before it is read. The
   // evaluator holds the same order in Rt.derivedOrder, seeded from a Map's
   // keys; emission cannot borrow it, because a Map states no iteration order

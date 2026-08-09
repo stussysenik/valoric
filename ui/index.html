@@ -155,12 +155,53 @@
      it goes with it. Two values, no in-between: nothing here animates. */
   .pane.half, .grip.half { height: 50%; align-self: flex-start; }
   .rows { padding: var(--space-inline) 0; overflow-y: auto; }
+  /* The code pane is the selection as source: a content region, read-only and
+     fixed in its slot, so a fragment of any length never moves the panel
+     (D68.1). It sits on the desk surface because it shows the work. */
+  .code {
+    flex: none;
+    height: calc(4 * var(--wb-row));
+    margin: 0 var(--space-within-group) var(--space-within-group);
+    padding: var(--space-inline);
+    overflow: auto;
+    font: var(--type-mono_1);
+    color: var(--semantic-text-muted);
+    background: var(--semantic-surface-desk);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-s);
+    white-space: pre;
+    user-select: text;
+  }
 
   .node, .prop, .cat {
     height: var(--wb-row);
     display: flex;
     align-items: center;
     padding: 0 var(--space-within-group);
+  }
+  .creation-row {
+    width: 100%;
+    height: var(--wb-row);
+    display: flex;
+    align-items: center;
+    gap: var(--space-within-group);
+    padding-right: var(--space-within-group);
+    font: var(--type-_1);
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--semantic-text-primary);
+    cursor: default;
+  }
+  .creation-row .creation-k { color: var(--semantic-text-secondary); }
+  .creation-row .creation-v {
+    margin-left: auto;
+    color: var(--semantic-text-muted);
+    font: var(--type-mono_1);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* A layers row and a palette row are one kind of thing — a full-width row
      that names something and acts when pressed — so they are one rule. */
@@ -182,6 +223,9 @@
   .cat:hover { background: var(--semantic-surface-desk); }
   .cat:active { background: var(--semantic-hairline); }
   .cat:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .creation-row:hover { background: var(--semantic-surface-desk); }
+  .creation-row:active { background: var(--semantic-hairline); }
+  .creation-row:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
   .node[aria-current="true"] {
     background: var(--semantic-grammar-soft);
     color: var(--semantic-grammar);
@@ -442,6 +486,7 @@
   <span id="note"></span>
   <span hidden id="place"></span>
   <span hidden id="swap"></span>
+  <span hidden id="creation"></span>
   <span hidden id="press"></span>
   <span hidden id="pop"></span>
   <span hidden id="act"></span>
@@ -460,6 +505,7 @@
   <span hidden id="pick"></span>
   <span hidden id="peek"></span>
   <span hidden id="run"></span>
+  <span hidden id="code"></span>
   <span hidden id="chord"></span>
   <span hidden id="gol"></span>
   <span hidden id="wait"></span>

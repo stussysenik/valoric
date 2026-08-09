@@ -261,6 +261,13 @@ class Tok {
     return Reflect.field(Reflect.field(data(), "radius"), radiusName(r));
   }
 
+  // The hairline's physical width, in device px. A `.cmd` control is border-box,
+  // so a declared box must clear the hairline on both sides — the width
+  // estimates the chrome reads this token for, never a literal 1.
+  public static function hairline(): Int {
+    return Std.int(Reflect.field(Reflect.field(data(), "hairline"), "w"));
+  }
+
   static function step(t: TypeRole): Dynamic {
     return Reflect.field(Reflect.field(Reflect.field(data(), "type"), "scale"), typeName(t));
   }

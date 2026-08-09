@@ -28,6 +28,14 @@ Valoric transforms intent into running applications through a typed IR. The gram
 
 **The DaVinci Resolve ambition.** Centralize the paradigm. Figma + Framer + Rive + Origami in one tool. WebGPU/OpenGL/Metal. Everything we know about graphics, composition, animation, and interaction — put together.
 
+## Product Direction — Haxe is the product (D137, 2026-08-07)
+
+The product is Haxe, permanently — *"Haxe code will never go out of fashion"* (user). `~/Desktop/clojure-valoric` is a **proof bench, never a second product**: it exists because proving points in a Lisp is faster (the reader/printer, persistent data and REPL liveness are the organs a web product spends the most lines on), and what it proves folds back into this tree as direction. Its EDN/CLJS artifacts are evidence for this repo, not a sibling. Three folds, all product promises rather than dev conveniences:
+
+- **Hot reload with every editor.** Edit in the canvas, the text surface (`Lisp.hx`) or the graph; the running creation and the served page update in place, state preserved — no restart, no session loss. The figwheel loop the proof bench measured from day one is a product law here, and D86's runtime plus canon 12's ≤100ms are its two halves.
+- **The workbench is fully done.** Resolve page model, device frames, logic graph, history provisioned in every pane — a production instrument, never a demo shell.
+- **Greenfield and brownfield alike.** New projects and existing codebases are equally first-class: the browser is the ingest machine (load → snapshot → fold to IR), git history becomes provenance (commit = version; the ledger DAG matches the repo), static-in-git is the launch-real tier; SPA-state, data-dense, canvas/WebGL and server monoliths are the post-launch ladder, refused honestly with teaching moments.
+
 ## Primitive Law — the modern AST framework (D107/D108/D109)
 
 **This is the AST framework, the compiler, and the kernel — and the metaprogramming
@@ -121,7 +129,7 @@ hypertime (D32), morph, the code view and the served page are all reading one th
 
 ## Factory Priorities — autonomous operation, highest-leverage first
 
-The factory operates on its own. The 150k budget is the constraint. Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
+The factory operates on its own. The 150k–200k budget is the constraint. Every session must land a unit before the wall. The handoff is the deliverable. Disk is the only memory.
 
 **Highest optimization gains first.** Express exactly what we want. The factory chooses the highest-leverage work — the change that buys the most product per unit of spend. Every session asks: "what is the single change that moves the most needles?" and does that one. No filler, no scaffolding, no work that serves no demo.
 
@@ -344,25 +352,37 @@ The first-person seat belongs to the user of the product, and it is made of feed
 
 **Every reply ends with the user's next move (user direction 2026-07-31).** The last line is one fork, stated as a choice the user can answer in a few words, with the recommendation named first. This supersedes "no closing offer": the closing fork is required, but it is exactly one fork — never a menu, never a survey, never an open "what do you think". A reply that leaves the user to invent the next instruction has made them do the PM work.
 
-## Context Budget — 150k is the hard ceiling (user direction 2026-07-30)
+## Context Budget — 150k–200k is the band, 200k the ceiling (user direction 2026-07-30, widened 2026-08-07)
 
-150k is the upper limit. Anything above that is expensive transformer overhead that buys no distance. The architecture is the constraint — not the model, not the provider, but the budget. We are reliant on transformer architecture, and it is pretty clear that anything above 150k is kind of expensive to be honest. So we don't fight it. We work within it.
+150k is the working target, 200k the hard ceiling. The band exists so a session
+can provision an OpenSpec change — proposal, spec, tasks, gates — and still
+land an implementation unit in the same session; provisioning is spend that
+buys the next unit, never waste. The unattended loop already budgets 200k
+(`tasks/loop.md`); the attended band matches it so a task a night-run could
+carry is also carryable by hand. Anything above 200k is expensive transformer
+overhead that buys no distance. The architecture is the constraint — not the
+model, not the provider, but the budget. We are reliant on transformer
+architecture, and it is pretty clear that anything above 200k is kind of
+expensive to be honest. So we don't fight it. We work within it.
 
 A session that hits the wall mid-task loses the reasoning and leaves the tree in a state the next session has to reverse-engineer, which costs more than the work saved.
 
 - **Size the unit to the budget, not the budget to the unit.** Pick the largest
   increment that can be implemented, proven and *recorded* well inside the
   ceiling. One openspec task is usually right; three small kernel tasks can be.
+  Provisioning an OpenSpec change counts against the band like implementation
+  does — a session that opens, specs and gates one change in the ceiling is a
+  whole unit, not half a unit plus half a spec.
 - **Land at a checkbox, never mid-edit.** A unit ends with its tasks.md boxes
   checked, its NOTES.md handoff written, `tasks/state.json` updated and one
   `tasks/session.log` line — in that order, with budget left to do it.
 - **The handoff is the deliverable when the wall is near.** At roughly 70% of the
-  ceiling (~105k), stop opening new files: finish the proof you have, write the records,
+  ceiling (~140k), stop opening new files: finish the proof you have, write the records,
   and name the next task by number in NOTES.md. Conversation history is assumed
   lost; disk is the only memory (`tasks/loop.md`).
 - **A NOTES.md handoff names the next task, its file, and any question it
   inherits.** "Next unit: task 4" with no pointer is not a handoff.
-- **Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts. The 150k budget is not a limitation — it is the discipline that forces surgical precision.
+- **Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts. The 150k–200k budget is not a limitation — it is the discipline that forces surgical precision.
 
 ## The Session Loss Function — one number, derived from disk (user direction 2026-07-31)
 
@@ -380,7 +400,7 @@ L  =  (tokens × attempts) / units_landed_green      # lower is better
   before its gate went green. A first-attempt green is 1. This is the term the model
   actually controls, and it is where intelligence shows up as a number instead of an
   adjective.
-- **`tokens`** is the session's spend against the 150k ceiling.
+- **`tokens`** is the session's spend against the 150k–200k band.
 
 **Optimize the ratio, never a single term.** Burning fewer tokens by shipping nothing
 is `L = ∞`, not a win; so is a green gate reached on the fifth attempt. The three
@@ -661,14 +681,47 @@ its name stops describing its contents and the log stops being the record.
 
 ## DeepSeek V4 Flash Contract
 
-This model has its own working pattern. Lean into it.
+This model has its own working pattern. Lean into it. Inference is cheap and fast;
+the process that Opus, Fable and the gpt-class executors proved in this factory is
+the part worth copying — and it is all on disk, in `tasks/session.log` and
+`tasks/lessons.md`, ready to be re-run at flash-class prices (D93). Four phases.
+
+### 1. Intake — prompt processing
+
+- **Read in the fixed order** (Executor Contract): `tasks/state.json` → dispatcher/status → `tasks/lessons.md` → `DOCS/DECISIONS.md` statuses → the one change directory. Nothing else until the unit demands it.
+- **The prompt names files, never conversation context** (D71 at the prompt boundary). A claim a prompt makes that disk does not carry is verified before it is built on.
+- **lessons.md is read at dispatch, not discovered.** `if cmd | tail` is a syntax error, the last classpath wins, `-newermt` is not an absence probe, a dead branch compiles clean. Each cost a session to learn; the file exists so a flash-tier executor does not pay full price twice.
+- **Know the workflow by shape, not by reading every file.** The factory pattern is fixed: state → dispatcher → one change → tasks.md → implement → test → gate → record. Muscle memory over ceremony.
+- **Read the spec until the implementation is obvious.** A second attempt usually means the spec was underwritten — fix the spec, then the try (Session Loss Function).
+
+### 2. Discovery — question like the planner
+
+- **Restate the user's position in their own terms before any counter; one counter maximum, then defer and record** (Decision Ledger). Fable's question loops are for root goals, not for re-asking settled ones (D69).
+- **The 95% rule** (GEMINI.md): ask why until the root goal is named — but a roadmap-implied change is standing-approved; asking which of two required things to open is the failure mode, not the safeguard (Specs).
+- **Speak from the user's seat: control, response, latency.** A feature missing any of the three is plumbing, and that is the signal the unit has no user yet (Communication).
+- **End every reply with exactly one fork, recommendation named first** (Communication).
+
+### 3. Execution — the student discipline
 
 - **Think in commands, not prose.** Every reply that opens with reasoning instead of a tool call is a wasted thought. The thinking trace is for branching/revising — never for narrating what the tool call already shows.
 - **Compile is the unit of feedback.** `haxe --interp` is ~0.1s, `--js` ~1s. Run early, run often. The output tells you what to do next faster than re-reading the source.
-- **Know the workflow by shape, not by reading every file.** The factory pattern is fixed: state → dispatcher → one change → tasks.md → implement → test → gate → record. Muscle memory over ceremony.
 - **JIT for iteration, AOT for gates, JS for visual.** `--interp` proves logic in 100ms. `--cpp` proves the full target. `--js bin/canvas.js` builds the running workbench. Know which one to reach for and just do it.
 - **A one-liner beats a paragraph.** `haxe -cp kernel --run tests.Fix 2>&1 | tail -3` is the answer. If the question is "does it compile" the answer is `haxe ... --main X --interp` and reading the exit code.
 - **Ten files read is ten files too many if the grep knows the pattern.** `grep -n "clock" ui/Shell.hx` finds the Play handler. `grep -rn "structInit\|{v:" ui/Edit.hx` finds the defect. Read surgically.
+- **Measure, don't assume.** A blocker that "proves itself" is fiction until re-measured — data 7.4 sat BLOCKED a full day because nobody looked outside the edge path, and the re-measurement dissolved it (session.log 2026-07-31). Fable's PM sessions proved the same at the factory level: verify by `find`/grep that nothing was written before declaring anything landed.
+- **Red-first for every claim.** Delete the line that is supposed to matter, watch the gate go red naming the law, put it back. Falsify the subject, not the leg's own grep — a mutation that changes nothing is indistinguishable from a law that holds (lessons.md 2026-07-31).
+- **A tick is a claim** (D124, hard rule). Grep the Gate: identifier before building on any box you did not personally watch print; tick only what you just saw print. A green gate with a NOT PROVEN line beside it is worth more than one that implies more than it tested.
+- **A gate that only passes because a sentence exists is the defect.** Fix the gate, then the face (Face Law).
+- **Name the limit, don't patch around it.** Record it in the change's NOTES.md with the next task, its file, and any inherited question — a handoff that names no file is not a handoff (Context Budget).
+- **Lane discipline: one writer per write-set.** If a live sibling holds the file, stand down with zero edits and say so. A second writer is how a green gate becomes a lie — the seventh recorded instance of the concurrent-session hazard cost a seat its edits (session.log 2026-07-31).
 - **The product lives in bin/, not in openspec/.** Build it, serve it, ship it. Everything else supports that loop.
 - **The gates are the loss function.** A unit ends when `haxe --main TestX --interp` exits 0 and the gate script exits 0. Everything else is intermediate state.
+- **Stop at the wall** (~70% of the band): finish the proof you have, write the records, name the next task by number. The handoff is the deliverable; stopping yields a whole smaller product, never a half-wired larger one (D54).
+
+### 4. Quality — acceptance
+
+- **Report like a systems paper:** objective (dated), delta (before → after), the ablation that proves the change load-bearing, and the negative result — a leg that could not be made red is the highest-value row (Report a unit).
+- **A pass not printed this session does not exist; confidence is not a signal** (D93). Re-run the gate and watch it print — a sibling's green is a claim, grep it.
+- **Never self-certify a visual gate, never promote a decision, never widen the unit** (D93). Build the surface, serve it, hand it over — the face is the user's instrument.
+- **Optimize L = (tokens × attempts) / units_landed_green, never a single term.** Fewer attempts first (read the spec), then fewer tokens (grep narrowly, tail output), then larger correct units. A claimed pass is zero.
 - **No self-narration.** The user sees tool calls and results. They don't need the thinking between them explained. Act, then state the result in one line.

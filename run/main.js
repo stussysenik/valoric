@@ -1,9 +1,9 @@
 // Q-emit-1: the emitted units are mounted in a browser and driven by hand.
 //
 // Every unit under bin/emit/ is bytes a Haxe walk wrote — nothing here edits,
-// wraps, or adapts one. The three mount functions differ only where the
-// frameworks differ (a root, a component instance, an app instance), which is
-// the same seam Target.hx isolates into lit/read/field.
+// wraps, or adapts one. The mount functions differ only where the frameworks
+// differ (a root, a component instance, an app instance), which is the same
+// seam Target.hx isolates into lit/read/field.
 //
 // Two directories, one law. `a/` holds the corpus, whose bytes the goldens fix;
 // `gen/` holds the recorded generations, written by `tests.Emitted tape`. A
@@ -11,8 +11,12 @@
 // — that is the whole claim, and naming either directory in a mount would have
 // broken it.
 //
-// Nothing below names a document. The set is read off the filesystem, so a
-// sweep that records a fifteenth ask grows the picker with no line changed.
+// run/ is a gate, not a product: the picker, the files row and the source pane
+// are gone (swap-one), so this page drives itself. Every document on disk is
+// mounted through every frame that has a runtime, one at a time, and the stage
+// reports the count of mounts that drew no row. The build compiles every module
+// the globs name, so a document that does not compile fails the gate before a
+// browser ever opens.
 
 import '../ds/valoric.css'
 import './run.css'
@@ -27,15 +31,10 @@ import { createApp } from 'vue'
 const REACT = import.meta.glob('../bin/emit/{a,gen}/*.react/App.jsx')
 const SVELTE = import.meta.glob('../bin/emit/{a,gen}/*.svelte/App.svelte')
 const VUE = import.meta.glob('../bin/emit/{a,gen}/*.vue/App.vue')
-const SRC = import.meta.glob('../bin/emit/{a,gen}/*/**', {
-  query: '?raw',
-  import: 'default',
-})
 
 // Each mount takes the stage element and the module, and answers its own
 // disposer, so the switch never needs to know which framework it is tearing
 // down.
-
 const mountReact = (el, mod) => {
   const root = createRoot(el)
   root.render(createElement(mod.default))
@@ -82,90 +81,43 @@ const DOCS = Object.keys(REACT).map((k) => {
 // `003-a-comic-book-shop` reads `a comic book shop`.
 const say = (stem) => stem.split('_').pop().replace(/^\d+-/, '').replace(/-/g, ' ')
 
-const units = (d, t) => {
-  const at = `../bin/emit/${d.bin}/${d.stem}.${t.dir}/`
-  return Object.keys(SRC)
-    .filter((k) => k.startsWith(at))
-    .sort()
-    .map((k) => [k.slice(at.length), k])
-}
-
 const stage = document.getElementById('stage')
-const docsRow = document.getElementById('docs')
-const picker = document.getElementById('picker')
-const filesRow = document.getElementById('files')
-const code = document.getElementById('code')
-const count = document.getElementById('count')
 
-let doc = DOCS[0]
-let target = TARGETS[0]
-let file = 0
 let dispose = null
 
 // One row renders exactly one span (a text node of the document), in every
 // target. The count is read off the DOM, so all four are measured the same way.
 const rows = () => stage.querySelectorAll('span').length
 
-const readCount = () => {
-  const n = rows()
-  count.textContent = `${n} ${n === 1 ? 'row' : 'rows'}`
+const report = () => {
+  stage.dataset.rows = String(rows())
 }
 
-new MutationObserver(readCount).observe(stage, { childList: true, subtree: true })
+new MutationObserver(report).observe(stage, { childList: true, subtree: true })
 
-const chosen = (nav, name) => {
-  for (const b of nav.children) {
-    b.setAttribute('aria-selected', String(b.dataset.name === name))
+// The page is a gate, so it drives itself: every document through every
+// mountable frame, one at a time, and a mount that draws no row is named.
+async function drive() {
+  let mounted = 0
+  let empty = 0
+  for (const d of DOCS) {
+    for (const t of TARGETS) {
+      if (dispose) dispose()
+      dispose = null
+      stage.replaceChildren()
+      const at = `../bin/emit/${d.bin}/${d.stem}.${t.from ?? t.dir}/${t.file}`
+      const mod = await t.mods[at]()
+      dispose = t.mount(stage, mod)
+      await new Promise((r) => setTimeout(r, 20))
+      const n = rows()
+      mounted++
+      if (n === 0) empty++
+      console.log(`${say(d.stem)} @ ${t.name}: ${n} rows`)
+    }
   }
-}
-
-async function paintSource() {
-  const list = units(doc, target)
-  if (file >= list.length) file = 0
-  filesRow.replaceChildren(
-    ...list.map(([path], i) => {
-      const b = document.createElement('button')
-      b.textContent = path
-      b.dataset.name = path
-      b.setAttribute('aria-selected', String(i === file))
-      b.onclick = () => {
-        file = i
-        paintSource()
-      }
-      return b
-    })
-  )
-  code.textContent = list.length ? await SRC[list[file][1]]() : ''
-  code.scrollTop = 0
-}
-
-async function select(nextDoc, nextTarget) {
+  stage.dataset.mounts = `${mounted} mounts, ${empty} drew no row`
+  console.log(`Emitted: ${mounted} mounts, ${empty} drew no row`)
   if (dispose) dispose()
-  dispose = null
-  stage.replaceChildren()
-  if (nextDoc !== doc || nextTarget !== target) file = 0
-  doc = nextDoc
-  target = nextTarget
-  const at = `../bin/emit/${doc.bin}/${doc.stem}.${target.from ?? target.dir}/${target.file}`
-  dispose = target.mount(stage, await target.mods[at]())
-  chosen(docsRow, doc.id)
-  chosen(picker, target.name)
-  await paintSource()
-  readCount()
 }
 
-const control = (nav, name, label, onclick) => {
-  const b = document.createElement('button')
-  b.textContent = label
-  b.dataset.name = name
-  b.onclick = onclick
-  nav.appendChild(b)
-}
-
-docsRow.replaceChildren()
-for (const d of DOCS) control(docsRow, d.id, say(d.stem), () => select(d, target))
-
-picker.replaceChildren()
-for (const t of TARGETS) control(picker, t.name, t.name, () => select(doc, t))
-
-select(DOCS[0], TARGETS[0])
+drive()

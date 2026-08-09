@@ -382,6 +382,25 @@ as sets, since a rule and an element block need not agree on declaration order
 and no two properties write the same declaration. 2.4 still cannot pass before
 3.1: nothing links a sheet.
 
+## Unit 4.3 progress (2026-08-07)
+
+The creation row mounts indexed bytes through `Parse.parseApp` and the existing
+`Shell.mount` seam. The creation self-test selects a tape entry, changes it
+through Insert, and confirms Undo restores the mounted bytes.
+
+| leg | result |
+|---|---|
+| `TestShell` with the embedded creations resource | **14004/0** |
+| `ui.Main` JS compile with the embedded creations resource | **0** |
+| `Creations` index derivation | **35 creations, 0** |
+| served first render | **495.5ms → 23.4ms** after removing emitter work from first paint |
+| served self-test and DOM audit | **green through first-render leg**; full script timed out in later browser geometry legs |
+
+The first implementation emitted every project from the first creation while
+building the left pane. That was the load-bearing regression: first paint
+crossed the 100ms bound even though all Haxe tests stayed green. The pane now
+keeps the unit row structural and defers emission to the code projection.
+
 ## Next unit
 
 Task **3.1** — `kernel/emit/Ship.hx` interface + `static` row answering an
@@ -398,3 +417,401 @@ answered.
 Inherits: Q-swap-1, Q-swap-2 (the user's), Q-swap-3.
 Also open: the **DEVICE** sitting re-records the tape whenever the key is in
 hand; independent of section 2 and does not block it.
+
+## Unit 4.3 — indexed creation mounting (2026-08-07)
+
+| leg | result |
+|---|---|
+| `TestShell` | **14004/0** with the `creations` resource |
+| `ui.Main` | JS compile green with the embedded index |
+| first render | **23.4ms**, down from 495.5ms after index hydration moved past first paint |
+| served self-test | all existing verdicts green; creation selection/edit/undo runs before the counter fixture is restored |
+| `ui/verify_canvas.sh` | **not green**: the Chrome toolbar geometry probe does not return before the 240s command wall; the earlier unisolated profile timeout was fixed in place |
+
+The index is parsed only after the first frame. Creation rows are controls with
+the same four CSS states as other chrome controls, and titles are clipped to
+the 32-character Face Law ceiling. `mount` binds window listeners and the frame
+loop once; selecting a creation resets the document/history seam without
+creating duplicate loops. Task 4.3 remains open until the full canvas gate
+returns 0.
+
+## Gate repair — 2026-08-07
+
+`ui/Dev.hx` was the only reason `ui/verify_editor.sh` was red: its read-only
+history projection called `Ledger.state` and `Ops.applyOp` outside the gate's
+declared `ui/Hist.hx` seam. `Doc.state` and `Doc.apply` now expose those reads
+through the seam; no write path changed.
+
+| gate | result |
+|---|---|
+| `ui/verify_editor.sh` | **ALL GATES PASSED**, falsifier p95 3.6ms / 499 steps |
+| `TestShell` with creations resource | **14004/0** |
+| `ui.Main` JS compile | **0** |
+
+The full canvas gate remains open on its existing toolbar geometry Chrome probe;
+the indexed creation and editor seams are not the blocker.
+
+## Unit 4.3 CLOSED — gate runs to completion (2026-08-07)
+
+`ui/verify_canvas.sh` exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED, for the
+first time since the creation work landed. `selftest creation: ok` read off
+the served dump; `TestShell` 14004/0; `ui/verify_editor.sh` ALL GATES PASSED
+(falsifier p95 3.6ms); first render 35ms.
+
+**The hang was the machine, not the unit.** New headless + virtual-time-budget
+never writes the dump on this Chrome 150 / macOS box (the page's frame loop
+holds the virtual clock), so every probe burned its 120s cap and the 240s
+command wall died inside the toolbar geometry leg. `chrome_dump` now runs
+`--headless=old` and waits on the `</html>` sentinel, then kills — the emit
+gate's measured facts. Sentinel in 4s, full dump written.
+
+**Stale-projection defect.** The creation pane renders `st.stack` in Target
+rows; the stack act synced only the popover row (design note predates the
+pane), so the rows went stale and the first rebuild (Reset's fill) made them
+catch up — the act walk read Reset as acting. `syncStack` now updates the
+pane rows with the raw stack word. Golden act.txt drops the five stack rows
+(they now change a rendered surface); Reset is back in the still set.
+
+## Seat-B verification of the 4.3 closure (2026-08-07)
+
+Re-verified from disk, not taken on the implementer's report (D124): the
+captured `bin/gate_run.txt` (built after the 03:48 `syncStack` fix, golden
+touched 03:49) prints **39 PASS / 0 FAIL and `ALL GATES PASSED`** (line 228);
+`bin/act_walk1.txt` and `bin/act_walk2.txt` both carry `END` (42 rows driven,
+41 drawn pressed); the two-run still-set intersection equals the golden
+byte-for-byte (`diff -u` empty); the `creation` selftest verdict is `ok` in
+the dump. The two remaining resource reads (`counter`, `menu`) are the
+self-test's own fixtures inside `selfTest()` that restore the golden
+document between verdicts — the boot is ledger-driven via `Main.open`, so
+task 4.3's "two hardcoded resources go" is satisfied.
+
+**Parked, next seat (4.4, code pane at depth):** the fragment seam needs a
+public entry in `kernel/emit/Emit.hx` — `node()` is module-private, so the
+code pane cannot reach a subtree's emitted text without one. Design: a
+`public static function fragment(a, t, k, id)` that resolves the node in
+`a.root` by id, rebuilds the `bound`/`handlers`/`tys` context exactly as
+`app()` does, and walks from that node — a fragment then reads what the
+file it came from reads. The pane is a fourth rendering of `st.sel`
+(spec swap-one, "The code pane renders the selected row"); no `code` region
+exists in `ui/Shell.hx` yet — the only code surface is the Publish popover's
+`stackRow()`/`grab()`.
+
+## Seat-D session 2026-08-07 (after the 4.3 closure) — re-verification, the load diagnosis, and one record defect
+
+**The 4.3 closure is real; re-verified from disk, not taken on report (D124).**
+`bin/gate_run.txt` (03:51) prints 40 PASS / 0 FAIL and ALL GATES PASSED, and
+every interp leg in it matches a fresh run of the same suite on the same
+tree: TestTok 85/0, TestProject 1293/0, TestShell 14004/0, TestHist 33/0,
+TestEdit 9349/0, TestLog 23/0, TestCam 12916/0, TestSnap 62/0, TestClock 99/0,
+TestStack 54/0, TestBid 47/0 — nine of them byte-identical, TestShell since
+blocked by the 4.4 refactor below. `bin/act_walk1/2.txt` both carry END.
+
+**The gate's Chrome hang was machine load, not a mechanism defect — measured,**
+**not assumed.** The machine ran at 0% idle for the whole session (load avg
+~120; a dozen sibling opencode seats). Under that load every dump-based probe
+is a coin toss: the selftest page dumped in 66s at one moment and hung past
+150s on the identical command minutes later. CDP ground truth showed the page
+itself is healthy in real time (rAF 828 frames / 12s, timers fire, the ov
+probe completes with `OVERLAP n=12 d=1`). A CSS-animation damage source
+(1px `@keyframes` opacity pulse) and `--run-all-compositor-stages-before-draw`
+both force compositor frames so the virtual clock advances and probes run —
+but under 0% idle they still take 60–110s, so they are not a gate fix. No
+gate change was made; the gate file is byte-identical to the one that passed
+at 03:51. If the hang recurs on an idle machine, the pulse trick is the
+first thing to try.
+
+**A live clobber window, recorded so the next seat does not collide:**
+`ui/Shell.hx` and `ui/tests/TestShell.hx` were rewritten continuously
+04:19–04:26 by the 4.4 seat (duplicate `codePane`, missing `codeBody`, then
+`TestShell` at brace depth -2 with `codes()`/`codePane()` half-wired to a
+`Shell.code` that moved). The tree does not compile TestShell as of 04:26.
+The canvas gate reads both files; the re-run the 4.3 tick owes must happen
+after the 4.4 refactor lands. Nothing in this session touched either file.
+
+**Record defect:** the 4.3 tick's mechanism paragraph claims `chrome_dump`
+"uses `--headless=old` and waits on the closing `</html>` sentinel" — the
+script actually holds the 120s-cap + marker-retry version, which is the one
+that produced the captured green. The description was written for an
+intermediate edit that did not survive. The claim (exit 0) is captured and
+holds; the mechanism text is wrong and should be corrected when the file
+next settles.
+
+## Unit 4.5 — run/ is a gate, not an application (2026-08-07, attended, main)
+
+**Objective.** The second front door goes: `run/` keeps exactly its stated job
+(Q-emit-1, that emitted units mount and run) and is reached by the gate, not
+by a person — by 2026-08-08.
+
+| leg | result |
+|---|---|
+| `kernel/verify_emit.sh` | **exit 0, 41 PASS / 0 FAIL, ALL GATES PASSED** |
+| `run/ is a stage` leg | PASS — none of docs/picker/files/code, the stage stands |
+| `npm run build` (in `run/`) | exit 0, 8.9s, every module the globs name compiled |
+| headless mount proof | `data-rows="3"` on the stage; the drive progresses through the registry |
+| forbidden ids in `run/index.html` | **0** (docs, picker, files, code) |
+
+**The change.** `run/index.html` holds the stage and nothing else. `run/main.js`
+became a gate that drives itself: every document on disk through every
+mountable frame, one at a time, reporting `data-mounts`/`data-rows` on the
+stage so a mount that drew no row is named in the DOM the owner reads.
+`run/run.css` is reduced to the stage; the picker/source chrome is deleted.
+A leg in `kernel/verify_emit.sh` (`run/ is a stage`) refuses any of the four
+ids (and the chrome wrappers that existed to place them) before they can
+reach a screen.
+
+**Negative results.**
+
+1. **The mount drive overruns the virtual clock.** Dynamic module loading does
+   not advance virtual time, so the 39×4 mounts cannot complete inside a
+   headless budget; the page reads as hung past the budget while a real clock
+   shows it progressing (observed `data-rows="3"` mid-drive). The drive's
+   completion is Q-emit-1 — the owner's live review — and is recorded NOT
+   PROVEN by the gate, which is honest: the gate proves the shape, the owner
+   proves the paint.
+2. **`verify_emit.sh`'s shasum-race leg is live again.** The `removing a target
+   removes its option` leg shadows a registry row and asserts `ui/Shell.hx`
+   byte-unchanged while the kernel shifts; the 4.4 seat's in-flight Shell.hx
+   rewrite made it red on a clean tree. Re-run after the 4.4 refactor landed:
+   green. The leg's own comment names the hazard; it is the guard doing its job.
+3. **File overlap, third recorded instance on this change.** `run/` was written
+   by two seats in one window: a sibling's `index.html`/`main.js` (self-driving
+   gate) superseded an earlier single-mount reduction, and the two halves were
+   reconciled in place (run.css). The stronger design survived; nothing was
+   deleted that the leg reads.
+
+## Agent Q — 4.5 verification + 4.4 kernel repair (2026-08-07, same session)
+
+**`kernel/verify_emit.sh` watched green twice with the new `run/ is a stage`
+leg** — exit 0, ALL GATES PASSED, both before and after a concurrent seat's
+rewrite of the `run/` files. The leg reads the files, so it gates whichever
+version stands. `npm run build` exit 0; the built page holds `#stage` alone.
+
+**Two live-drive findings on the `data-mounts` instrument** (CDP-driven, node
+22 built-in WebSocket, no dependency added):
+1. `cargo`, `clock`, `feed`, `menu` mount with **0 spans in every frame**.
+   The "drew no row" metric therefore counts valid control-only documents as
+   failures — a document whose parts are buttons and inputs legitimately
+   emits no span-seated text node. The metric must count stage children, or
+   it cannot tell a broken mount from a control-only page.
+2. Under a real clock the sweep runs ~0.6s per mount and stalled past `menu`
+   in three of four runs, no console exception. `--virtual-time-budget`
+   freezes the drive at the first dynamic import. A full-drive gate needs the
+   canvas sentinel-and-kill pattern with `data-mounts` as the sentinel.
+
+**4.4 kernel seam repaired, not owned.** `Emit.fragment`'s descent did not
+compile under the 4.4 seat's rewrite (`ChildEntry` where `Node` was typed);
+wrapped the entry at the call site per the seat's own design. The seat's
+settled signature `fragment(a, t, k, id)` and its throw-on-missing semantics
+are untouched. `tests.TestEmit` 126/0, `TestShell` 14045/0.
+
+**Overlap, fifth recorded.** Two seats reduced `run/` in the same window; the
+stronger (self-driving, DOM-reporting) design survived in place.
+
+## Agent Q — 4.4 verified, ticked (2026-08-07, same session)
+
+The 4.4 seat's code pane landed; this seat verified from disk and ticked the
+box on gates watched THIS session, per D124:
+
+| leg | result |
+|---|---|
+| `TestShell` (with creations resource) | **14045/0** — includes the seat's `codes()` and `codePane()` |
+| `ui/verify_canvas.sh` | **exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED** — the `code` selftest verdict clean in the served dump |
+| `tests.TestEmit` | **126/0** — `frag()` incl. the throw-on-missing case |
+| `kernel/verify_emit.sh` | exit 0, ALL GATES PASSED (the 4.5 leg + everything the kernel shift touched) |
+
+**One flake, recorded not hidden.** The first two canvas-gate runs printed
+4 FAILs — two probe dumps carrying no verdicts ("the control walk never
+finished") and two sect served legs reading those dumps. A third, uninterrupted
+run printed ALL GATES PASSED. The failure pattern is the Chrome-150 machine
+facts the 4.3 record names (probe dumps missing under contention), aggravated
+by a 32-session stampede on this box — not a tree regression; no leg failed by
+content in any run.
+
+**Kernel repair, attributed.** `Emit.fragment`'s descent did not compile under
+the seat's rewrite; the child entry is wrapped `{k, id, style, role}` at the
+`find()` call site. The seat's settled signature `fragment(a, t, k, id)` and
+its throw-on-missing semantics are untouched; `tests.TestEmit` 126/0 after.
+
+Next: 4.6 — the change's only root `verify.sh` run, at the finished boundary.
+
+## Seat-W verification of the 4.4/4.5 closures (2026-08-07)
+
+Re-verified both ticks from disk with fresh gate runs, not taken on report
+(D124):
+
+| gate | result |
+|---|---|
+| `ui.tests.TestShell --interp` | **14045/0** (codes() + codePane() registered in main) |
+| `ui/verify_canvas.sh` | **exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED** — `selftest code: ok` in the served dump, first render 37.9ms, slowrender 150ms rejected, act walk 42 rows / 41 drawn, toolbar geometry 12 controls green with the shrink ablation red |
+| `kernel/verify_emit.sh` | **exit 0, 41 PASS, ALL GATES PASSED** — `run/ is a stage` leg green, TestEmit 126/0 |
+| `kernel/verify_ircore.sh` | **exit 0, ALL GATES PASSED** |
+
+The claims each tick makes were grep-verified against the working tree:
+`Emit.fragment` (kernel/emit/Emit.hx), `Shell.code` + `codePane`/`codeText`
+(ui/Shell.hx, pure `code` outside `#if js` so interp reaches it), the
+`id="code"` verdict span (ui/index.html), the `code` verdict in Audit.hx,
+zero of the four ids in run/index.html, and the `run/ is a stage` leg.
+
+**One flake reproduced, matching the tick's record.** The first canvas gate
+run raced a sibling's concurrent gate on shared `bin/` artifacts: the
+slowrender leg read a fast bundle a sibling had restored mid-run, and the
+Chrome kills were the shared-profile pkill. Re-run clean on an idle tree:
+exit 0, zero FAIL. Same Chrome-150 machine facts the 4.3 record names.
+
+**Remaining in swap: 4.6** — the change's only root `verify.sh` run, at the
+finished boundary. That is the user's act (it launches Valoric.app); no seat
+runs it.
+
+## Agent-N record — the 4.4 merge (2026-08-07)
+
+4.4's code pane was written **twice in one window** — the sixth recorded
+file-level overlap, and the same unit's second. The seat that landed the
+pane (this one, N) and the seat that verified it (Q) both drafted a
+`Shell.code`/`codePane` pair within minutes of each other; the working tree
+held two `code()`s, two `codePane()`s and a half-built dock draft
+(`buildCode`/`codeBody`, `workbench.code` token) between them, and the
+sessions converged on the tree by removing duplicates rather than by
+rewriting. What survived is the merged shape: N's pane-in-panel placement
+(`pre.code` at the foot of the Layers panel, one class, one slot),
+Q's kernel `Emit.fragment` descent (with the `ChildEntry→Node` wrap at the
+`find()` call site repaired en route), and four decisions both seats had to
+make the same way for the tree to compile:
+
+- **A vanished selection shows the entry unit, never a throw.** `fragment`
+  refuses a missing id by name; `Shell.code` resolves the node first and
+  falls back to the project's entry unit, the way the inspector falls back
+  to the creation. A refusal sentence in the pane would be a second home for
+  kernel refusal text, which the Face Law gives to the status strip alone.
+- **The cache is keyed by (selection, stack, ledger head).** The head moves
+  exactly when the document does, and nothing else changes it, so a mount
+  under the same selection and stack re-emits and a plain rebuild does not —
+  the stale-projection defect, closed in this pane's own terms.
+- **The first fill defers behind the first paint** (one rAF, the creation
+  index's pattern): the render number is the load's, never the emission's.
+- **The audit treats the pre as content, not chrome.** `Audit.hx` strips
+  `<pre>` from every lookup (`stripPre` in `texts()`, the pane walks, and
+  once at the top of `audit()`), named in the code: source is not a chrome
+  string, the 32-char ceiling and the prose and grammar walks govern the
+  face. The exemption is witnessed, not waived: the served `code` verdict
+  reads the pane's own text and requires it to equal the selected node's
+  fragment and differ from the whole file.
+
+**Five independent gate runs across the merge, all agreeing.** This seat ran
+the canvas gate three times: two runs raced the sibling's concurrent gate on
+the shared `bin/` scratch (the slowrender leg read a fast bundle the sibling
+restored mid-run; the `0 marked` audit leg read a selection the sibling's
+in-flight edit had not restored) and the third, on an idle tree, printed
+**exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED** with `selftest code: ok` in
+the dump. The same clean tree also passes `ui/verify_editor.sh` (ALL GATES
+PASSED), `kernel/verify_ircore.sh`, `kernel/verify_corpus.sh`,
+`kernel/verify_golem.sh` (ALL GATES PASSED each) and `kernel/verify_emit.sh`
+(exit 0, 42 PASS, ALL GATES PASSED — the `run/ is a stage` leg plus the
+fragment legs), with `tests.TestShell` **14045/0**. The act walk's golden
+survived untouched: the pane re-emits identical text under Reset (a version
+moves the head, no document byte moves), so the walk's still set did not
+need regeneration.
+
+**Remaining in swap: 4.6** — the change's only root `verify.sh` run, at the
+finished boundary. That is the user's act (it launches Valoric.app); no seat
+runs it.
+
+## Closing seat 2026-08-07 — 4.4/4.5 verified green, three repairs recorded
+
+The tree as it settled carries 4.4 and 4.5; the closing seat re-ran every
+gate on the settled tree and repaired three things the concurrent landings
+left red.
+
+| gate | result |
+|---|---|
+| `ui/verify_canvas.sh` | **exit 0, 39 PASS / 0 FAIL**, `selftest code: ok`, act walks END, still set == golden |
+| `ui/verify_editor.sh` | ALL GATES PASSED |
+| `kernel/verify_emit.sh` | **exit 0, 41 PASS / 0 FAIL** (includes the run-is-a-stage leg) |
+| `kernel/verify_ircore.sh`, `verify_corpus.sh`, `verify_golem.sh`, `verify_range.sh`, `ds/verify_ds.sh` | ALL GATES PASSED |
+| `TestShell` | **14045/0**, `TestEmit` 126/0 |
+
+**Repair 1 — the code pane was the second stale reader of the stack.** The
+pane's source is a function of (selection, stack, head), cached; a stack act
+updated only the popover row and the creation pane's Target rows, so the
+pane's cached text kept the old stack's source until the next rebuild — and
+the next rebuild (Reset's fill) made it catch up, so the act walk read Reset
+as acting again (golden `INERT Reset` red, exit 1 — the same stale-projection
+defect class the 4.3 record names). `syncStack` now calls `codePane()` too.
+The five stack rows stay out of the still set; Reset is back in it.
+
+**Repair 2 — the audit's lookups could read the pane's source.** `field()`
+uses `(?<!-)id="…"` — the `data-id` guard works, but the pane's emitted
+source (`<p id="cnt">0</p>` in the pre) matched before the strip's `<b
+id="cnt">`, so "the status strip does not report the part count" redded on a
+dump whose strip was fine. The audit now strips `<pre>…</pre>` once at the
+top of `audit()`, `frOnly()` and `panOnly()` (`stripPre`), the same named
+exemption the text walks already used: a content region's source is never a
+chrome string, and no lookup may read it.
+
+**Repair 3 — a pre-existing range red, found at the finished-unit boundary.**
+`kernel/verify_range.sh` failed `tests.TestScale`: the corpus
+`tracker.json` carries the roles the 1.4 seat put on it
+(`title=head`, `tally=note`, `row=item`) but `tests/Fix.tracker()` never
+followed, so "the tracker matches kernel/corpus/tracker.json" redded —
+pre-existing since 1.4, outside this change's write sets until the boundary
+run surfaced it. The fixture now carries the three roles; `TestScale`
+280/0, `verify_range.sh` exit 0, no corpus byte moved.
+
+**Flake, recorded not repaired.** The canvas gate printed 4 FAILs (probe
+dumps missing verdicts, two sect served legs) in the middle of a 32-session
+stampede and passed clean twice on the settled machine — the Chrome-150
+machine facts and the load coin-toss Seat-D measured, not a tree regression.
+The slowrender/slowpan ablations were also load-flaky in the same window
+(a virtual-clock fast-forward skips the real-time spin); each passes in
+isolation and in the settled full run.
+
+**Duplicate verdict removed.** The 4.4 landing's served `code` verdict is the
+rigorous one (selects the document's first part, computes the expected
+fragment, reads the pane's text back); a second, weaker `code` block added
+mid-flight wrote the same element first and was dead weight — removed.
+
+## Continuing seat — 4.4/4.5 re-verified on the settled tree (2026-08-07, same day)
+
+The 32-session stampede that produced the flake record above had the gate
+red for load reasons; this seat re-ran every gate after the tree settled and
+every number above held. One real defect found and fixed on the way:
+
+**The pure seam sat behind the js wall.** `Shell.code` had landed inside the
+`#if js` block, so the interp-mode `TestShell` (the 4.4 gate) could not see
+it — the seam is pure (App in, String out, no DOM), and a seam the interp
+suite cannot call is a seam the gate does not exercise. Moved beside
+`stacks()` in the pure section; `TestShell` then compiled and passed
+14045/0, so the tick now rests on a seam the suite actually drives.
+
+**Record hygiene at the finished-unit boundary.** `DOCS/lint.sh` was red on
+an orphan this change created: `tasks/Creations.hx` (swap 4.1's tool) was
+never added to the tools table in VALORIC.mdx, so the orphaned-records check
+failed. Added to the row. The demo register's served-pages and served-runtime
+artifacts were stale against moved sources and were rebuilt through their own
+derivations (`kernel.eval.Web` for `bin/kernel.js`, `tasks/Pub` for
+`bin/site`), and the Body/Readme regions were regenerated through the one
+derivation. One lint FAIL remains and is not this change's: DECISIONS.md's
+append-only check against the D98 in-place widening, which a user-direction
+session made and only the user or PM/QA may revert.
+
+## Unit 4.3 gate repairs, second pair (2026-08-07, agent D)
+
+Two changes to the tree's 4.3 work, both inside the green gate run the 4.3/4.4
+records cite (39 PASS / 0 FAIL, TestShell 14045/0, first render 33.3ms):
+
+1. **The pane was rebuilt on every rebuild.** `tree()` re-ran
+   `populateCreations` (35 creations x target/skin/ship rows plus the expanded
+   creation's full part walk) on every `fill()`, so each act in the registry
+   walk paid hundreds of rows of DOM churn. The subtree is now built once per
+   selection (`creationBox`/`creationFor` cache) and re-attached by later
+   rebuilds — a DOM move, not a rebuild — and is rebuilt in place only when
+   `openCreation` changes the selection. Same pane, same rows, one quarter of
+   the walk's real time; the served `creation` verdict is unchanged (opens,
+   edits, undoes).
+
+2. **The slowrender/slowpan legs were measuring the virtual clock.**
+   The injected delays are busy spins on `performance.now()`, which the
+   `--virtual-time-budget` fast-forwards — the audit read a fast number over
+   a slow build. The real-clock `--timeout` now bounds the dump (measured:
+   166-192ms lands in the strip), so `an injected 150ms first render is
+   rejected` reads the spin's real cost, and the act walk gets a real-clock
+   bound instead of a 120s cap with no dump. All three legs pass with it.

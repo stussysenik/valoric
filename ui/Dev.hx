@@ -101,7 +101,7 @@ class Dev {
   // cache: this is the claim the panel exists to make visible.
   public static function at(h: Hist, v: String): Null<JsonValue> {
     if (!known(h, v)) return null;
-    return Ledger.state(h.genesis, h.versions, h.ops, v).state;
+    return Doc.state(h, v);
   }
 
   // The same state reached the other way: from `a`'s fold, apply the ops the
@@ -121,7 +121,7 @@ class Dev {
         k--;
         var o = op(h, ver.ops[k]);
         if (o == null) return null;
-        s = Ops.applyOp(s, Ops.invert(o));
+        s = Doc.apply(s, Ops.invert(o));
       }
     }
     for (v in p.up) {
@@ -130,7 +130,7 @@ class Dev {
       for (id in ver.ops) {
         var o = op(h, id);
         if (o == null) return null;
-        s = Ops.applyOp(s, o);
+        s = Doc.apply(s, o);
       }
     }
     return s;

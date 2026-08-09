@@ -4,6 +4,8 @@
 
 Valoric is a machine, representation, teaching, general frontend, run anywhere hardware, cross-platform and like supported stack and generation: React/Svelte/Vue. Maybe at the beginning if we solved Lit components, then the idea is that you could choose any like motion.dev, GSAP library. This is a testament to the test of time. Build something atomic, that will still hold true in the next decade of frontend.
 
+**The product is Haxe, permanently** (D137). `clojure-valoric` was the proof bench — a Lisp proves points fastest — and what it proved is direction here, never a second product: **hot reload with every editor** (edit in the canvas, the text surface or the graph; the running creation and the served page update in place, state preserved), a **fully done workbench** (Resolve page model, device frames, logic graph, history in every pane), and **greenfield and brownfield alike** (the browser is the ingest machine, git history becomes provenance, static-in-git is the launch-real tier). Haxe code will never go out of fashion.
+
 Essentially we're trying to solve the one and same problem. How do we have one universal represenation?
 
 **The open-source substrate where invalid software is unrepresentable.**
@@ -28,14 +30,14 @@ Everything below the status line is derived from disk on every regeneration — 
 | | |
 |---|---|
 | Wave | **4 of 5** |
-| Tasks | **261 done · 72 open** (78% of implementable) |
-| Gates | **79 of 97 passing** — `verify.sh` cumulative |
-| State recorded | 2026-08-02 |
+| Tasks | **265 done · 68 open** (80% of implementable) |
+| Gates | **82 of 100 passing** — `verify.sh` cumulative |
+| State recorded | 2026-08-07 |
 | Blocked | no |
 <!-- /gen:pulse -->
 
 <!-- gen:repo -->
-**54 commits** on `main` · HEAD `1c779fd feat(golem): teach the grammar in the prompt, surface provider faults` · 2026-08-01 14:24
+**58 commits** on `main` · HEAD `a9865f2 docs: investor note 2026-08-02, records extended by strikethrough` · 2026-08-02 03:08
 <!-- /gen:repo -->
 
 ### Progress by wave
@@ -74,7 +76,7 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 | — | `range` |  | `████████████` | 8/8 |
 | — | `sect` |  | `██████████░░` | 9/11 |
 | — | `summon` |  | `███████████░` | 12/13 |
-| — | `swap` |  | `████████░░░░` | 12/17 |
+| — | `swap` |  | `███████████░` | 16/17 |
 | — | `tile` |  | `············` | 0/0 |
 | — | archived | `2026-07-30-editor`, `2026-07-30-golem`, `typed-scale` | `████████████` | — |
 <!-- /gen:progress -->
@@ -82,7 +84,7 @@ Each change is one subsystem with exactly one spec. `[x]` means verified-and-wir
 ### Gates
 
 <!-- gen:gates -->
-**79 passing · 18 open or informational.**
+**82 passing · 18 open or informational.**
 
 Gates print what they did not prove; a gate is never restated as fresh without being re-run.
 
@@ -116,6 +118,8 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `canvas` | GREEN 2026-07-31 batch 4 (seat A landed, PM/QA re-run watched printing): ui/verify_canvas.sh EXIT 0, 27 PASS zero FAIL, ALL GATES PASSED — baseline EXIT 1 with… |
 | `canvas_audit` | PORTED 2026-07-30T20:40+02 (agent C) — ui/tests/audit.py is ui/tests/Audit.hx, 830 lines of Haxe for 702 of Python, and the .py is deleted. Identity proof, run… |
 | `canvas_clock` | passed 2026-07-30 — ui/tests/TestClock 58/0: Play absent from table and menu without a clock and present once with one, advance() null on a clockless document,… |
+| `canvas_code` | passed 2026-08-07 (closing seat, settled tree) — ui/verify_canvas.sh exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED with the code pane live: selftest code: ok, act… |
+| `canvas_creation` | passed 2026-08-07 — ui/verify_canvas.sh exit 0, 39 PASS / 0 FAIL, ALL GATES PASSED, first full completion since the creation work. Repairs: chrome_dump now --h… |
 | `canvas_extension` | passed — a dummy BackendKind compiles with Shell.hx/Project.hx untouched |
 | `canvas_frame` | passed 2026-07-27T05:40 — re-measured on the 4.2 tree: eval == js == cpp byte-identical vs the committed golden frame, which now carries the logic graph's fram… |
 | `canvas_lint` | passed — no raw value in ui/, dirty fixture fails naming hex + off-lattice px |
@@ -173,6 +177,7 @@ Gates print what they did not prove; a gate is never restated as fresh without b
 | `nav` | CONTESTED 2026-07-31 (PM/QA) — THE D68 LEG OF THIS PASS IS FICTION; the rest is unaudited. The claim below names Shell.boxes serializing ten chrome-region boxe… |
 | `openspec_validate` | passed 2026-07-27T04:40 — all 9 task-bearing changes OK --strict: canvas kernel ledger workspace ship scale edit editor face. data + golem report no deltas, wh… |
 | `run_seat` | passed 2026-08-01T17:05+0200 -- `npm run build` in run/ exit 0, 415 modules transformed, 1.62s: 39 documents (25 corpus + 14 generated) x 4 mounted targets com… |
+| `run_stage` | passed 2026-08-07 — swap 4.5. kernel/verify_emit.sh exit 0, 41 PASS / 0 FAIL, ALL GATES PASSED; 'run/ is a stage' leg green (no docs/picker/files/code in run/i… |
 | `scale_retarget` | passed — openspec validate --strict green; Nim->Haxe bindings, 3 stale token facts corrected (NOTES N3), non-monotonic type ladder raised as N2 for the user |
 | `ship_retarget` | CORRECTED 2026-07-27T04:40 — the prior text claimed "openspec validate --strict green"; audit found it FAILING (2 errors, first-line SHALL quirk in sync-deploy… |
 | `ship_serve` | passed 2026-07-30 — task 6. sync/verify_ship.sh exit 0, ALL GATES PASSED: wire 64/0, store 37/0, http 29/0, serve 46/0, layering, four round-trip legs (seed/se… |
@@ -272,16 +277,16 @@ Visual judgment, one-way doors, and anything requiring a decision promotion stay
 <!-- gen:log -->
 | When | Role | Unit |
 |---|---|---|
-| 2026-08-02 03:07 | Pm/qa | wrap-up — DOCS/2026-08-02-investor-note.md written (additive to 07-27, strikethrough for moved figures) |
-| 2026-08-02 02:33 | Pm/qa | tandem batch 16 — swap 2.4, 3.2, 4.1 landed |
-| 2026-08-02 02:31 | Teacher | justify spec written: NStack emits only direction+gap (Html.hx:215), justify-content and flex-grow absent from kernel+ui |
-| 2026-08-02 01:32 | Student | swap 3.1 — the ship registry: Ship.hx + ships/Static.hx + Emit.project(a,t,k,s), the one line where frame x skin x ship… |
-| 2026-08-02 01:14 | Student | swap 2.3 util skin: verify_emit 0 (22 legs/33 PASS), TestEmit 122/0, util.css 244 rules one checksum over 125 projects,… |
-| 2026-08-02 00:47 | Student | swap 2.2 — the sheet skin row: one rule per (role, declarations) in app.css, class = role word + ordinal, Registry hold… |
-| 2026-08-02 00:25 | Student | swap 2.1 — Skin interface + inline row |
-| 2026-08-01 21:56 | Student | swap 1.5 — Golem teaches the nine roles |
-| 2026-08-01 21:48 | Student | swap 1.4 roles onto the corpus: 131 roles on 21 documents, 16 pages now emit a real <ul>/<li> |
-| 2026-08-01 18:58 | Student | swap 1.3 role reaches the element: El.hx one table, five frames, goldens byte-identical |
+| 2026-08-07 05:15 | Agent | C (kernel seat, continuation) |
+| 2026-08-07 05:10 | Student | (continuing seat) — swap 4.4/4.5 re-verified on the settled tree after the 32-session stampede |
+| 2026-08-07 | Closing | SEAT (main) — swap 4.4 + 4.5 verified on the settled tree |
+| 2026-08-07 | Seat-b | (verification + record) — swap 4.4/4.5 verified from disk, not on report (D124): TestShell 14045/0, TestEmit 126/0, ker… |
+| 2026-08-07 | Agent | N — swap 4.4 implemented (pane half) + merged with agent Q |
+| 2026-08-07 | Seat-w | (verification, continuation) |
+| 2026-08-07 | Agent | Q — swap 4.4 verified + ticked (implementation by the concurrent seat) |
+| 2026-08-07 | Agent | Q — swap 4.5 verified + kernel repair |
+| 2026-08-07 | Student | swap 4.5 — run/ reduced to the stage: index.html holds the stage and nothing else (docs/picker/files/code all gone, wra… |
+| 2026-08-07 | Student/d | seat D, swap 4.3 closure verified + gate diagnosis |
 <!-- /gen:log -->
 
 ---
@@ -337,14 +342,14 @@ A third language in the tree is a **gate failure**, not a preference — that is
 | `ds/` | 75 |
 | `golem/` | 605 |
 | `golem/tests/` | 406 |
-| `kernel/` | 9,567 |
-| `kernel/tests/` | 7,513 |
+| `kernel/` | 10,667 |
+| `kernel/tests/` | 8,491 |
 | `sync/` | 1,306 |
 | `sync/tests/` | 1,551 |
-| `tasks/` | 1,621 |
-| `ui/` | 6,877 |
-| `ui/tests/` | 4,834 |
-| **total** | **34,355** |
+| `tasks/` | 1,740 |
+| `ui/` | 7,447 |
+| `ui/tests/` | 5,313 |
+| **total** | **37,601** |
 <!-- /gen:code -->
 
 ### Repo map
@@ -480,7 +485,7 @@ Stated in advance, so the project can be proven wrong rather than defended:
 Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`**; a veto is binding and reverts dependent artifacts the same turn. Confidence is stated 0–1, one counter-argument maximum, then both positions are recorded. Full text with positions and confidences: [`DOCS/DECISIONS.md`](DOCS/DECISIONS.md).
 
 <!-- gen:decisions -->
-**21** agreed · **6** contested · **1** superseded · **110** proposed
+**21** agreed · **6** contested · **1** superseded · **111** proposed
 
 | # | Decision | Status |
 |---|---|---|
@@ -587,7 +592,7 @@ Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`*
 | D95 | **The record is the legendarium.** The .md tree is an evergreen digital garden and it is th… | proposed |
 | D96 | **Enterprise-ready is the delivery and the hosting, never an accounts system.** D72 stands… | agreed |
 | D97 | **The Compiler Thesis: Valoric is a compiler, not a generator | agreed |
-| D98 | **150k is the hard ceiling | agreed |
+| D98 | **150k–200k is the band, 200k the hard ceiling (widened 2026-08-07)** | agreed |
 | D99 | **The factory is the team | agreed |
 | D100 | **The stack is a choice made after the app exists, and it is scheduled.** D79 named the out… | proposed |
 | D107 | **The graph view is a rendering of the IR, not a feature to build | proposed |
@@ -622,6 +627,7 @@ Status is `proposed | contested | agreed`. **Only the user promotes to `agreed`*
 | D128 | **The generative loop is an end-to-end test, and the ledger's devtool is the instrument tha… | proposed |
 | D135 | **The IR gets a text surface: an s-expression reader and printer, and it decides nothing.**… | proposed |
 | D136 | **The stack stays three languages | proposed |
+| D137 | **The product is Haxe, permanently | proposed |
 <!-- /gen:decisions -->
 
 ---

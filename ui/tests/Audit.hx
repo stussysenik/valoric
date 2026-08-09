@@ -58,6 +58,8 @@ class Audit {
   // The in-page self-test's verdict fields: laws a static dump cannot witness.
   static final VERDICTS = [
     { id: "swap", law: "a mode switch swaps only the slot" },
+    { id: "creation", law: "an indexed creation opens through both kernel gates, "
+                           + "edits, and undoes to the mounted bytes" },
     { id: "press", law: "presses run the app, never the document" },
     { id: "pop", law: "the publish popover carries its four rows: View, the Target "
                       + "stack picker, Remix and App" },
@@ -97,6 +99,8 @@ class Audit {
     { id: "run", law: "the logic page's Reset returns the running app to the document's "
                       + "own initial value, leaves a version, moves no document byte, and "
                       + "stands on no other page's toolbar" },
+    { id: "code", law: "the code pane renders the selection as source: a node's emitted "
+                      + "fragment, never the whole file" },
     { id: "nav", law: "a navigation moves the artboard alone — every chrome box is "
                       + "byte-identical across it — and undo returns the prior screen" },
     { id: "marg", law: "the page edge is the margin token, computed on the stage, and "
@@ -243,15 +247,28 @@ class Audit {
     return { labels: labels, iconless: iconless };
   }
 
+  // The text nodes the Face Law walks. The code pane is a content region, not
+  // chrome: it shows the emitted source of the selection, and source is not a
+  // chrome string — the ceiling and the prose and grammar walks govern what
+  // the interface says, never what a document compiles to. The region is
+  // stripped here, named rather than silent: a second region carrying source
+  // must wear the same class and is stripped the same way, and the pane's
+  // behaviour is witnessed by the `code` verdict instead.
   static function texts(dom: String): Array<String> {
     final body = new EReg("<(script|style)[^>]*>.*?</\\1>", "gsi").replace(dom, " ");
+    final bare = new EReg("<pre[^>]*>.*?</pre>", "si").replace(body, " ");
     final out = [];
-    for (m in scan(">([^<>]+)<", "", body, 1)) {
+    for (m in scan(">([^<>]+)<", "", bare, 1)) {
       final t = StringTools.trim(m[1]);
       if (t != "") out.push(t);
     }
     return out;
   }
+
+  // The code pane's source, gone: a pre is a content region, and no chrome
+  // lookup — field, count, scan — may read the source a document compiles to.
+  static function stripPre(dom: String): String
+    return new EReg("<pre[^>]*>.*?</pre>", "si").replace(dom, " ");
 
   static function styles(dom: String): String {
     final out = [];
@@ -318,14 +335,14 @@ class Audit {
   // The pan bound alone, so the leg that proves it can fail fails for it.
   static function panOnly(path: String): Int {
     ok = true;
-    pan99(sys.io.File.getContent(path));
+    pan99(stripPre(sys.io.File.getContent(path)));
     return ok ? 0 : 1;
   }
 
   // The first-render law, read from a load carrying no self-test.
   static function frOnly(path: String): Int {
     ok = true;
-    final dom = sys.io.File.getContent(path);
+    final dom = stripPre(sys.io.File.getContent(path));
     final fr = field(dom, "fr");
     if (fr == null || fr == "" || fr == "—") {
       fail("the page never reported a first render");
@@ -346,7 +363,11 @@ class Audit {
 
   static function audit(path: String): Int {
     ok = true;
-    final dom = sys.io.File.getContent(path);
+    // The code pane is a content region: its pre carries the emitted source of
+    // the selection, and source is never a chrome string. Stripped here, once,
+    // so every lookup — field, count, scan — reads the chrome the audit
+    // governs; a second content region wearing pre is stripped the same way.
+    final dom = stripPre(sys.io.File.getContent(path));
 
     final errs = field(dom, "errs");
     Sys.println("      problems reported: " + or0(errs));
@@ -623,7 +644,10 @@ class Audit {
         if (!has('<div class="ptitle">', "", inner)) fail("the " + p.name + " panel carries no title row");
         if (!has('<span class="pt">', "", inner)) fail("the " + p.name + " panel's title row carries no name");
         if (!has('<div class="rows">', "", inner)) fail("the " + p.name + " panel carries no column area");
-        // no sentence about emptiness — the face is structure, not prose
+        // no sentence about emptiness — the face is structure, not prose.
+        // The code pane's source is stripped the way texts() strips it: it is
+        // content, and content is not a sentence the panel is saying.
+        final inner = new EReg("<pre[^>]*>.*?</pre>", "si").replace(pane[1], " ");
         final said = col(scan(">([^<>]+)<", "", inner, 1), 1).join(" ").toLowerCase();
         for (phrase in ["no layers", "no selection", "nothing here", "empty"])
           if (said.indexOf(phrase) >= 0)

@@ -23,6 +23,7 @@ Application construction is a **closed algebra**: apps are data — a strict typ
 - **Unjarring, literally**: jarring = software violating settled knowledge; here those states don't compile.
 - **The research bet (D56, user 2026-07-27): the unreasonable effectiveness of constructive data modeling.** DSL design, domain-driven design, data-driven design, and visual-builder-driven design are *one implementation* seen from different schools — a typed AST/IR with constructive modeling underneath, reasoned about in category-and-data-structure terms (typed node sets as objects, transforms as morphisms, projections as functors). The staked claim: no one has done this and made it commercially adaptable. Verification instruments: unit/property tests as the cheap default channel; **Argent** (Software Mansion's agentic device toolkit, D56) as the escalation instrument for device-real mobile verification in dedicated and unattended runs.
 - **The niche (D47, user 2026-07-27): 2D physics engine + canvas engine — "Unreal-engine websites by default."** The specialization is game-engine-grade 2D: typed physics (canon 5's `Physics` token grown into a Haxe-re-derived solver) and the canvas/render engine as the deepest organs, so every creation — plain websites included — ships engine-class motion, physics and GPU rendering by default. The IR is the plug surface: every backend, solver, or archetype added compounds across all creations. This resolves P5: procedural/engine work earns scheduled waves rather than staying a decade claim.
+- **The working surface (D137, user 2026-08-07): the workbench is fully done, hot-reloads with every editor, and takes greenfield and brownfield codebases alike.** Edit in the canvas, the text surface or the graph and the running creation and served page update in place, state preserved; any codebase can be brought in (browser as ingest machine, git history as provenance, static-in-git the launch-real tier). The main product is Haxe, permanently — `clojure-valoric` proved the points fast (a Lisp gives away the reader/printer, persistent data and REPL liveness) and folded them back here as law; full argument in §9 (D137).
 
 ## 3 · The Wound (why now, who pays)
 
@@ -118,6 +119,7 @@ Valoric is the **seventh attempt at one project**; attempt six works. Nine repos
 | # | Decision | Status |
 |---|---|---|
 | D1 | Kernel language | **agreed** (user promoted 2026-07-26) — **Haxe for everything**. Executing: Haxe 4.3.7 + hxcpp; waves 1–2 built and gate-verified on it, with C++/JS/eval byte parity proven. Residual risks unchanged: GC discipline on native, indirect WASM. |
+| D137 | Product language — **Haxe forever**; `clojure-valoric` is a proof bench whose findings (hot reload × every editor, fully done workbench, greenfield + brownfield) fold back into this tree | **proposed** (user direction 2026-08-07) |
 | D2 | Styling | **CONTESTED** — user lean UnoCSS/Tachyons; Claude lean `valoric-ds` tokens with CSS as compiled output (0.7). |
 | D3–D7 | VSCode×Resolve workbench · runtime-first · projectional one-IR · event ledger · renderer-agnostic | proposed (0.8–0.9); D3 gates on Mockup 04. |
 | D8, D9 | Linter-enforced canon · $40 flat / open-core | **agreed** (user-originated). |
@@ -131,6 +133,14 @@ Valoric is the **seventh attempt at one project**; attempt six works. Nine repos
 - Decade law: **the kernel fits in one mind forever (≤~8k)**; all growth — backends, archetypes, components, profiles — lives in registries; new capability = registry entry, never an engine flag.
 
 ## 9 · Roadmap
+
+**The product is Haxe; the Lisp was the proof bench (D137, 2026-08-07).** *"Haxe code will never go out of fashion"* (user) — this tree is the product, and nothing else is. `~/Desktop/clojure-valoric` is the proof bench, opened 2026-08-03 on the user's own line — *"neither of the web apps is functional; I miss lisp; Clojure can get us there fastest"* — and it proved exactly that: Wave 0 (the seed) and Wave 1 (the whole thesis, headless — both gates over the corpus, 275/0, `repl == node == browser` parity) landed in three days, because a Lisp gives away the organs a web product spends the most lines on: the reader/printer, persistent data, REPL liveness. Points proven there are direction here — they fold back as laws, never as a second product (Q1's fork is answered: one product, Haxe; the branch's EDN/CLJS artifacts are evidence for this tree). Three folds, all product promises rather than dev conveniences:
+
+1. **Hot reload with every editor.** The figwheel loop the proof bench measured from day one becomes a product law here: edit in the canvas, in the text surface (`Lisp.hx`), or in the graph — the running creation and the served page update in place, state preserved, no restart, no session loss. D86's runtime (the served page embeds the kernel) and canon 12's ≤100ms are the two halves of one promise: an edit lands in the running app, and the served page is the same object as the workbench that edits it.
+2. **The workbench is fully done.** The Resolve page model, device frames, the logic graph and history provisioned in every pane ship complete — a production instrument, never a demo shell. Launch-shaped by the proof bench's demo scope (D-C12/C13 in that ledger): fully loadable projects, infinite history as the default interaction, stable hot reload, the agent seat with credits where a failed gate never bills.
+3. **Greenfield and brownfield alike** (D-C19 in that ledger). Any codebase can be brought in: the browser is the ingest machine (load → snapshot → fold to IR), git history becomes provenance (commit = version; the ledger DAG matches the repo), and static-in-git is the launch-real tier; SPA-state, data-dense, canvas/WebGL and server monoliths are the post-launch ladder, refused honestly with teaching moments. The wedge keeps both doors: a greenfield build and a scan-and-renovate are one product.
+
+Status: proposed (user direction 2026-08-07), holder user.
 
 **Act one has a customer (D72, user 2026-07-30):** the first commercial use is delivering web client work through Valoric itself, for paying clients of `blueredandpurple.world` — an instrument the founder operates, never a v0 for strangers. Because the operator is known, every requirement that exists only to serve strangers (robust generation for arbitrary asks, graceful probabilistic failure, a prompt surface) is deferred: **`golem` moves last**, direct manipulation outranks generation, and refusals are a working surface. Client fees become a revenue leg *preceding* subscriptions, which is the honest answer to the D54 runway. Wedge sale = greenfield prototype + code handoff; brownfield gets an emitted *proposal* in the client's stack, never repo ingestion (D41 honoured). Sequence to the first billed engagement: `studio` (many client projects — the blocker; the tree carries one implicit document) → `range` + a widened `kernel/eval/Site.hx` (real page breadth; it refuses every control today) → `ship`'s public URL. Already on disk: `Site.hx` serves a self-contained document (gate `site 37/0`) and `kernel/corpus/field.json` is the agency's own site. Stack fork closed the same turn — no Rust/TS: emission targets are registry entries (D55), not a property of the host language, so a second stack buys no targets and costs the `ir_parity` gates. Sales inherit D44 — nothing is promised from behind a red gate.
 
@@ -364,11 +374,11 @@ What is true right now, derived every run. No figure here is typed.
 | | |
 |---|---|
 | Wave | **4 of 5** |
-| Tasks | **249 done · 57 open** (81% of implementable) |
-| Gates | **83 of 94 passing** |
-| State recorded | 2026-08-01T01:47+0200 |
+| Tasks | **265 done · 68 open** (80% of implementable) |
+| Gates | **89 of 100 passing** |
+| State recorded | 2026-08-02 |
 | Blocked | no |
-| Commits | **52** |
+| Commits | **58** |
 <!-- /gen:state -->
 
 ### 17.3 Record register
@@ -403,7 +413,7 @@ State and tooling records:
 | [`tasks/night.sh`](tasks/night.sh) · [`tasks/night.kdl`](tasks/night.kdl) · [`tasks/night.out`](tasks/night.out) | the night runner and its watch |
 | [`tasks/dispatcher.sh`](tasks/dispatcher.sh) · [`tasks/timeline.sh`](tasks/timeline.sh) | the queue picker and the timeline |
 | [`tasks/verify_layout.sh`](tasks/verify_layout.sh) | the layout gate — one language set, one place per category |
-| [`tasks/Readme.hx`](tasks/Readme.hx) · [`tasks/Body.hx`](tasks/Body.hx) · [`tasks/Pub.hx`](tasks/Pub.hx) · [`tasks/Pin.hx`](tasks/Pin.hx) · [`tasks/Sites.hx`](tasks/Sites.hx) | the tools — rundown, body, publish, pins, corpus |
+| [`tasks/Readme.hx`](tasks/Readme.hx) · [`tasks/Body.hx`](tasks/Body.hx) · [`tasks/Pub.hx`](tasks/Pub.hx) · [`tasks/Pin.hx`](tasks/Pin.hx) · [`tasks/Sites.hx`](tasks/Sites.hx) · [`tasks/Creations.hx`](tasks/Creations.hx) | the tools — rundown, body, publish, pins, corpus, creations |
 | [`DOCS/VALORIC.mdx`](DOCS/VALORIC.mdx) | this body — the single entry point, and the rendering of all of the above |
 
 <!-- gen:record -->
@@ -413,9 +423,9 @@ superseding entry retains the original verbatim.
 
 | Source | Role | On record |
 |---|---|---|
-| `DOCS/DECISIONS.md` | decisions | 134 rows · **21** agreed · **6** contested · **1** superseded · **106** proposed |
+| `DOCS/DECISIONS.md` | decisions | 139 rows · **21** agreed · **6** contested · **1** superseded · **111** proposed |
 | `DOCS/READINGS.md` | readings | **18** entries |
-| `tasks/session.log` | sessions | **136** lines · latest: 2026-08-01T03:05+0200 TEACHER/DIRECTION sales register landed: the body grows a fifth reg… |
+| `tasks/session.log` | sessions | **169** lines · latest: 2026-08-07 CLOSING SEAT (main) — swap 4.4 + 4.5 verified on the settled tree; all gates g… |
 | `tasks/lessons.md` | lessons | **12** dated entries |
 | `DOCS/journal.md` | product journal | **9** dated entries |
 
@@ -467,9 +477,9 @@ artifact — a demo older than its source is worse than none — and reports
 <!-- gen:demo -->
 | Noun | Proves | Artifact | From | URL | Built |
 |---|---|---|---|---|---|
-| The served pages | `kernel` | `bin/site/index.html` | `kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json` | http://127.0.0.1:8011/bin/site/ | 2026-07-31 23:11 |
-| The workbench | `workspace` | `bin/canvas.js` | `ui/*.hx ui/tests/*.hx ds/tokens.json` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-01 03:21 |
-| The served runtime | `kernel` | `bin/kernel.js` | `kernel/*.hx kernel/*/*.hx` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-01 03:12 |
+| The served pages | `kernel` | `bin/site/index.html` | `kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json` | http://127.0.0.1:8011/bin/site/ | 2026-08-07 05:05 |
+| The workbench | `workspace` | `bin/canvas.js` | `ui/*.hx ui/tests/*.hx ds/tokens.json` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-07 05:04 |
+| The served runtime | `kernel` | `bin/kernel.js` | `kernel/*.hx kernel/*/*.hx` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-07 05:05 |
 <!-- /gen:demo -->
 
 The sales rendering (`DOCS/SALES.md`) is a third rendering of the same body:

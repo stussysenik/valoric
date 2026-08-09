@@ -44,6 +44,8 @@ class TestShell {
     picks();
     hostless();
     sections();
+    codes();
+    codePane();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -1065,5 +1067,120 @@ class TestShell {
       case PRefusal(r): assert(r.render().indexOf('cell "count" exists in both') >= 0,
         'the cell collision is not named by the kernel: ${r.render()}');
     }
+  }
+
+  // The code pane is the selection rendered as source. What is proved here is
+  // the text: a node names its own emitted fragment — the same walk the file
+  // it came from uses, scoped to that node — never the whole file, a part's
+  // fragment is its own and not its siblings', and a button under a repeater
+  // reads the row it stands on. The pane's own read (Shell.code) falls back to
+  // the project's entry unit the way the inspector falls back to the creation,
+  // and a selection the document no longer holds is a fallback, not an error.
+  static function codes() {
+    var app = Golden.doc();
+    var t = kernel.emit.Registry.find("html");
+    var k = new kernel.emit.skins.Inline();
+    assert(t != null, "the html target is not on the registry");
+    var file = kernel.emit.Emit.app(app, t, k);
+    var root = kernel.emit.Emit.fragment(app, t, k, app.root.id);
+    // The static page's unit is the root's own emission: `file` wraps nothing.
+    assert(file == root, "the root's fragment is not the static page's unit");
+
+    var cnt = kernel.emit.Emit.fragment(app, t, k, (("cnt" : NodeId)));
+    var inc = kernel.emit.Emit.fragment(app, t, k, (("inc" : NodeId)));
+    assert(cnt.indexOf('id="cnt"') >= 0 && cnt.indexOf("inc") < 0,
+      'the cnt fragment reads "${cnt}", not its sibling');
+    assert(cnt != file && root.indexOf(cnt) >= 0,
+      "a part's fragment is the whole file or stands outside its subtree");
+
+    // A component target wraps the body, so the file is more than the root's
+    // fragment there; and it renders every control, so the button fragment is
+    // a real element — the html row's static page draws nothing for a control
+    // that does not navigate, which is the same law from the other side (D44).
+    var s = kernel.emit.Registry.find("svelte");
+    assert(s != null, "the svelte target is not on the registry");
+    var sfile = kernel.emit.Emit.app(app, s, k);
+    var sroot = kernel.emit.Emit.fragment(app, s, k, app.root.id);
+    assert(sfile != sroot && sfile.indexOf(sroot) >= 0,
+      "the component unit is not the root's emission");
+    var sb = kernel.emit.Emit.fragment(app, s, k, (("inc" : NodeId)));
+    assert(sb.indexOf("onclick={on_inc}") >= 0 && sb.indexOf("cnt") < 0,
+      'the inc fragment reads "${sb}", not its sibling');
+
+    // A button under a repeater is a function of the row it was pressed in;
+    // the same button in a stack reads no row. The fragment says which, from
+    // the node's own nesting.
+    var rec = '"of":{"fields":[{"name":"key","ty":"str"},{"name":"label","ty":"str"}],"t":"rec"}';
+    var cells = '{"cells":[{"id":"count","init":0,"ty":"int"},'
+      + '{"id":"items","init":{"items":[],' + rec + ',"t":"list"},"ty":{'
+      + rec + ',"t":"list"}}],"edges":[],';
+    var eachDoc = switch Parse.parseApp(cells
+      + '"root":{"id":"list","k":"each","kids":[{"act":{"a":"incr","cell":"count"},'
+      + '"id":"go","k":"button","label":"Go","pos":"a0"}],"src":"items"},"v":0}') {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the repeater fixture refused: ${r.render()}';
+    };
+    var stacked = switch Parse.parseApp(cells
+      + '"root":{"dir":"v","gap":"within-group","id":"box","k":"stack",'
+      + '"kids":[{"act":{"a":"incr","cell":"count"},"id":"up","k":"button",'
+      + '"label":"Up","pos":"a0"}]},"v":0}') {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the stack fixture refused: ${r.render()}';
+    };
+    var inRow = kernel.emit.Emit.fragment(eachDoc, s, k, (("go" : NodeId)));
+    var plain = kernel.emit.Emit.fragment(stacked, s, k, (("up" : NodeId)));
+    assert(inRow.indexOf("onclick={() => on_go(item)}") >= 0,
+      'a repeater button reads no row: ${inRow}');
+    assert(plain.indexOf("onclick={on_up}") >= 0 && plain.indexOf("item") < 0,
+      'a plain button reads a row: ${plain}');
+
+    // The pane's own read: a selection names its fragment, nothing selected
+    // names the entry unit, a vanished node falls back, and a stack off the
+    // registry renders nothing rather than guessing.
+    assert(Shell.code(app, "html", (("cnt" : NodeId))) == cnt,
+      "the pane's read of a selected node is not its fragment");
+    assert(Shell.code(app, "html", null) == file,
+      "the pane's read with nothing selected is not the entry unit");
+    assert(Shell.code(app, "html", (("nope" : NodeId))) == file,
+      "a selection the document no longer holds falls back to the unit");
+    assert(Shell.code(app, "nope", null) == "",
+      "a stack off the registry renders text");
+    // The seam refuses an unknown id; the pane never reaches it, because the
+    // fallback above resolves the node first.
+    var threw = false;
+    try { kernel.emit.Emit.fragment(app, t, k, (("nope" : NodeId))); }
+    catch (_: Dynamic) threw = true;
+    assert(threw, "a fragment for a missing node did not refuse");
+  }
+
+  // The code pane renders the selection, never the whole file: a node
+  // answers the fragment the kernel's own walk emits for it — the element,
+  // the coat, the subtree — and anything else answers the creation's unit.
+  // A control is dead in a static served page (D44), so the html project
+  // honestly carries no button; the component stacks render one. A selection
+  // the document no longer holds falls back to the unit, the way the
+  // inspector falls back to the creation.
+  static function codePane() {
+    var a = switch Parse.parseApp(haxe.Resource.getString("counter")) {
+      case PApp(a): a;
+      case _: throw "the counter fixture refused";
+    };
+    var whole = Shell.code(a, "html", null);
+    assert(whole.length > 0, "the creation answers an entry unit");
+    assert(whole.indexOf('id="cnt"') >= 0, "the entry unit holds the document's nodes");
+    var text = Shell.code(a, "html", "cnt");
+    assert(text != whole && StringTools.startsWith(text, "<p"),
+      "a text selection shows its fragment, not the file");
+    assert(Shell.code(a, "html", "inc") == "",
+      "the static project carries no fragment for a dead control");
+    var swhole = Shell.code(a, "svelte", null);
+    var frag = Shell.code(a, "svelte", "inc");
+    assert(swhole.indexOf("+1") >= 0, "the svelte entry unit holds the button");
+    assert(frag != swhole && frag.indexOf("+1") >= 0,
+      "a control selection shows its fragment, not the file");
+    assert(frag.indexOf("cnt") < 0, "the fragment is the node's own, not its sibling's");
+    assert(Shell.code(a, "svelte", "cnt") != frag, "two nodes answer two fragments");
+    assert(Shell.code(a, "html", "ghost") == whole,
+      "a selection the document does not hold names the creation's unit");
   }
 }

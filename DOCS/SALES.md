@@ -88,9 +88,9 @@ not ready — there is no other sentence for it.
 
 | Noun | Proves | URL | Built |
 |---|---|---|---|
-| The served pages | `kernel` | http://127.0.0.1:8011/bin/site/ | 2026-07-31 23:11 |
-| The workbench | `workspace` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-01 03:21 |
-| The served runtime | `kernel` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-01 03:12 |
+| The served pages | `kernel` | http://127.0.0.1:8011/bin/site/ | 2026-08-07 05:05 |
+| The workbench | `workspace` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-07 05:04 |
+| The served runtime | `kernel` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-07 05:05 |
 
 _NOT PROVEN: anything absent from this page — public hosting, accounts
 and billing among it. The record register and the state register are

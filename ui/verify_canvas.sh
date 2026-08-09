@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 
-RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu"
+RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu --resource $PWD/bin/creations.json@creations"
+RES_CLOCK="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu"
 PORT="${CANVAS_PORT:-8117}"
 REVIEW="${REVIEW_PORT:-8011}"
 GOLDEN="ui/tests/golden/frame.txt"
@@ -10,6 +11,15 @@ GOLDEN="ui/tests/golden/frame.txt"
 # user's instrument, and this script rebuilds the artifact under their eyes.
 if lsof -nP -iTCP:"$REVIEW" -sTCP:LISTEN >/dev/null 2>&1; then
   echo "REFUSED: the review port $REVIEW is bound — the gate waits for the review to end"
+  exit 1
+fi
+
+# The gate's own port must be its server's, or every headless leg reads a page
+# a stranger serves — a server whose owner can stop it mid-run, leaving the
+# later legs connection-refused error pages. A bound canvas port is a foreign
+# server, and a gate that runs against one is not measuring this tree.
+if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "REFUSED: the canvas port $PORT is bound — no foreign server may serve the gate's legs"
   exit 1
 fi
 
@@ -252,7 +262,7 @@ RED="$PWD/bin/clock_red.txt"
 if ! grep -q 'for (c in r.app.cells) if (c.id != id)' "$TMP/ui/Shell.hx"; then
   echo "FAIL: the advance seam moved — the every-TInt revert did not apply"
   PASS=0
-elif (cd "$TMP" && haxe $RES --main ui.tests.TestClock --interp > "$RED" 2>&1); then
+elif (cd "$TMP" && haxe $RES_CLOCK --main ui.tests.TestClock --interp > "$RED" 2>&1); then
   echo "FAIL: an advance that writes every TInt cell passed the clock test"
   PASS=0
 elif grep -q 'a run moved "count"' "$RED"; then
@@ -272,9 +282,9 @@ echo
 # here held over a run. `ui.tests.TestClock` prints without Sys for exactly
 # this reason.
 echo "--- clock: three-target replay ---"
-if haxe $RES --main ui.tests.TestClock --cpp bin/clock_cpp >/dev/null 2>&1; then
+if haxe $RES_CLOCK --main ui.tests.TestClock --cpp bin/clock_cpp >/dev/null 2>&1; then
   ./bin/clock_cpp/TestClock > bin/clock_cpp.txt 2>&1
-  haxe $RES --main ui.tests.TestClock --interp > bin/clock_interp.txt 2>&1
+  haxe $RES_CLOCK --main ui.tests.TestClock --interp > bin/clock_interp.txt 2>&1
   if diff -q bin/clock_interp.txt bin/clock_cpp.txt >/dev/null; then
     echo "PASS: cpp is byte-identical to interp over the recorded delta sequence"
   else
@@ -283,7 +293,7 @@ if haxe $RES --main ui.tests.TestClock --cpp bin/clock_cpp >/dev/null 2>&1; then
     PASS=0
   fi
   if command -v node >/dev/null 2>&1; then
-    if haxe $RES --main ui.tests.TestClock --js bin/clock.js >/dev/null 2>&1; then
+    if haxe $RES_CLOCK --main ui.tests.TestClock --js bin/clock.js >/dev/null 2>&1; then
       node bin/clock.js > bin/clock_js.txt 2>&1
       if diff -q bin/clock_cpp.txt bin/clock_js.txt >/dev/null; then
         echo "PASS: js is byte-identical to cpp (12-delta replay, canonical state)"
@@ -362,13 +372,52 @@ if [ -n "$CHROME" ]; then
   trap 'kill $SRV 2>/dev/null || true; clean' EXIT INT TERM
   sleep 1
 
-  load() {
-    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget="${2:-4000}" \
-      --window-size=1280,800 --dump-dom "http://localhost:$PORT/ui/index.html?selftest" \
-      > "$1" 2>/dev/null || true
+  # One headless invocation, sentinel-capped. Two machine facts, measured the
+  # way the emit gate's computed leg measured them (Chrome 150, macOS): new
+  # headless with a virtual time budget never writes the dump — the page's own
+  # frame loop holds the virtual clock and the budget never expires — while
+  # `--headless=old` writes the whole DOM in ~5s and then stays up. So the wait
+  # is on the sentinel the page itself ends with — the closing `</html>` — never
+  # on the exit code, and the process is killed after it. The wall cap stays:
+  # a dump that never arrives is a hang, not a slower page, and `load` retries
+  # once on a miss, the way the emit gate's computed leg does.
+  chrome_dump() {
+    local out="$1" url="$2"; shift 2
+    local profile="$PWD/bin/chrome-profile-$$" cpid i
+    rm -rf "$profile"
+    : > "$out"
+    "$CHROME" --headless=old --disable-gpu --no-sandbox --no-first-run \
+      --no-default-browser-check --disable-background-networking \
+      --user-data-dir="$profile" "$@" --dump-dom "$url" > "$out" 2>/dev/null &
+    cpid=$!
+    i=0
+    while kill -0 "$cpid" 2>/dev/null && [ "$i" -lt 120 ]; do
+      grep -q '</html>' "$out" 2>/dev/null && break
+      i=$((i + 1)); sleep 1
+    done
+    kill "$cpid" 2>/dev/null || true
+    pkill -9 -f "$profile" 2>/dev/null || true
+    wait "$cpid" 2>/dev/null || true
+    rm -rf "$profile" 2>/dev/null || true
+    [ -s "$out" ] && grep -q '</html>' "$out"
   }
 
-  load bin/dom.html
+  # A run cut by the cap is a run that may not have painted. The caller names
+  # the marker its dump must carry; a dump without it is retried once.
+  load() {
+    local out="$1" marker="$2" url="$3"; shift 3
+    chrome_dump "$out" "$url" "$@" || true
+    if [ ! -s "$out" ] || ! grep -q "$marker" "$out"; then
+      chrome_dump "$out" "$url" "$@" || true
+    fi
+  }
+
+  # The selftest's last verdict is `band`, so a dump serialized mid-flight —
+  # the budget expired while the harness was still driving — carries no band
+  # and is retried once. The budget itself is generous for the same reason:
+  # the harness finishes inside it instead of being serialized mid-work.
+  load bin/dom.html 'id="band"' "http://localhost:$PORT/ui/index.html?selftest" \
+    --virtual-time-budget=20000 --timeout=60000 --window-size=1280,800
   if haxe --run ui.tests.Audit bin/dom.html && haxe --run ui.tests.Audit fr bin/dom.html; then
     echo "PASS: first render inside the bound, six regions, self-test verdicts clean,"
     echo "      four states per control class, every chrome control focusable"
@@ -379,11 +428,10 @@ if [ -n "$CHROME" ]; then
 
   # D68 rule 1: a box is sized by its slot, never by what stands in it. No
   # interp test can see a DOM box, so the toolbar's geometry is read off the
-  # served page — every `.top` child rendered at exactly its content width,
-  # neither squeezed nor stretched by a neighbour, and no two of them
-  # intersecting. The measuring script is generated here rather than shipped
-  # in ui/index.html: the page under test carries no instrument of its own.
-  # A control that must flex is a declared exemption, added to this leg.
+  # served page — every `.top` child renders at least its content's width,
+  # auto-sized ones at exactly it, and no two of them intersecting. The
+  # measuring script is generated here rather than shipped in ui/index.html:
+  # the page under test carries no instrument of its own.
   cat > bin/ov_probe.js <<'PROBE'
 <script>
 addEventListener("load", function(){ setTimeout(ovMeasure, 400); });
@@ -399,16 +447,32 @@ function ovMeasure(){
   // off-lattice offset the token lint would refuse.
   host.style.cssText = "position:absolute;visibility:hidden;top:0;display:flex;align-items:center;";
   document.body.appendChild(host);
-  var lines = [], bad = [];
+  var lines = [], bad = [], dials = 0;
   ks.forEach(function(e){
     var r = e.getBoundingClientRect();
     var c = e.cloneNode(true);
     c.style.flex = "none"; c.style.width = "max-content"; c.style.marginLeft = "0"; c.style.marginRight = "0";
     host.appendChild(c);
     var iw = c.getBoundingClientRect().width;
+    var w0 = parseFloat(e.style.width);
     lines.push(nm(e)+" x="+r.x.toFixed(1)+" w="+r.width.toFixed(1)+" fit="+iw.toFixed(1));
-    if (r.width + 0.5 < iw) bad.push("SHRUNK "+nm(e)+" w="+r.width.toFixed(1)+" under fit "+iw.toFixed(1));
-    if (r.width - 0.5 > iw) bad.push("STRETCHED "+nm(e)+" w="+r.width.toFixed(1)+" over fit "+iw.toFixed(1));
+    if (isFinite(w0) && w0 > 0) {
+      // A pick declares its own box — the widest word its scale can hold
+      // (D68.1) — so the box is compared to the declaration, never to the
+      // value standing in it, which is narrower by design. Three ways the
+      // declaration can lie: the slot does not hold the word, the flex row
+      // squeezed the box below its slot, or a growable neighbour stretched
+      // it past the slot.
+      dials++;
+      if (r.width + 0.5 < iw) bad.push("SHRUNK "+nm(e)+" w="+r.width.toFixed(1)+" under fit "+iw.toFixed(1));
+      if (r.width + 0.5 < w0) bad.push("SHRUNK "+nm(e)+" w="+r.width.toFixed(1)+" under slot "+w0.toFixed(1));
+      if (r.width - 0.5 > w0) bad.push("STRETCHED "+nm(e)+" w="+r.width.toFixed(1)+" over slot "+w0.toFixed(1));
+    } else {
+      // A command takes no declared box: it is sized by its content, and a
+      // neighbour that stretches or squeezes it is the bar's defect.
+      if (r.width + 0.5 < iw) bad.push("SHRUNK "+nm(e)+" w="+r.width.toFixed(1)+" under fit "+iw.toFixed(1));
+      if (r.width - 0.5 > iw) bad.push("STRETCHED "+nm(e)+" w="+r.width.toFixed(1)+" over fit "+iw.toFixed(1));
+    }
   });
   host.remove();
   for (var i=0;i<ks.length;i++) for (var j=i+1;j<ks.length;j++){
@@ -416,7 +480,7 @@ function ovMeasure(){
     if (a.left < b.right-0.5 && b.left < a.right-0.5 && a.top < b.bottom-0.5 && b.top < a.bottom-0.5)
       bad.push("INTERSECT "+nm(ks[i])+" x "+nm(ks[j]));
   }
-  out.textContent = "OVERLAP n="+ks.length+"\n"+lines.join("\n")+"\n"+(bad.length ? bad.join("\n") : "OVERLAP ok");
+  out.textContent = "OVERLAP n="+ks.length+" d="+dials+"\n"+lines.join("\n")+"\n"+(bad.length ? bad.join("\n") : "OVERLAP ok");
   document.body.appendChild(out);
 }
 </script>
@@ -424,43 +488,46 @@ PROBE
   cat ui/index.html bin/ov_probe.js > bin/ov.html
 
   ov_read() {
-    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=6000 \
-      --window-size=1440,900 --dump-dom "http://localhost:$PORT/bin/$1" 2>/dev/null \
-      | tr -d '\r' | sed -n '/<pre id="ov">/,/<\/pre>/p' \
+    local raw="$1" page="$2"
+    load "$raw" '<pre id="ov">' "http://localhost:$PORT/bin/$page" \
+      --virtual-time-budget=20000 --timeout=60000 --window-size=1440,900
+    tr -d '\r' < "$raw" | sed -n '/<pre id="ov">/,/<\/pre>/p' \
       | sed -e 's|.*<pre id="ov">||' -e 's|</pre>.*||'
   }
 
   echo "--- toolbar geometry at 1440 (no shrink, no stretch, no overlap) ---"
-  ov_read ov.html > bin/ov.txt
-  OVN=$(sed -n 's/^OVERLAP n=\([0-9]*\)$/\1/p' bin/ov.txt)
-  if [ "${OVN:-0}" -ge 8 ] && grep -q '^OVERLAP ok$' bin/ov.txt; then
-    echo "PASS: $OVN toolbar controls, each at its content width, none intersecting"
+  ov_read bin/ov_raw.txt ov.html > bin/ov.txt
+  OVN=$(sed -n 's/^OVERLAP n=\([0-9]*\) d=\([0-9]*\)$/\1/p' bin/ov.txt)
+  OVD=$(sed -n 's/^OVERLAP n=\([0-9]*\) d=\([0-9]*\)$/\2/p' bin/ov.txt)
+  if [ "${OVN:-0}" -ge 8 ] && [ "${OVD:-0}" -ge 1 ] && grep -q '^OVERLAP ok$' bin/ov.txt; then
+    echo "PASS: $OVN toolbar controls, $OVD a pick standing at its declared box,"
+    echo "      none shrinking, none stretching, none intersecting"
   else
-    echo "FAIL: a toolbar control does not hold its slot (n=${OVN:-0})"
+    echo "FAIL: a toolbar control does not hold its slot (n=${OVN:-0}, d=${OVD:-0})"
     grep -E '^(SHRUNK|STRETCHED|INTERSECT|OVERLAP none)' bin/ov.txt | head -6
     PASS=0
   fi
 
-  # The measure is real: a control that lets its neighbours size it must be
-  # rejected by this same leg. The bundle's one `flex: none` is reverted to
-  # `auto` in a throwaway copy of the artifact — no rebuild, no residue. The
-  # revert is asserted to have applied, so an emit change cannot turn this
+  # The measure is real: a pick whose declared box is smaller than its widest
+  # content must be rejected by this same leg. The dial's width expression is
+  # under-sized in a throwaway copy of the artifact — no rebuild, no residue.
+  # The revert is asserted to have applied, so an emit change cannot turn this
   # ablation into a no-op that passes.
   echo "--- the toolbar geometry measure can fail ---"
-  sed 's|style.flex = "none"|style.flex = "auto"|' bin/canvas.js > bin/canvas_ov.js
+  sed 's|b.style.width = w + "px"|b.style.width = (w - 8) + "px"|' bin/canvas.js > bin/canvas_ov.js
   if cmp -s bin/canvas.js bin/canvas_ov.js; then
-    echo "FAIL: the flex-none revert did not apply — the ablation is decorative"
+    echo "FAIL: the under-size revert did not apply — the ablation is decorative"
     PASS=0
   else
     sed 's|\.\./bin/canvas\.js|../bin/canvas_ov.js|' bin/ov.html > bin/ov_red.html
-    ov_read ov_red.html > bin/ov_red.txt
+    ov_read bin/ov_red_raw.txt ov_red.html > bin/ov_red.txt
     if grep -q '^OVERLAP ok$' bin/ov_red.txt; then
-      echo "FAIL: a control stretched by its neighbours passed the geometry measure"
+      echo "FAIL: a pick undersized below its widest content passed the geometry measure"
       PASS=0
-    elif grep -q '^STRETCHED select' bin/ov_red.txt; then
-      echo "PASS: $(grep -m1 '^STRETCHED' bin/ov_red.txt) is rejected"
+    elif grep -q '^SHRUNK ' bin/ov_red.txt; then
+      echo "PASS: $(grep -m1 '^SHRUNK' bin/ov_red.txt) is rejected"
     else
-      echo "FAIL: the revert failed without naming the stretched control"
+      echo "FAIL: the under-sized pick failed without naming the shrunk control"
       head -3 bin/ov_red.txt
       PASS=0
     fi
@@ -484,8 +551,14 @@ PROBE
   # first-render value (the `fr` mode), never from the structure audit, which
   # has nothing to say about milliseconds.
   echo "--- the 100ms bound can fail ---"
+  # The injected delay is a busy spin on performance.now(), which the virtual
+  # time budget fast-forwards: a budget-only dump can serialize the page before
+  # the spin has cost a real millisecond and report a fast render over a slow
+  # build. The real-clock `--timeout` bounds the dump instead, so the spin's
+  # real cost lands in the strip (measured: 166-192ms) and the audit reads it.
   if haxe $RES --main ui.Main --js bin/canvas.js -D slowrender >/dev/null 2>&1; then
-    load bin/dom_slow.html
+    load bin/dom_slow.html 'id="band"' "http://localhost:$PORT/ui/index.html?selftest" \
+      --virtual-time-budget=20000 --timeout=30000 --window-size=1280,800
     if haxe --run ui.tests.Audit fr bin/dom_slow.html >/dev/null 2>&1; then
       echo "FAIL: a 150ms first render passed the 100ms gate"
       PASS=0
@@ -501,8 +574,13 @@ PROBE
   # scripted steps (the `pan` mode), never from the structure audit, which has
   # nothing to say about milliseconds.
   echo "--- the pan frame bound can fail ---"
+  # The pan walk scripts 200 steps, each settling on a timer the virtual clock
+  # fast-forwards — but the injected 30ms spin is a busy wait on
+  # performance.now(), which virtual time does not slow. The real-clock
+  # `--timeout` bounds the run the same way the slowrender leg's does.
   if haxe $RES --main ui.Main --js bin/canvas.js -D slowpan >/dev/null 2>&1; then
-    load bin/dom_slowpan.html 20000
+    load bin/dom_slowpan.html 'id="band"' "http://localhost:$PORT/ui/index.html?selftest" \
+      --virtual-time-budget=20000 --timeout=60000 --window-size=1280,800
     if haxe --run ui.tests.Audit pan bin/dom_slowpan.html >/dev/null 2>&1; then
       echo "FAIL: a 30ms pan frame passed the frame bound"
       PASS=0
@@ -661,9 +739,13 @@ JS
   # is still in every run and survives the intersection. Asserting on one run
   # makes the golden a coin toss, which is a gate reporting its own noise.
   for R in 1 2; do
-    "$CHROME" --headless --disable-gpu --no-sandbox --virtual-time-budget=40000 \
-      --window-size=1280,800 --dump-dom "http://localhost:$PORT/bin/act.html" \
-      > bin/act_dom$R.html 2>/dev/null || true
+    # The walk settles on virtual-time timers but each act's rebuild is real
+    # work, so a budget-only run can outlive every wall cap on a slow machine
+    # without ever dumping. The real-clock `--timeout` bounds the dump; a walk
+    # cut mid-list fails below for lack of an END line, which is the honest
+    # verdict for a run that never finished.
+    load bin/act_dom$R.html '<pre id="walk">' "http://localhost:$PORT/bin/act.html" \
+      --virtual-time-budget=40000 --timeout=90000 --window-size=1280,800
     # The walk is read out of the DOM it wrote. A run that died mid-walk carries
     # no END line and is refused below.
     sed -n '/<pre id="walk">/,/<\/pre>/p' bin/act_dom$R.html \
@@ -721,10 +803,17 @@ JS
     PASS=0
   else
     sed 's|\.\./bin/canvas\.js|../bin/canvas_sectred.js|' ui/index.html > bin/sect_red.html
-    "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
-      --virtual-time-budget=30000 --dump-dom "http://localhost:$PORT/bin/sect_red.html?selftest" \
-      > bin/sect_red_dom.html 2>/dev/null || true
-    if haxe --run ui.tests.Audit bin/sect_red_dom.html > bin/sect_red_audit.txt 2>&1; then
+    load bin/sect_red_dom.html 'id="bid"' "http://localhost:$PORT/bin/sect_red.html?selftest" \
+      --virtual-time-budget=20000 --window-size=1280,800
+    # The audit's failure sentence is also what an empty page reports — a
+    # dead server reads as a dump with no bid verdict, and the audit then
+    # fails on every law, this one included. The marker is the witness: no
+    # `bid` verdict in the dump means the page never ran, and a verdict the
+    # page did not deliver proves nothing.
+    if ! grep -q 'id="bid"' bin/sect_red_dom.html; then
+      echo "FAIL: the dead-Accept page never loaded — no bid verdict to read"
+      PASS=0
+    elif haxe --run ui.tests.Audit bin/sect_red_dom.html > bin/sect_red_audit.txt 2>&1; then
       echo "FAIL: a dead Accept passed the bid verdict"
       PASS=0
     elif grep -q 'did not prove: a candidate stands beside Accept and Reject' bin/sect_red_audit.txt; then
@@ -751,9 +840,8 @@ JS
   } > bin/sect_prime.html
   awk 'NR==FNR { prime = prime $0 ORS; next } /<script src="\.\.\/bin\/canvas\.js"><\/script>/ { printf "%s", prime } { print }' \
     bin/sect_prime.html ui/index.html > bin/sect_serve.html
-  "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
-    --virtual-time-budget=8000 --dump-dom "http://localhost:$PORT/bin/sect_serve.html" \
-    > bin/sect_serve_dom.html 2>/dev/null || true
+  load bin/sect_serve_dom.html 'class="cvwrap"' "http://localhost:$PORT/bin/sect_serve.html" \
+    --virtual-time-budget=20000 --window-size=1280,800
   NODE=$(grep -o 'class="ctl node"' bin/sect_serve_dom.html | wc -l | tr -d ' ')
   CNT=$(grep -o '<b id="cnt">[0-9]*</b>' bin/sect_serve_dom.html | grep -o '[0-9]*' || true)
   IDS=0
@@ -784,9 +872,9 @@ JS
   } > bin/sect_prime_red.html
   awk 'NR==FNR { prime = prime $0 ORS; next } /<script src="\.\.\/bin\/canvas\.js"><\/script>/ { printf "%s", prime } { print }' \
     bin/sect_prime_red.html ui/index.html > bin/sect_refused.html
-  "$CHROME" --headless --disable-gpu --no-sandbox --window-size=1280,800 \
-    --virtual-time-budget=8000 --dump-dom "http://localhost:$PORT/bin/sect_refused.html" \
-    > bin/sect_refused_dom.html 2>/dev/null || true
+  load bin/sect_refused_dom.html 'refused before it could be drawn' \
+    "http://localhost:$PORT/bin/sect_refused.html" \
+    --virtual-time-budget=20000 --window-size=1280,800
   if grep -q 'refused before it could be drawn' bin/sect_refused_dom.html; then
     echo "PASS: the truncated section is refused, naming the kernel's sentence"
   else

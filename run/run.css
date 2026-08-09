@@ -1,8 +1,8 @@
 /* Chrome for the run seat. Geometry comes from ds/tokens.json through
    ds/valoric.css; nothing here invents a value the token pack already names.
 
-   Split is 60/30/10: the running app and its source are the work, the picker
-   is the control, the row count is the state. */
+   The stage is the whole page: the running app is the work, the mount
+   report stands in the stage's own data (read off the DOM by the gate). */
 
 * { box-sizing: border-box; }
 
@@ -15,91 +15,8 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-#shell {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-/* --- title row ------------------------------------------------------- */
-/* 24px, hairline below, three slots: name, control, value. */
-
-#bar {
-  flex: none;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-unit);
-  padding: 0 var(--space-unit);
-  background: var(--paper-0);
-  border-bottom: 1px solid var(--paper-40);
-}
-
-/* The document row takes the slack so the target picker and the count sit at
-   fixed slots: a longer document name scrolls, it never moves a neighbour. */
-
-#docs {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  gap: 1px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-#docs button { white-space: nowrap; }
-#picker { flex: none; }
-
-#count {
-  flex: none;
-  padding-left: var(--space-unit);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-50);
-}
-
-/* --- picker ----------------------------------------------------------- */
-/* One control per registry entry, in registry order. Selection is the only
-   seat that carries fill; every other state is a value change. */
-
-#picker {
-  display: flex;
-  gap: 1px;
-}
-
-#docs button,
-#picker button {
-  height: 18px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-50);
-  font: var(--weight-med) 11px/1 inherit;
-  cursor: pointer;
-}
-
-#docs button:hover,
-#picker button:hover { color: var(--ink-100); background: var(--paper-20); }
-
-#docs button[aria-selected="true"],
-#picker button[aria-selected="true"] {
-  background: var(--ink-100);
-  color: var(--paper-0);
-}
-
-/* --- work ------------------------------------------------------------- */
-
-#work {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 1px;
-  background: var(--paper-40);
-}
-
 #stage {
+  height: 100%;
   overflow: auto;
   padding: var(--space-between-groups);
   background: var(--paper-0);
@@ -132,47 +49,3 @@ html, body {
 #stage button:hover { background: var(--paper-20); }
 
 #stage span { font-size: 12px; line-height: 24px; }
-
-/* --- source ----------------------------------------------------------- */
-
-#source {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--paper-10);
-}
-
-#files {
-  flex: none;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding: 0 var(--space-unit);
-  border-bottom: 1px solid var(--paper-40);
-}
-
-#files button {
-  height: 18px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-50);
-  font: var(--weight-book) 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  cursor: pointer;
-}
-
-#files button:hover { color: var(--ink-100); }
-#files button[aria-selected="true"] { color: var(--ink-100); font-weight: var(--weight-med); }
-
-#code {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: var(--space-within-group) var(--space-unit);
-  overflow: auto;
-  color: var(--ink-70);
-  font: var(--weight-book) 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
-  tab-size: 2;
-}

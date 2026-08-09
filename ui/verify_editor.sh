@@ -11,7 +11,7 @@ PASS=1
 # The page's self-test opens the menu and clock documents, so a bundle built
 # without them throws on Resource.getString. Both builds below write the same
 # bin/canvas.js the canvas gate reads; the resource set is stated once.
-RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu"
+RES="--resource ds/tokens.json@tokens --resource kernel/tests/golden/counter.json@counter --resource kernel/corpus/clock.json@clock --resource kernel/corpus/menu.json@menu --resource bin/creations.json@creations"
 
 echo "--- golem seam: single write path ---"
 # The editor and the golem share one mutation path: Ops.applyOp. Every

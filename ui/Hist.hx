@@ -31,6 +31,14 @@ import kernel.ops.Ops;
 class Doc {
   // --- the seam between the runtime and the ledger -------------------------
 
+  public static function state(h: Hist, v: String): JsonValue {
+    return Ledger.state(h.genesis, h.versions, h.ops, v).state;
+  }
+
+  public static function apply(state: JsonValue, op: Op): JsonValue {
+    return Ops.applyOp(state, op);
+  }
+
   // What the ledger stores: the document and its cell values. Slots are
   // derived by the pulse, so recording them would be a second copy of a
   // computed thing. The document is held as its canonical bytes rather than

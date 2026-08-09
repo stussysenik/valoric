@@ -675,6 +675,32 @@ else
 fi
 echo
 
+# run/ is a gate, not a product: the picker, the files row and the source pane
+# are deleted and the page holds the stage and nothing else (swap-one). The
+# four ids the spec scenario names are the register of the deletion — one grep
+# against the file, so a control that grows back fails here rather than on
+# someone's screen. The stage id itself stands, because the page still mounts:
+# that half of the claim is main.js, which drives every document through every
+# mountable frame and reports a mount that draws no row.
+echo "--- run/ is a stage ---"
+RUN=run/index.html
+if [ ! -f "$RUN" ]; then
+  echo "FAIL: run/index.html is gone — the mount gate itself was deleted"
+  PASS=0
+elif grep -qE 'id="(docs|picker|files|code)"' "$RUN"; then
+  echo "FAIL: run/index.html still holds one of the four ids swap-one deletes"
+  PASS=0
+elif ! grep -q 'id="stage"' "$RUN"; then
+  echo "FAIL: run/index.html holds no stage"
+  PASS=0
+elif grep -q 'id="count"\|id="source"\|id="work"\|id="bar"\|id="shell"' "$RUN"; then
+  echo "FAIL: run/index.html holds chrome beyond the stage"
+  PASS=0
+else
+  echo "PASS: run/ is a stage — none of docs/picker/files/code, the stage stands"
+fi
+echo
+
 echo "=== NOT PROVEN gates ==="
 echo "NOT PROVEN: the emitted app runs in a browser — the toolchain to do so is not"
 echo "            in the tree and admitting one is a decision, not a commit (Q-emit-1)."
