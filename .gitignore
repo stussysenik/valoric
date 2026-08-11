@@ -8,6 +8,9 @@ node_modules/
 bin/
 run/dist/
 
+# Lean4 lake build cache — regenerate with `lake build`
+.lake/
+
 # nohup's duplicate of tasks/night.out; the runner's own log is tracked
 tasks/night.nohup.out
 
