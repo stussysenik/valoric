@@ -1,0 +1,6 @@
+import {
+  "valoric/core/ir",
+  "valoric/core/emit",
+}
+
+pkgtype(kind: "executable")

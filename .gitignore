@@ -22,3 +22,4 @@ reference/*/
 # secrets — never tracked; copy .env.local between machines by hand
 .env
 .env.*
+moonbit/_build/
