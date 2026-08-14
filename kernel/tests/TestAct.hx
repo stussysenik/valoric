@@ -16,6 +16,7 @@ class TestAct {
   static function ok(s: Stepped, what: String): Rt {
     return switch s {
       case SOk(rt): rt;
+      case SCheckout(_): { assert(false, '$what: unexpected checkout'); Eval.init(Fix.counter()); }
       case SRefusal(r): { assert(false, '$what: refused with ${r.render()}'); Eval.init(Fix.counter()); }
     }
   }

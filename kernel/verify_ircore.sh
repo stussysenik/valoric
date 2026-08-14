@@ -48,6 +48,7 @@ run_test "eval"          "tests.TestEval"
 run_test "interactions"  "tests.TestAct"
 run_test "todos"         "tests.TestTodos"
 run_test "site"          "tests.TestSite"
+run_test "runtime"       "tests.TestRuntime"
 
 # The runtime page (D86) is a property of the build, not of the document: the
 # same test runs again with the evaluator embedded, so both the static refusal
