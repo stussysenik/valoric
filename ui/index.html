@@ -34,6 +34,8 @@
   .top.design { height: var(--wb-page-design-toolbar); }
   .top.logic { height: var(--wb-page-logic-toolbar); }
   .top.motion { height: var(--wb-page-motion-toolbar); }
+  .top.document { height: var(--wb-page-design-toolbar); }
+  .top.chat { height: var(--wb-page-design-toolbar); }
   .live {
     width: var(--space-within-group);
     height: var(--space-within-group);
@@ -475,6 +477,165 @@
      region carries both, and only the refusal takes the refusal colour. */
   #note.gol { color: var(--semantic-text-muted); display: flex; align-items: center; gap: var(--space-inline); }
   :focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+
+  /* Chat Panel */
+  .chat-history {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-within-group);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-within-group);
+  }
+  .chat-bubble {
+    max-width: 85%;
+    padding: var(--space-inline) var(--space-within-group);
+    border-radius: var(--radius-m);
+    font: var(--type-_1);
+    line-height: 1.4;
+    word-wrap: break-word;
+  }
+  .chat-bubble.user {
+    align-self: flex-end;
+    background: var(--semantic-grammar);
+    color: var(--semantic-surface-raised);
+    border-bottom-right-radius: var(--radius-s);
+  }
+  .chat-bubble.ai {
+    align-self: flex-start;
+    background: var(--semantic-surface-raised);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-bottom-left-radius: var(--radius-s);
+  }
+  .chat-loading {
+    align-self: flex-start;
+    padding: var(--space-inline) var(--space-within-group);
+    color: var(--semantic-text-muted);
+    font: var(--type-_1);
+  }
+  .chat-input-area {
+    flex: none;
+    display: flex;
+    gap: var(--space-inline);
+    padding: var(--space-within-group);
+    border-top: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  .chat-input {
+    flex: 1;
+    height: var(--wb-ctl);
+    padding: 0 var(--space-within-group);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    background: var(--semantic-surface-raised);
+    color: var(--semantic-text-primary);
+    font: var(--type-_1);
+  }
+  .chat-input:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .chat-send {
+    height: var(--wb-ctl);
+    padding: 0 var(--space-group-pad);
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    background: var(--semantic-grammar);
+    color: var(--semantic-surface-raised);
+    font: var(--type-_1);
+    cursor: default;
+  }
+  .chat-send:hover { opacity: 0.9; }
+  .chat-send:active { opacity: 0.8; }
+
+  /* Chat scope selector */
+  .chat-scope {
+    display: flex;
+    gap: var(--space-inline);
+    padding: var(--space-within-group);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  .chat-scope-btn {
+    padding: 2px 8px;
+    border: var(--hairline-w) solid var(--semantic-hairline);
+    border-radius: var(--radius-m);
+    background: var(--semantic-surface-raised);
+    color: var(--semantic-text-secondary);
+    font: var(--type-_2);
+    cursor: default;
+  }
+  .chat-scope-btn.active {
+    background: var(--semantic-grammar-soft);
+    color: var(--semantic-grammar);
+    border-color: var(--semantic-grammar);
+  }
+
+  /* Chat length control */
+  .chat-length {
+    display: flex;
+    align-items: center;
+    gap: var(--space-inline);
+    padding: var(--space-within-group);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+  }
+  .chat-length-label {
+    font: var(--type-_2);
+    color: var(--semantic-text-secondary);
+    min-width: 56px;
+  }
+  .chat-length-slider {
+    flex: 1;
+  }
+  .chat-length-value {
+    font: var(--type-_2);
+    color: var(--semantic-text-muted);
+    min-width: 20px;
+    text-align: right;
+  }
+
+  /* Generation process indicator */
+  .gen-process {
+    padding: var(--space-within-group);
+    border-bottom: var(--hairline-w) solid var(--semantic-hairline);
+    background: var(--semantic-surface-raised);
+  }
+  .gen-process-title {
+    font: var(--type-_2);
+    color: var(--semantic-text-secondary);
+    margin-bottom: var(--space-inline);
+  }
+  .gen-process-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .gen-process-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: var(--type-_2);
+  }
+  .gen-process-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .gen-process-dot.done { background: var(--alive); }
+  .gen-process-dot.running { background: var(--golem); }
+  .gen-process-dot.pending { background: var(--semantic-hairline); }
+  .gen-process-label { color: var(--semantic-text-secondary); }
+  .gen-process-detail {
+    font: var(--type-_2);
+    color: var(--semantic-text-muted);
+    margin-left: auto;
+  }
+
+  /* Document Tree */
+  .node .v { color: var(--semantic-text-muted); margin-left: var(--space-inline); }
+
+  /* Wireframe mode - handled by canvas, no extra CSS needed */
 </style>
 
 <div id="wb"></div>

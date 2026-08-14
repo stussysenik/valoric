@@ -62,7 +62,7 @@ class Project {
   // with live slot values, not a still picture of its source. Rt is a value,
   // so the fold stays pure and golden-testable.
   public static function project(rt: Rt, sel: Null<NodeId>, vw: Int, vh: Int,
-      m: Measure): {frame: Frame, hits: Array<Hit>} {
+      m: Measure, wireframe: Bool): {frame: Frame, hits: Array<Hit>} {
     var pad = Tok.space(Sections);
     var inner = Tok.space(GroupPad);
     var root = lay(rt, rt.app.root, pad + inner, pad + inner, m);
@@ -72,7 +72,7 @@ class Project {
     dots(cmds, vw, vh);
     cmds.push(DRect(pad, pad, root.w + inner * 2, root.h + inner * 2,
       CRaised, CHair, RL));
-    paint(rt, cmds, root, sel);
+    paint(rt, cmds, root, sel, wireframe);
 
     var hits: Array<Hit> = [];
     collect(root, hits);
@@ -108,7 +108,7 @@ class Project {
       if (n != null) {
         cmds.push(DAlpha(true));
         var l = lay(rt, n, drag.px, drag.py, m);
-        paint(rt, cmds, l, null);
+        paint(rt, cmds, l, null, false);
         cmds.push(DAlpha(false));
       }
     }
@@ -210,11 +210,15 @@ class Project {
     for (w in f.wires) {
       var y1 = pad + w.v * pitch + mid;
       var y2 = pad + w.p * pitch + mid;
-      cmds.push(DLine(vx + vwid, y1, px, y2, CHair));
+      var x1 = vx + vwid;
+      var x2 = px;
+      // Cubic bezier for a smooth S-curve between nodes.
+      var cxOffset = Std.int((x2 - x1) * 0.4);
+      cmds.push(DCubic(x1, y1, x1 + cxOffset, y1, x2 - cxOffset, y2, x2, y2, CHair));
       // the end that receives carries the mark, so direction is read from the
       // geometry rather than from a second colour
       var d = Tok.space(Micro) * 2;
-      var ex = w.into ? px : vx + vwid;
+      var ex = w.into ? x2 : x1;
       var ey = w.into ? y2 : y1;
       cmds.push(DRect(ex - Std.int(d / 2), ey - Std.int(d / 2), d, d, CTextDim, null, RFull));
     }
@@ -557,7 +561,7 @@ class Project {
   // amateur look. Containers (a stack with children, a grid, a list, a screen)
   // are invisible and lay out their children; the selection ring is the only
   // time their bounds show — exactly as a frame behaves in the D15 tools.
-  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>): Void {
+  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>, wireframe: Bool): Void {
     switch l.n.k {
       case NStack(_, _, kids):
         if (kids.length == 0) {
@@ -565,46 +569,81 @@ class Project {
           // what the rect/ellipse/frame tools produce (the IR has no shape kinds
           // yet — an empty container IS the shape), so a drag on the canvas
           // yields a box you can see, not an invisible layout holder.
-          cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
+          if (wireframe)
+            cmds.push(DRect(l.x, l.y, l.w, l.h, null, CHair, RM));
+          else
+            cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
         } else {
           // A layout container is invisible; its children are the surface.
-          for (k in l.kids) paint(rt, cmds, k, sel);
+          for (k in l.kids) paint(rt, cmds, k, sel, wireframe);
         }
 
       case NText(_):
-        cmds.push(DText(l.x, base(l.y, TrBody), textOf(rt, l.n), TrBody, CText));
+        if (wireframe) {
+          // Wireframe: a line representing text, with a "txt" mark.
+          cmds.push(DRect(l.x, l.y, l.w, l.h, null, CHair, RM));
+          cmds.push(DText(l.x + 2, l.y + l.h - 2, "txt", TrBody, CTextDim));
+        } else {
+          cmds.push(DText(l.x, base(l.y, TrBody), textOf(rt, l.n), TrBody, CText));
+        }
 
       case NButton(_, _):
-        // A real button: filled accent, white label. The accent's only job on
-        // the surface is to mark what is actionable (the 10 in 60/30/10).
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CGrammar, null, RM));
-        cmds.push(DText(l.x + Tok.space(GroupPad),
-          base(l.y + Tok.space(Within), TrLabel), textOf(rt, l.n), TrLabel, CRaised));
+        if (wireframe) {
+          // Wireframe: outline only, no fill.
+          cmds.push(DRect(l.x, l.y, l.w, l.h, null, CHair, RM));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrLabel), textOf(rt, l.n), TrLabel, CTextDim));
+        } else {
+          // A real button: filled accent, white label. The accent's only job on
+          // the surface is to mark what is actionable (the 10 in 60/30/10).
+          cmds.push(DRect(l.x, l.y, l.w, l.h, CGrammar, null, RM));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrLabel), textOf(rt, l.n), TrLabel, CRaised));
+        }
 
       case NInput(_, _):
-        // A real field: white box, hairline border, dim placeholder.
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RS));
-        cmds.push(DText(l.x + Tok.space(GroupPad),
-          base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        if (wireframe) {
+          // Wireframe: outline only.
+          cmds.push(DRect(l.x, l.y, l.w, l.h, null, CHair, RS));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        } else {
+          // A real field: white box, hairline border, dim placeholder.
+          cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RS));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        }
 
       case NCheckout(_, _):
         // A checkbox: a bordered square with the label to its right.
         var s = Tok.line(TrLabel);   // square side == one label line tall
         var gap = Tok.space(Inline);
-        cmds.push(DRect(l.x, l.y + Tok.space(Within), s, s, CRaised, CHair, RS));
-        cmds.push(DText(l.x + s + gap, base(l.y + Tok.space(Within), TrLabel),
-          textOf(rt, l.n), TrLabel, CText));
+        if (wireframe) {
+          cmds.push(DRect(l.x, l.y + Tok.space(Within), s, s, null, CHair, RS));
+          cmds.push(DText(l.x + s + gap, base(l.y + Tok.space(Within), TrLabel),
+            textOf(rt, l.n), TrLabel, CTextDim));
+        } else {
+          cmds.push(DRect(l.x, l.y + Tok.space(Within), s, s, CRaised, CHair, RS));
+          cmds.push(DText(l.x + s + gap, base(l.y + Tok.space(Within), TrLabel),
+            textOf(rt, l.n), TrLabel, CText));
+        }
 
       case NImg(_, _):
         // An image placeholder: a framed box with the alt text. No raster
         // reaches the stage — the document holds the description, not pixels.
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
-        cmds.push(DText(l.x + Tok.space(GroupPad),
-          base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        if (wireframe) {
+          cmds.push(DRect(l.x, l.y, l.w, l.h, null, CHair, RM));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrBody), "img", TrBody, CTextDim));
+        } else {
+          cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
+          cmds.push(DText(l.x + Tok.space(GroupPad),
+            base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        }
 
       case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
         // Containers: invisible, children are the surface.
-        for (k in l.kids) paint(rt, cmds, k, sel);
+        for (k in l.kids) paint(rt, cmds, k, sel, wireframe);
     }
     if (isSel(l, sel)) {
       // ring last: selection is the topmost thing on the stage

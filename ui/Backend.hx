@@ -37,6 +37,7 @@ enum DrawCmd {
         fill: Null<ColorRole>, stroke: Null<ColorRole>, radius: RadiusRole);
   DText(x: Int, y: Int, text: String, role: TypeRole, color: ColorRole);
   DLine(x1: Int, y1: Int, x2: Int, y2: Int, color: ColorRole);
+  DCubic(x1: Int, y1: Int, cx1: Int, cy1: Int, cx2: Int, cy2: Int, x2: Int, y2: Int, color: ColorRole);
   DAlpha(half: Bool);
 }
 
@@ -83,6 +84,17 @@ enum DrawCmd {
         m.set("c", new JsonString("line"));
         m.set("x1", new JsonInt(x1));
         m.set("y1", new JsonInt(y1));
+        m.set("x2", new JsonInt(x2));
+        m.set("y2", new JsonInt(y2));
+        m.set("stroke", new JsonString(Tok.colorName(color)));
+      case DCubic(x1, y1, cx1, cy1, cx2, cy2, x2, y2, color):
+        m.set("c", new JsonString("cubic"));
+        m.set("x1", new JsonInt(x1));
+        m.set("y1", new JsonInt(y1));
+        m.set("cx1", new JsonInt(cx1));
+        m.set("cy1", new JsonInt(cy1));
+        m.set("cx2", new JsonInt(cx2));
+        m.set("cy2", new JsonInt(cy2));
         m.set("x2", new JsonInt(x2));
         m.set("y2", new JsonInt(y2));
         m.set("stroke", new JsonString(Tok.colorName(color)));
@@ -169,6 +181,13 @@ enum BackendKind { BkCanvas2d; }
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
+        ctx.strokeStyle = Tok.color(color);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      case DCubic(x1, y1, cx1, cy1, cx2, cy2, x2, y2, color):
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.bezierCurveTo(cx1, cy1, cx2, cy2, x2, y2);
         ctx.strokeStyle = Tok.color(color);
         ctx.lineWidth = 1;
         ctx.stroke();

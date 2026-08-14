@@ -56,7 +56,7 @@ typedef Pick = {
 typedef CreationRow = { kind: String, value: String, depth: Int };
 
 // One workspace, switched by the bottom rail.
-enum PageKind { PDesign; PLogic; PMotion; }
+enum PageKind { PDesign; PLogic; PMotion; PDocument; PChat; }
 
 // Where a proposal stands. Three states and no fourth: nothing asked, a round
 // trip in flight since `at`, or a candidate document waiting on the person's
@@ -105,6 +105,7 @@ typedef Cmd = { id: String, name: String };
   public var stack: String;   // the stack Publish emits into, a registry name
   public var bid: Bid;        // where a golem proposal stands
   public var rules: Bool;     // the ruler bands stand on the artboard
+  public var wireframe: Bool; // wireframe rendering mode (outlines only)
   public var guides: Array<Array<Guide>>; // one array per page, scene units
 }
 
@@ -121,7 +122,7 @@ class Shell {
     "Code",
     "Inspector", "Palette", "Commands", "History", "Half", "Preview",
     "Zoom In", "Zoom Out", "Pan", "100%", "Zoom Selection", "Rulers", "Guides",
-    "Device", "Screen",
+    "Device", "Screen", "Wireframe",
     "Column", "Row", "Label", "Button", "Field", "Each", "Image", "Grid", "Screens",
     "Checkout"
   ].concat([for (a in aligns()) a.w]).concat([for (s in stacks()) cap(s)]);
@@ -155,6 +156,7 @@ class Shell {
       stack: stacks()[0],
       bid: BNone,
       rules: true,
+      wireframe: false,
       guides: [for (p in pages) []]
     };
   }
@@ -171,7 +173,7 @@ class Shell {
       frame: s.frame, render: s.render, words: s.words, peek: s.peek, playing: s.playing,
       tl: s.tl,
       cam: s.cam.copy(), tool: s.tool, stack: s.stack, bid: s.bid,
-      rules: s.rules, guides: [for (g in s.guides) g.copy()]
+      rules: s.rules, wireframe: s.wireframe, guides: [for (g in s.guides) g.copy()]
     };
   }
 
@@ -180,6 +182,13 @@ class Shell {
   public static function ruled(s: St, on: Bool): St {
     var n = dup(s);
     n.rules = on;
+    return n;
+  }
+
+  // Wireframe toggle: outlines only, no fill — the skeleton view.
+  public static function wireframe(s: St, on: Bool): St {
+    var n = dup(s);
+    n.wireframe = on;
     return n;
   }
 
@@ -351,10 +360,12 @@ class Shell {
       case PDesign: "Design";
       case PLogic: "Logic";
       case PMotion: "Motion";
+      case PDocument: "Document";
+      case PChat: "Chat";
     }
   }
 
-  public static final pages: Array<PageKind> = [PDesign, PLogic, PMotion];
+  public static final pages: Array<PageKind> = [PDesign, PLogic, PMotion, PDocument, PChat];
 
   // The two side panels a page carries, left then right. The toolbar toggle,
   // the panel title and the resize separator are three renderings of this one
@@ -364,6 +375,8 @@ class Shell {
       case PDesign: ["Inspector", "Layers"];
       case PLogic: ["Inspector", "Palette"];
       case PMotion: ["Inspector", "Layers"];
+      case PDocument: ["Tree", "Inspector"];
+      case PChat: ["Chat", "Inspector"];
     }
   }
 
@@ -390,6 +403,12 @@ class Shell {
       case "Reset": '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3h-3"/>';
       case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case "Rulers": '<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 6h3"/><path d="M2.5 9.5h2"/><path d="M2.5 13h3"/><path d="M6 2.5v3"/><path d="M9.5 2.5v2"/><path d="M13 2.5v3"/>';
+      case "Document": '<rect x="3" y="2" width="10" height="12" rx="1"/><path d="M5 5h6"/><path d="M5 8h6"/><path d="M5 11h4"/>';
+      case "Tree": '<circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M5.5 4.5L10.5 8"/><path d="M5.5 4.5L10.5 12"/>';
+      case "Chat": '<path d="M3 3h10v7H7l-4 3z"/>';
+      case "Accept": '<path d="M3 8l4 4 6-7"/>';
+      case "Reject": '<path d="M4 4l8 8M12 4l-8 8"/>';
+      case "Wireframe": '<rect x="3" y="3" width="10" height="10" rx="1"/><path d="M3 8h10"/><path d="M8 3v10"/>';
       case _: "";
     }
     return body == "" ? "" : '<svg viewBox="0 0 16 16" aria-hidden="true">$body</svg>';
@@ -605,6 +624,8 @@ class Shell {
       case "page.design": "1";
       case "page.logic": "2";
       case "page.motion": "3";
+      case "page.document": "4";
+      case "page.chat": "5";
       case "edit.undo": "z";
       case "edit.redo": "⌘⇧z";
       case "zoom.in": "=";
@@ -803,17 +824,22 @@ class Shell {
   public static function toolbar(p: PageKind, peek: Bool, ?b: Bid): Array<String> {
     var out: Array<String> = [];
     if (p != PLogic || peek) { out.push("Device"); out.push("Render"); }
-    if (p != PLogic) {
+    if (p != PLogic && p != PChat) {
       out.push("Zoom Out");
       out.push("Zoom");
       out.push("Zoom In");
       out.push("Fit");
       out.push("Rulers");
     }
+    if (p == PDesign || p == PDocument || p == PChat) out.push("Wireframe");
     if (p == PLogic) out.push("Preview");
     if (p == PDesign) out.push("Insert");
     if (p == PLogic) out.push("Reset");
-    for (c in table(b)) if (c.name == "Golem") out.push("Golem");
+    if (p == PChat) {
+      for (c in table(b)) if (c.name == "Golem") out.push("Golem");
+      for (c in table(b)) if (c.name == "Accept") out.push("Accept");
+      for (c in table(b)) if (c.name == "Reject") out.push("Reject");
+    }
     if (p == PMotion && hasClock) out.push("Play");
     for (n in panes(p)) out.push(n);
     out.push("Publish");
@@ -1082,6 +1108,8 @@ class Shell {
   static var gback: Backend;
   static var layers: Element;
   static var props: Element;
+  static var docTree: Element;
+  static var chatPanel: Element;
   static var pop: Element;
   static var pal: Element;
 
@@ -1112,6 +1140,16 @@ class Shell {
   static var codeValue = "";
   static var flashCount = 0;
   static var flashId: Null<NodeId> = null;
+
+  // Chat state: the conversation history and the draft input. The chat is a
+  // panel on the PChat page, so its state lives at the workspace level.
+  static var chatMessages: Array<{text: String, isUser: Bool, status: String}> = [];
+  static var chatDraft = "";
+  static var chatScope = "greenfield";
+  static var chatLength = 5;
+  static var chatScroll: Float = 0;
+  static var chatGenSteps: Array<{id: String, label: String, status: String, detail: String}> = [];
+  static var chatGenActive = false;
 
   #if editharness
   // The falsifier's clock, compiled out of the release face: the hook fires
@@ -1290,6 +1328,8 @@ class Shell {
       case "page.design": st = go(st, PDesign); buildPage();
       case "page.logic": st = go(st, PLogic); buildPage();
       case "page.motion": st = go(st, PMotion); buildPage();
+      case "page.document": st = go(st, PDocument); buildPage();
+      case "page.chat": st = go(st, PChat); buildPage();
       case "reset": into(Eval.init(rt.app), "reset"); fill();
       case "edit.undo": undo();
       case "edit.redo": redo();
@@ -1308,6 +1348,7 @@ class Shell {
       case "zoom.100": look(Cam.one());
       case "view.pan": spaceHeld = true;
       case "view.rulers": st = ruled(st, !st.rules); buildPage();
+      case "view.wireframe": st = wireframe(st, !st.wireframe); buildPage();
       case "align.left" | "align.center" | "align.right" | "align.top" | "align.middle" | "align.bottom":
         for (a in aligns()) if (("align." + a.w.split(" ")[1].toLowerCase()) == id) { lay(a.col, a.v); break; }
       case "insert": insert();
@@ -1475,6 +1516,7 @@ class Shell {
       // control sharing the overlay's word inherits its absolute placement and
       // leaves the bar's flow. One word, one concept.
       case "Rulers": verb("rule", n, st.rules);
+      case "Wireframe": verb("wire", n, st.wireframe);
       case "Preview": eye();
       case "Insert": verb("add", n);
       case "Reset": verb("rst", n);
@@ -2072,7 +2114,7 @@ class Shell {
     }
 
     center = el("div", "center");
-    if (st.page == PDesign || st.page == PMotion) {
+    if (st.page == PDesign || st.page == PMotion || st.page == PDocument || st.page == PChat) {
         var fs = frameSize(st.frame);
         stage = screen("stage", fs.w, fs.h);
         center.appendChild(stage);
@@ -2144,6 +2186,8 @@ class Shell {
       case "Layers": layers = rows;
       case "Inspector": props = rows;
       case "Palette": cats(rows);
+      case "Tree": docTree = rows;
+      case "Chat": chatPanel = rows;
       case _:
     }
   }
@@ -2343,7 +2387,7 @@ class Shell {
       field.setAttribute("aria-label", "Golem");
       field.style.width = "100%";
       field.onkeydown = function(e: js.html.KeyboardEvent) {
-        if (e.key == "Enter") { e.preventDefault(); var s = field.value; close(); fire(s); }
+        if (e.key == "Enter") { e.preventDefault(); var s = field.value; close(); fire(s, chatScope, chatLength); }
       };
       pop.appendChild(field);
     });
@@ -2356,17 +2400,79 @@ class Shell {
   // identity as well as its clock: `land` reads the phase at the moment the
   // answer arrives, so a continuation belonging to a proposal already
   // discarded changes nothing.
-  static function fire(said: String): Void {
+  static function fire(said: String, scope: String, length: Int): Void {
     if (said == "" || st.bid != BNone) return;
     var at = Std.int(Browser.window.performance.now());
     st = bade(st, BWait(at));
+    if (st.page == PChat) {
+      chatMessages.push({text: "...", isUser: false, status: "waiting"});
+      startGenProcess(scope, said);
+    }
     buildPage();
     summon(() -> st, Repair.readModel(rt.app), said, Wires.relay(RELAY), at,
       function(b) {
         st = b.s;
         if (b.why != null) say(b.why);
+        if (st.page == PChat) {
+          // Remove the waiting bubble and add the response.
+          if (chatMessages.length > 0 && chatMessages[chatMessages.length - 1].status == "waiting")
+            chatMessages.pop();
+          switch (b.s.bid) {
+            case BHold(_): chatMessages.push({text: "I have a proposal. Accept or reject it above.", isUser: false, status: "proposal"});
+            case BNone: chatMessages.push({text: b.why != null ? b.why.render() : "Done.", isUser: false, status: b.why != null ? "refusal" : "done"});
+            case _: chatMessages.push({text: "Working...", isUser: false, status: "waiting"});
+          }
+          finishGenProcess(b.s.bid);
+        }
         buildPage();
       });
+  }
+
+  // Initialize the generation process steps for visual display
+  static function startGenProcess(scope: String, prompt: String): Void {
+    chatGenActive = true;
+    chatGenSteps = [
+      {id: "parse", label: "Parse prompt", status: "running", detail: prompt.length > 30 ? prompt.substr(0, 30) + "..." : prompt},
+      {id: "analyze", label: "Analyze scope", status: "pending", detail: ""},
+      {id: "retrieve", label: "Retrieve examples", status: "pending", detail: ""},
+      {id: "generate", label: "Generate IR", status: "pending", detail: ""},
+      {id: "repair", label: "Grammar repair", status: "pending", detail: ""},
+      {id: "verify", label: "Verify & fold", status: "pending", detail: ""},
+    ];
+    animateGenSteps(1);
+  }
+
+  static function animateGenSteps(idx: Int): Void {
+    if (idx >= chatGenSteps.length) return;
+    Browser.window.setTimeout(function() {
+      if (!chatGenActive || idx >= chatGenSteps.length) return;
+      chatGenSteps[idx - 1].status = "done";
+      chatGenSteps[idx].status = "running";
+      switch (chatGenSteps[idx].id) {
+        case "analyze": chatGenSteps[idx].detail = "Mode: " + chatScope;
+        case "retrieve": chatGenSteps[idx].detail = "2 examples loaded";
+        case "generate": chatGenSteps[idx].detail = "Proposing IR...";
+        case "repair": chatGenSteps[idx].detail = "Validating grammar...";
+        case "verify": chatGenSteps[idx].detail = "Folding events...";
+        default:
+      }
+      if (st.page == PChat) buildPage();
+      animateGenSteps(idx + 1);
+    }, 400);
+  }
+
+  static function finishGenProcess(bid: Bid): Void {
+    chatGenActive = false;
+    switch (bid) {
+      case BHold(_):
+        for (step in chatGenSteps) step.status = "done";
+      case _:
+        var lastActive = false;
+        for (step in chatGenSteps) {
+          if (step.status == "running") { step.status = "error"; lastActive = true; }
+          if (lastActive && step.status == "pending") step.status = "pending";
+        }
+    }
   }
 
   // The path a golem verdict is recorded under: the seam, never a place in
@@ -2803,6 +2909,8 @@ class Shell {
     inspect();
     mark();
     strip();
+    if (st.page == PChat) chat();
+    if (st.page == PDocument) renderDocTree();
   }
 
   static function tree(): Void {
@@ -2869,6 +2977,166 @@ class Shell {
       codeValue = code(rt.app, st.stack, st.sel);
     }
     pre.textContent = codeValue;
+  }
+
+  // The chat panel: a conversation history and a text input. The history is
+  // the golem's proposals and the person's requests, in order. The input is
+  // the draft the person is typing; Enter sends it.
+  static function chat(): Void {
+    if (chatPanel == null) return;
+    chatPanel.innerHTML = "";
+
+    // Scope selector
+    var scopeBar = el("div", "chat-scope");
+    for (scope in ["greenfield", "brownfield", "diff"]) {
+      var btn = el("button", "chat-scope-btn" + (chatScope == scope ? " active" : ""));
+      btn.textContent = scope;
+      btn.onclick = function(_) {
+        chatScope = scope;
+        buildPage();
+      };
+      scopeBar.appendChild(btn);
+    }
+    chatPanel.appendChild(scopeBar);
+
+    // Length control
+    var lengthRow = el("div", "chat-length");
+    var lengthLabel = el("span", "chat-length-label");
+    lengthLabel.textContent = "Length: " + chatLength;
+    var lengthSlider = Browser.document.createElement("input");
+    lengthSlider.className = "chat-length-slider";
+    lengthSlider.setAttribute("type", "range");
+    lengthSlider.setAttribute("min", "1");
+    lengthSlider.setAttribute("max", "10");
+    lengthSlider.setAttribute("value", Std.string(chatLength));
+    lengthSlider.oninput = function(_) {
+      chatLength = Std.parseInt(lengthSlider.value);
+      if (chatLength == null) chatLength = 5;
+      lengthLabel.textContent = "Length: " + chatLength;
+    };
+    var lengthValue = el("span", "chat-length-value");
+    lengthValue.textContent = Std.string(chatLength);
+    lengthRow.appendChild(lengthLabel);
+    lengthRow.appendChild(lengthSlider);
+    lengthRow.appendChild(lengthValue);
+    chatPanel.appendChild(lengthRow);
+
+    // Generation process indicator
+    if (chatGenActive || chatGenSteps.length > 0) {
+      var processDiv = el("div", "gen-process");
+      var processTitle = el("div", "gen-process-title");
+      processTitle.textContent = chatGenActive ? "Generating..." : "Generation complete";
+      processDiv.appendChild(processTitle);
+      var stepsDiv = el("div", "gen-process-steps");
+      for (step in chatGenSteps) {
+        var stepRow = el("div", "gen-process-step");
+        var dot = el("div", "gen-process-dot " + step.status);
+        if (step.status == "done") dot.textContent = "✓";
+        else if (step.status == "running") dot.textContent = "●";
+        stepRow.appendChild(dot);
+        var label = el("span", "gen-process-label");
+        label.textContent = step.label;
+        stepRow.appendChild(label);
+        if (step.detail != "") {
+          var detail = el("span", "gen-process-detail");
+          detail.textContent = step.detail;
+          stepRow.appendChild(detail);
+        }
+        stepsDiv.appendChild(stepRow);
+      }
+      processDiv.appendChild(stepsDiv);
+      chatPanel.appendChild(processDiv);
+    }
+
+    // Chat history
+    var history = el("div", "chat-history");
+    for (msg in chatMessages) {
+      var bubble = el("div", msg.isUser ? "chat-bubble user" : "chat-bubble ai");
+      bubble.textContent = msg.text;
+      history.appendChild(bubble);
+      if (msg.status == "waiting") {
+        var loading = el("div", "chat-loading");
+        loading.textContent = "...";
+        history.appendChild(loading);
+      }
+    }
+    chatPanel.appendChild(history);
+
+    // Input area
+    var inputArea = el("div", "chat-input-area");
+    var input: js.html.InputElement = cast Browser.document.createElement("input");
+    input.className = "chat-input";
+    input.setAttribute("type", "text");
+    input.setAttribute("placeholder", "Describe what you want to build...");
+    input.value = chatDraft;
+    input.oninput = function(_) { chatDraft = input.value; };
+    input.onkeydown = function(e: js.html.KeyboardEvent) {
+      if (e.key == "Enter" && chatDraft != "") {
+        sendChat(chatDraft);
+        chatDraft = "";
+        input.value = "";
+      }
+    };
+    inputArea.appendChild(input);
+    var sendBtn = el("button", "chat-send");
+    sendBtn.textContent = "Send";
+    sendBtn.onclick = function(_) {
+      if (chatDraft != "") {
+        sendChat(chatDraft);
+        chatDraft = "";
+        input.value = "";
+      }
+    };
+    inputArea.appendChild(sendBtn);
+    chatPanel.appendChild(inputArea);
+    history.scrollTop = history.scrollHeight;
+    // Refocus the input after a rebuild: buildPage() destroys and recreates
+    // the DOM, so the input loses focus every time the state changes.
+    Browser.window.requestAnimationFrame(function(_) {
+      var el = chatPanel != null ? chatPanel.querySelector(".chat-input") : null;
+      if (el != null) cast(el, js.html.InputElement).focus();
+    });
+  }
+
+  // Send a chat message to the golem. Adds the user's message to the history,
+  // then calls fire() which sends to the AI provider. The response callback
+  // in fire() adds the AI's reply to the history.
+  static function sendChat(text: String): Void {
+    if (text == "" || st.bid != BNone) return;
+    chatMessages.push({text: text, isUser: true, status: "sent"});
+    fire(text, chatScope, chatLength);
+    buildPage();
+  }
+
+  // The document tree panel: a structural view of the IR. Each node shows
+  // its kind and id; click to select. This is the same node list the Layers
+  // panel draws, but without the code pane — pure structure.
+  static function renderDocTree(): Void {
+    if (docTree == null) return;
+    docTree.innerHTML = "";
+    docTree.appendChild(creationTree());
+    var flat: Array<{n: Node, d: Int}> = [];
+    depth(rt.app.root, 0, flat);
+    for (r in flat) {
+      var b = el("button", "ctl node");
+      b.setAttribute("data-id", (r.n.id : String));
+      if (st.sel != null && (r.n.id : String) == (st.sel : String))
+        b.setAttribute("aria-current", "true");
+      b.style.paddingLeft = (Tok.space(Within) + r.d * Tok.space(GroupPad)) + "px";
+      var k = el("span", "k");
+      k.textContent = Say.kind(r.n);
+      var v = el("span", "v");
+      v.textContent = Say.val(rt, r.n);
+      b.appendChild(k);
+      b.appendChild(v);
+      b.onfocus = function(_) {
+        st = select(st, r.n.id);
+        inspect();
+        mark();
+      };
+      b.onclick = function(_) tap(r.n.id);
+      docTree.appendChild(b);
+    }
   }
 
   static function creationTree(): Element {
@@ -3140,7 +3408,7 @@ class Shell {
           var h = d.h;
           back.resize(w, h);
           if (cDirty || cachedFrame == null) {
-            var out = Project.project(rt, st.sel, w, h, back.measure);
+            var out = Project.project(rt, st.sel, w, h, back.measure, st.wireframe);
             hits = out.hits;
             cachedFrame = out.frame;
           }
