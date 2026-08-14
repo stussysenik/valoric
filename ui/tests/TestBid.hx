@@ -103,14 +103,14 @@ class TestBid {
     var bytes = Ser.serializeApp(doc());
     for (now in [Shell.start(), Shell.bade(Shell.start(), BWait(99)),
                  Shell.bade(Shell.start(), BHold(doc()))]) {
-      var back = Shell.land(now, 3, RApp(doc(), 0));
+      var back = Shell.landRepair(now, 3, RApp(doc(), 0));
       assert(back.s.bid == now.bid, "an off-phase answer leaves the phase alone");
       assert(back.why == null, "an off-phase answer speaks no refusal");
-      var no = Shell.land(now, 3, RTrail([({gate: G1Shape, path: "golem/cerebras/net", msg: "x"} : Refusal)]));
+      var no = Shell.landRepair(now, 3, RTrail([({gate: G1Shape, path: "golem/cerebras/net", msg: "x"} : Refusal)]));
       assert(no.s.bid == now.bid, "an off-phase fault leaves the phase alone");
       assert(no.why == null, "an off-phase fault speaks no refusal");
     }
-    var live = Shell.land(waiting(3), 3, RApp(doc(), 0));
+    var live = Shell.landRepair(waiting(3), 3, RApp(doc(), 0));
     assert(live.s.bid.match(BHold(_)), "the answer its own wait asked for does land");
   }
 

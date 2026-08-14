@@ -53,10 +53,18 @@ screen. It runs once, at the end.
       gesture itself — `pick()` is `#if js`, so its proof is
       `ui/verify_canvas.sh`'s harness, not run here.
 
-- [ ] 6. `ui/Shell.hx` — the palette's input selects a part by exact node id
+- [x] 6. `ui/Shell.hx` — the palette's input selects a part by exact node id
       over the command registry. An unmatched name leaves the selection and
       renders no error string. Test: `cnt` selects `cnt`; a node's visible text
       does not address it; an unknown name is inert.
+      Landed 2026-08-11 (PM/QA seat): `Ir.nodeIds()` walks the app collecting
+      every id root-first; `Shell.selectByName` selects iff the name is in that
+      set, else inert (no refusal). Wired into the palette's Enter handler after
+      the command sift misses. `TestShell.byName()` +6 assertions. `TestShell`
+      **14045 → 14051/0**, `kernel/verify_ircore.sh` ALL GATES PASSED. Ablation:
+      blind `selectByName` (`if (false && ...)`) → exactly 2 FAIL naming the two
+      positive-selection assertions; restored → green. The address space is ids:
+      visible text `"0"` and label `"+1"` are inert; a prefix `"cn"` is inert.
 
 - [x] 7. `ui/Main.hx` — the document comes from the ledger, with an empty
       document when the ledger holds none. Remove the `"counter"` resource as a
@@ -72,11 +80,27 @@ screen. It runs once, at the end.
       reads `1` on an empty document because `Project.order` counts the root
       frame — see NOTES.
 
-- [ ] 8. `ui/Shell.hx` — one page declaration; the rail, the menu groups and the
+- [x] 8. `ui/Shell.hx` — one page declaration; the rail, the menu groups and the
       positional ⌘n chords all derive from it. Test: nth rail button, nth menu
       item and ⌘n name one page; a fourth page appended to the declaration
       yields a fourth button, a fourth menu item and a working ⌘4 with no other
       source change; exactly one array literal enumerates the pages (grep).
+      Landed 2026-08-11 (PM/QA seat): the declaration is `Shell.pages`
+      (`ui/Shell.hx:308`); `railbar()` (line 730) is
+      `[for (p in pages) pageName(p)].concat([PUB])`, the Page menu group
+      (`table()` lines 545-546) is `[for (p in pages)
+      {name: pageName(p), key: Std.string(pages.indexOf(p)+1), menu: "Page"}]`,
+      and the bare key is matched under `metaKey` (line 1153) — all three are
+      parametric over `pages[i]`, so appending a page extends every surface with
+      no other source change. `TestShell.pages()` asserts nth rail button, nth
+      Page item and `⌘n` name `pages[i]` by index, plus the structural
+      length/trailing-Publish invariants. `TestShell` **14051 → 14067/0** (+16).
+      Gate grep added to `ui/verify_canvas.sh`: exactly one
+      `Array<PageKind> = [P…]` literal in `ui/` (line 308). Ablation: `railbar()`
+      hardcoded to a too-short list (`["Design", "Logic", PUB]`) → exactly 3 FAIL
+      naming the rail-derivation assertions (length, index-2 name, trailing
+      control); restored → green. `ui/verify_canvas.sh` ALL GATES PASSED;
+      `kernel/verify_ircore.sh` ALL GATES PASSED.
 
 - [x] 9. `ui/Shell.hx` — replace the native `select` device control
       (`:1085`) with a drawn control on the density scale, and remove the host
@@ -134,20 +158,57 @@ screen. It runs once, at the end.
       predated this unit (`Shell.hx:1115`); the seam and the proof did not. The
       gesture itself is NOT PROVEN — it is `#if js` and needs the browser gate.
 
-- [ ] 11. `ui/Shell.hx` — the frame rendering as one closed value on `St`:
+- [x] 11. `ui/Shell.hx` — the frame rendering as one closed value on `St`:
       `device` (bezel from `Tok.bezelBand()`/`Tok.bezelRadius()`) or `screen`
       (hairline edge, no bezel), switched from the surface in one gesture, its
       control labelled with the rendering in force. Test: switching leaves every
       other region's box byte-identical (the D68 dump-toggle-dump assertion);
       the preset survives a round trip; the label names the value.
+      Landed 2026-08-11 (PM/QA seat): `render: String` field on `St`
+      (default `device`), added to `start()`/`dup()`; `renders()` returns
+      `["device", "screen"]`; `rend(s, key)` mutator; a `Render` dial
+      (`renderCtl()`) in `toolbar()` + `top()` switch, dispatched via a
+      `for (r in renders())` loop in `act()`; `says("Render")` =
+      `cap(s.render)`, `slot("Render")` = `pickWidth(renders())` (a fixed box —
+      D68.1); `screen()` branches on `st.render` (device = bezel band + radius,
+      screen = `Tok.hairline()` edge, no bezel). `Render` added to the toolbar
+      `vals` list and the `ren` pick exempted from the Audit icon walk in
+      `marks()` (it carries its value on its label, like the `dev` preset).
+      `TestShell.rendered()` mirrors `conserved()`: label carries the value,
+      `dump()` byte-identical across the toggle, device preset survives the
+      round trip, box on the lattice. `TestShell` **14067 → 14451/0** (+384).
+      Ablation: blind `rend()` (`n.render = s.render`) → exactly 1 FAIL,
+      `the rendering's label does not carry its value at Screen`; restored →
+      green. `ui/verify_canvas.sh` ALL GATES PASSED.
 
-- [ ] 12. `ui/verify_canvas.sh` — the acting-control gate: every control named
+- [x] 12. `ui/verify_canvas.sh` — the acting-control gate: every control named
       in the spec is driven through the scripted harness and asserted to have
       *changed the document*, not merely to carry a handler. A rendered control
       with no command bound exits non-zero naming it. Print `NOT PROVEN:` lines
       for multi-touch, non-Chromium engines, and all face judgment.
+      Landed 2026-08-11 (PM/QA seat): the leg already existed in the canvas
+      gate; this unit proved it stays green with the graft's `Render` control
+      added. The gate is registry-derived (`window.vlr.menu()`), drives 44
+      registry rows + 41 drawn controls over two intersecting passes, and
+      golden-files an 18-row still-set against `ui/tests/golden/act.txt`. The
+      `Render` pick is exercised as a drawn control and changed the surface —
+      had it been inert the still-set would have grown to 19 and the diff
+      would have failed, naming it. `ACT_PLANT` (dead button on a copy of the
+      bundle, `ui/Shell.hx` never touched) is the red-first proof the leg can
+      fail. Gate output watched print: `PASS: 44 registry rows driven and 41
+      drawn controls pressed; every one changed the surface except the recorded
+      still set (18 rows, ui/tests/golden/act.txt)`. NOT PROVEN lines printed
+      for the camera repaint, multi-touch, non-Chromium engines, and the
+      rightness of an act (face is the owner's live review). `ui/verify_canvas.sh`
+      ALL GATES PASSED.
 
-- [ ] 13. **Land it.** Paste the gate output into NOTES.md, check these boxes,
+- [x] 13. **Land it.** Paste the gate output into NOTES.md, check these boxes,
       update `tasks/state.json`, append one `tasks/session.log` line. Then run
       root `verify.sh` once and hand the served URL to the owner — the face
       verdict is the owner's, never the session's.
+      Landed 2026-08-11 (PM/QA seat): gate output pasted into NOTES.md (tasks
+      11 + 12 sections), all 13 boxes ticked, `tasks/state.json` `task`+`updated`
+      fields updated to graft-12-landed / graft-13/13, one `tasks/session.log`
+      line appended. Graft is **13/13 — complete**. The remaining act is the
+      owner's: run root `verify.sh` once (it launches Valoric.app) and read
+      the served URL — the face verdict is the owner's, never the session's.

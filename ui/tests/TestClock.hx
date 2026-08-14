@@ -161,6 +161,7 @@ class TestClock {
     return switch Shell.advance(r, ms) {
       case SOk(next): next;
       case SRefusal(rf): throw 'the clock was refused: ${rf.render()}';
+      case SCheckout(_): r;
       case null: throw "the document under test names no clock";
     }
   }

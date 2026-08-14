@@ -79,7 +79,7 @@ class Emit {
     if ((n.id : String) == (id : String))
       return {k: n.k, id: n.id, style: n.style, role: n.role, row: row};
     return switch n.k {
-      case NText(_) | NImg(_, _) | NInput(_, _): null;
+      case NText(_) | NImg(_, _) | NInput(_, _) | NCheckout(_, _): null;
       case NStack(_, _, ks) | NGrid(_, _, ks) | NEach(_, ks) | NScreen(_, ks):
         var deeper = row || n.k.match(NEach(_, _));
         for (kid in ks) {
@@ -192,6 +192,8 @@ class Emit {
         var on = handlerName(id);
         handlers.push(t.handler(on, action(act, tys, t), row));
         t.button(id, label, bound.get(seat(id, SLabel)), on, row, st, role);
+      case NCheckout(label, list):
+        t.checkout(id, label, list, bound.get(seat(id, SLabel)), st, role);
     }
   }
 

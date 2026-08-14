@@ -40,6 +40,7 @@ class TestHist {
     return switch Eval.press(rt, "inc") {
       case SOk(next): next;
       case SRefusal(r): throw 'press refused: ${r.render()}';
+      case SCheckout(_): rt;
     }
   }
 
@@ -58,6 +59,7 @@ class TestHist {
     var back = switch Doc.restore(Eval.init(Golden.doc()), s) {
       case SOk(next): next;
       case SRefusal(r): throw 'restore refused: ${r.render()}';
+      case SCheckout(_): rt;
     };
     assert(count(back) == 2, "a restored runtime reads the value the ledger held");
     assert(bytes(Doc.snap(back)) == bytes(s), "snap(restore(s)) is s, byte for byte");
@@ -129,6 +131,7 @@ class TestHist {
     var side = switch Eval.pulse(rt, [{cell: "count", val: VInt(9)}]) {
       case SOk(next): next;
       case SRefusal(r): throw r.render();
+      case SCheckout(_): rt;
     };
     var f = Doc.step(u, side, "set");
     assert(f.versions.length == 3, "the forked step is a third version, not a rewrite");
@@ -145,6 +148,7 @@ class TestHist {
     var same = switch Eval.pulse(rt, [{cell: "count", val: VInt(0)}]) {
       case SOk(next): next;
       case SRefusal(r): throw r.render();
+      case SCheckout(_): rt;
     };
     h = Doc.step(h, same, "set");
     assert(h.versions.length == 0, "a step that changes no value writes no version");
@@ -160,6 +164,7 @@ class TestHist {
     var out = switch Doc.restore(rt, new JsonObject(root)) {
       case SOk(_): false;
       case SRefusal(_): true;
+      case SCheckout(_): false;
     };
     assert(out, "a value the cell's type cannot take is refused, not coerced");
     assert(Doc.ofJ(TInt, JsonValue.stringV("7")) == null, "text is not a number");
@@ -173,6 +178,7 @@ class TestHist {
     return switch Doc.restore(base, h.cur) {
       case SOk(next): count(next);
       case SRefusal(r): throw 'restore refused: ${r.render()}';
+      case SCheckout(_): count(base);
     };
   }
 

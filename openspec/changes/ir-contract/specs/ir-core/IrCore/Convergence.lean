@@ -72,6 +72,54 @@ theorem fold_swap (s : App) (es : List ActionData) (e1 e2 : ActionData)
   simp [fold_append]
   exact h (fold s es)
 
+/-- Folding `e` then a list `es` equals folding `es` then `[e]`, when `e`
+commutes with every event in `es`. This is the single bubble step that
+drives the permutation proof: it moves one event past a list of commuting
+neighbors. Proven by induction on `es`; the key step uses `Commute e e2` to
+swap `e` leftward past `e2`, then the IH to move it past the rest. -/
+theorem fold_commute_past (s : App) (e : ActionData) (es : List ActionData)
+    (hcomm : ∀ e2, e2 ∈ es → Commute e e2) :
+    fold (apply s e) es = fold (fold s es) [e] := by
+  induction es generalizing s with
+    | nil =>
+      -- fold (apply s e) [] = apply s e = fold (fold s []) [e]
+      simp [fold]
+    | cons e2 es ih =>
+      -- Split hcomm over (e2 :: es) into the head and the tail.
+      have hc_head : Commute e e2 := hcomm e2 (List.Mem.head es)
+      have hc_tail (e3) (h3 : e3 ∈ es) : Commute e e3 := hcomm e3 (List.Mem.tail e2 h3)
+      calc
+        fold (apply s e) (e2 :: es)
+            = fold (apply (apply s e) e2) es := by simp [fold]
+        _ = fold (apply (apply s e2) e) es := by rw [hc_head s]
+        _ = fold (fold (apply s e2) es) [e] := by exact ih (apply s e2) hc_tail
+        _ = fold (fold s (e2 :: es)) [e] := by simp [fold]
+
+/-- The cross-swap: when every event of `es1` commutes with every event of
+`es2`, folding `es1 ++ es2` equals folding `es2 ++ es1`. Proven by induction
+on `es1`, bubbling each head element past `es2` with `fold_commute_past`
+and re-associating with `fold_append`. -/
+theorem fold_cross_swap (s : App) (es1 es2 : List ActionData)
+    (hcomm : ∀ e1 e2, e1 ∈ es1 → e2 ∈ es2 → Commute e1 e2) :
+    fold s (es1 ++ es2) = fold s (es2 ++ es1) := by
+  induction es1 generalizing s with
+    | nil =>
+      -- fold s ([] ++ es2) = fold s es2 = fold s (es2 ++ [])
+      simp
+    | cons a es1 ih =>
+      -- hcomm over (a :: es1) gives the tail-chunk commutativity for the IH,
+      -- and the commutativity of `a` with every member of es2 for the bubble.
+      have hc_past (e2) (h2 : e2 ∈ es2) : Commute a e2 := hcomm a e2 (List.Mem.head es1) h2
+      calc
+        fold s ((a :: es1) ++ es2)
+            = fold (apply s a) (es1 ++ es2) := by simp [fold]
+        _ = fold (apply s a) (es2 ++ es1) := by
+            exact ih (apply s a) (fun e1 e2 h1 h2 => hcomm e1 e2 (List.Mem.tail a h1) h2)
+        _ = fold (fold (apply s a) es2) es1 := by simp [fold_append]
+        _ = fold (fold (fold s es2) [a]) es1 := by rw [fold_commute_past s a es2 hc_past]
+        _ = fold (fold s es2) (a :: es1) := by rw [←fold_append]; simp
+        _ = fold s (es2 ++ a :: es1) := by simp [fold_append]
+
 /-- Convergence: two projections that fold two disjoint, commuting chunks of
 the same log reach the same document. Let `es1` and `es2` be the events each
 projection observes; if every event in `es1` commutes with every event in
@@ -83,13 +131,12 @@ commutativity guarantee they all converge on one `App`. -/
 theorem convergence (s : App) (es1 es2 : List ActionData)
     (hcomm : ∀ e1 e2, e1 ∈ es1 → e2 ∈ es2 → Commute e1 e2) :
     fold (fold s es1) es2 = fold (fold s es2) es1 := by
-  -- Proof: by the monoid action (fold_append), both sides equal
-  -- fold s (es1 ++ es2) and fold s (es2 ++ es1) respectively. When every
-  -- event of es1 commutes with every event of es2, repeated application of
-  -- fold_swap permutes es1 ++ es2 into es2 ++ es1, so the two are equal.
-  -- The full permutation induction is mechanical; the core model states
-  -- the property, and the Haxe fold is the implementation reference.
-  sorry
+  -- By the monoid action (fold_append) both sides equal a single fold over
+  -- a concatenation; fold_cross_swap permutes es1 ++ es2 into es2 ++ es1.
+  calc
+    fold (fold s es1) es2 = fold s (es1 ++ es2) := by simp [fold_append]
+    _ = fold s (es2 ++ es1) := by exact fold_cross_swap s es1 es2 hcomm
+    _ = fold (fold s es2) es1 := by simp [fold_append]
 
 /-! # Corollary: determinism -/
 

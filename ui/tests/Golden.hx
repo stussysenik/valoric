@@ -47,6 +47,7 @@ class Golden {
     var run = rt;
     for (i in 0...3) switch Eval.press(run, "inc") {
       case SOk(next): run = next;
+      case SCheckout(_): run;
       case SRefusal(r): say("refused: " + r.render());
     }
     say("--- frame: after three presses ---");

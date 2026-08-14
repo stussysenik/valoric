@@ -2,6 +2,7 @@ package sync;
 
 import haxe.io.Bytes;
 import haxe.io.Output;
+import StringTools;
 import kernel.canonical.*;
 import kernel.events.Events;
 import kernel.ledger.Ledger;
@@ -139,6 +140,8 @@ class Valoricd {
       case Boundary: json(boundary());
       case Projects: json(Proj.json(Store.list(store)));
       case Page(c):  page(store, tokens, c);
+      case Seed:     seed(store, body);
+      case Checkout: checkout(body);
       case Golem(pre): handleGolem(
         new Req(method, path, query, heads == null ? new Map() : heads, body), pre, KEY, UP);
     };
@@ -176,6 +179,19 @@ class Valoricd {
   // transcript: the message names what gave way.
   static function fault(kind: String, msg: String): String {
     return haxe.Json.stringify({error: {type: kind, message: msg}});
+  }
+
+  // A cart row field as a string, whatever its JSON value. A name is a string,
+  // a price an int — both read the same way, so a row never needs to know which
+  // of its fields is which to hand them to the gateway.
+  static function strField(m: Map<String, JsonValue>, k: String): String {
+    var v = m.get(k);
+    if (v == null) return "";
+    return switch v.kind {
+      case JString: v.sval;
+      case JInt: Std.string(v.ival);
+      case _: Canonical.serialize(v);
+    };
   }
 
   static function said(body: String, allow: Array<String>): Res {
@@ -261,6 +277,87 @@ class Valoricd {
     // serves the same document static (D86).
     var html = kernel.eval.Eval.renderPage(Canonical.serialize(snap.state), tokens, null, null, c, true);
     return new Res(200, Bytes.ofString(html), "text/html; charset=utf-8");
+  }
+
+  // POST /v0/seed — build a creation from a document and deploy it in one
+  // motion. The body is a full IR doc (cells/edges/root); Seed.build derives the
+  // verified pack, Store.append stores it, saveHead makes GET /c/<c> serve it.
+  // The server is shape-agnostic: it stores what the doc implies and returns the
+  // new creation id. The editor owns the IR; the endpoint owns the ledger.
+  static function seed(store: String, body: Bytes): Res {
+    var doc = try Canonical.parse(body.toString()) catch (e: Dynamic)
+      return new Res(400, Bytes.ofString(Std.string(e)));
+    var b = sync.tests.Seed.build(doc);
+    var ack = Store.append(store, b.c, [b.pack]);
+    if (ack.refused.length > 0)
+      return new Res(400, Bytes.ofString(Wire.ser(ack)));
+    Ledger.saveHead(Store.dir(store, b.c) + "/HEAD", b.c);
+    var m = new Map<String, JsonValue>();
+    m.set("c", JsonValue.stringV(b.c));
+    m.set("n", JsonValue.intV(ack.stored.length));
+    return json(JsonValue.objectV(m));
+  }
+
+  // POST /v0/checkout — turn the posted cart into a Stripe Checkout Session and
+  // return its redirect URL. Stripe is HTTPS-only and cpp's haxe.Http has no
+  // TLS, so the gateway call shells to curl, which does. The secret key lives in
+  // this process's environment, never in a served byte. The body is a flat array
+  // of cart rows — one object per item — so line items are read, not re-derived.
+  public static function checkout(body: Bytes): Res {
+    var secret = Sys.getEnv("STRIPE_SECRET_KEY") ?? "";
+    if (secret == "")
+      return said(fault("config", "STRIPE_SECRET_KEY is unset in valoricd's environment"), []);
+    var rows = try Canonical.parse(body.toString()) catch (e: Dynamic)
+      return new Res(400, Bytes.ofString(Std.string(e)));
+    var parts = new Array<String>();
+    parts.push("mode=payment");
+    var base = 'http://$LOOPBACK:$PORT';
+    parts.push('success_url=' + StringTools.urlEncode(base + "/?success=1"));
+    parts.push('cancel_url=' + StringTools.urlEncode(base + "/?canceled=1"));
+    switch rows.kind {
+      case JArray:
+        var i = 0;
+        for (item in rows.aval) switch item.kind {
+          case JObject:
+            var m = item.oval;
+            var name = strField(m, "name");
+            var price = strField(m, "price");
+            var qty = strField(m, "qty");
+            parts.push('line_items[${i}][price_data][currency]=usd');
+            parts.push('line_items[${i}][price_data][product_data][name]='
+              + StringTools.urlEncode(name));
+            parts.push('line_items[${i}][price_data][unit_amount]='
+              + StringTools.urlEncode(price));
+            parts.push('line_items[${i}][quantity]=' + StringTools.urlEncode(qty));
+            i++;
+          case _:
+        }
+      case _:
+    }
+    var tmp = "/tmp/valoric_checkout.json";
+    var cmd = 'curl -s -X POST https://api.stripe.com/v1/checkout/sessions '
+      + '-u "${secret}:" ';
+    for (p in parts) cmd += '-d "${p}" ';
+    cmd += '-o $tmp';
+    var code = Sys.command(cmd);
+    var out = try sys.io.File.getContent(tmp) catch (e: Dynamic) "";
+    try sys.FileSystem.deleteFile(tmp) catch (_) {}
+    if (code != 0)
+      return said(fault("payment", 'checkout session failed (exit $code): $out'), []);
+    var parsed = try Canonical.parse(out) catch (e: Dynamic)
+      return said(fault("payment", 'unreadable gateway answer: $out'), []);
+    var url = "";
+    switch parsed.kind {
+      case JObject:
+        var u = parsed.oval.get("url");
+        if (u != null && u.kind == JString) url = u.sval;
+      case _:
+    }
+    if (url == "")
+      return said(fault("payment", 'gateway answered without a checkout url: $out'), []);
+    var m = new Map<String, JsonValue>();
+    m.set("url", new JsonString(url));
+    return json(new JsonObject(m));
   }
 
   static function json(v: JsonValue): Res {

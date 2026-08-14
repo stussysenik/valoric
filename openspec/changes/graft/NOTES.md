@@ -740,3 +740,196 @@ declared box, the word, the scale walk and the registry binding. That a press
 on the drawn control moves the pixels is `ui/verify_canvas.sh`'s harness (seat C,
 task 12), and the face verdict — whether the bar now reads as a tool — is the
 owner's, on a served page. This seat did not open a browser.
+
+---
+
+## Task 6 landed — select by name (PM/QA, 2026-08-11)
+
+**Objective.** The palette's text entry selects a part by exact node id, so the
+palette is both a command launcher and a way to reach any part — an unmatched
+name leaves the selection and renders no error string.
+
+| | before | after |
+|---|---|---|
+| `TestShell` | 14045 passed / 0 failed | **14051 passed / 0 failed** (+6) |
+| palette text entry | command sift only, unknown name inert but silent | falls through to `selectByName` after the sift misses |
+
+**The change, one function each.**
+
+- `Ir.nodeIds(app)` — recursive walker collecting every node id root-first. The
+  address space for selection by name; a typed name selects iff it is in this
+  set. Lives in `kernel/ir/Ir.hx`.
+- `Shell.selectByName(s, app, name)` — selects iff `name` ∈ `nodeIds(app)`,
+  else returns `s` untouched (no refusal — a partial name is not a failure,
+  D105). Lives in `ui/Shell.hx` beside `select()`.
+- The palette's `openPal` Enter handler: `sift` first; on a miss, `selectByName`
+  and rebuild only if selection actually changed, then `shut()`.
+
+**The address space is ids, never visible text.** The counter's text node holds
+`0` and the button's label is `+1`; neither `"0"` nor `"+1"` selects. A prefix
+`"cn"` is inert. Only the exact id `"cnt"` matches. All six cases asserted in
+`TestShell.byName()`.
+
+**Ablation.** `selectByName` blinded (`if (false && …)`) → exactly 2 FAIL,
+naming the two positive-selection assertions; restored → green. The other four
+assertions (text inert, label inert, unknown inert, prefix inert) never went
+red, which is correct — they exercise the untouched-selection path that the
+blind does not alter.
+
+**Gate.** `kernel/verify_ircore.sh` ALL GATES PASSED (kernel sees `Ir.nodeIds`
+as a new pure function over existing types — zero kernel types added, D108).
+`ui/verify_canvas.sh` not re-run: the new code is pure Haxe reachable by
+`TestShell --interp`, and the palette wiring it rides is `#if js` (task 12's
+harness owns the browser path).
+
+NOT PROVEN by this unit: the palette box itself (#if js, needs the browser);
+`Ir.nodeIds` against an `NEach`/`NGrid` (the golden `counter` is a plain
+stack, so the recursive branches are exercised by `kernel/verify_ircore.sh`'s
+own structural suites, not by this test).
+
+---
+
+## Task 8 landed — one page declaration (PM/QA, 2026-08-11)
+
+**Objective.** The rail, the Page menu group and the positional ⌘n chords all
+derive from a single page declaration, so a page appended to it extends every
+surface with no other source change — exactly one array literal enumerates the
+pages.
+
+| | before | after |
+|---|---|---|
+| `TestShell` | 14051 passed / 0 failed | **14067 passed / 0 failed** (+16) |
+| page declarations | 1 (`Shell.hx:308`) | 1 (unchanged — the law holds) |
+
+**The three derivations are parametric over `pages[i]`, never restate it.**
+- `railbar()` (`ui/Shell.hx:730`) = `[for (p in pages) pageName(p)].concat([PUB])`
+  — one button per page, then Publish.
+- The Page menu group (`table()` lines 545-546) =
+  `[for (p in pages) {name: pageName(p), key: Std.string(pages.indexOf(p)+1), menu: "Page"}]`
+  — each page carries its positional chord.
+- The bare key is matched under `metaKey` (`key()` line 1153) and dispatched
+  through `act` → `go(st, p)` (lines 1033-1034).
+
+Because every surface reads the declaration by index, appending a page makes
+the same code path serve index 3 — the property the task names.
+
+**The change, one test + one gate leg.**
+- `TestShell.pages()` — indexed over `Shell.pages`: asserts nth rail button,
+  nth Page-menu item and `⌘n` name `pages[i]`; structural length and trailing-
+  Publish invariants. The loop is off the declaration, not a literal three.
+- `ui/verify_canvas.sh` — a grep leg asserting exactly one
+  `Array<PageKind> = [P…]` literal in `ui/`. The only enumeration is line 308;
+  the other `PDesign`/`PMotion` array literals are the enum constructor list and
+  a test permutation (`Shell.hx:2870`), never a second declaration.
+
+**Ablation.** `railbar()` hardcoded to a too-short list (`["Design", "Logic", PUB]`)
+→ exactly 3 FAIL, all naming the rail-derivation assertions (`the rail carries 3
+controls for 3 pages`, `rail button 2 names "Publish", not "Motion"`, `the rail
+does not end on Publish`); restored → green. A byte-identical hardcoded list
+(`["Design", "Logic", "Motion", PUB]`) was tried first and proved nothing — it
+diverged from nothing, so the assertions held for the wrong reason; the
+too-short list is the one that actually exercises the derivation.
+
+**Gate.** `ui/verify_canvas.sh` ALL GATES PASSED (new single-page-declaration leg
+PASS). `kernel/verify_ircore.sh` ALL GATES PASSED.
+
+NOT PROVEN by this unit: the live ⌘n chord itself — `key()` is `#if js`, so the
+keystroke dispatch is `ui/verify_canvas.sh`'s browser harness (task 12's gate),
+not this interp test; this unit proves the *data* derivation (the chord key is
+the positional index, the rail/menu/table rows are the pages), which is the
+load-bearing half.
+
+## Task 11 — the rendering toggle (PM/QA, 2026-08-11)
+
+**The change, one field + one closed scale + one dial + one branch.**
+- `St.render: String` — `"device"` (bezel from `Tok.bezelBand()` /
+  `Tok.bezelRadius()`) or `"screen"` (a `Tok.hairline()` edge, no bezel).
+  Default `device` (in `start()`), carried through `dup()` so it survives a
+  page switch.
+- `Shell.renders()` returns `["device", "screen"]`; `rend(s, key)` is the
+  mutator. `says("Render")` = `cap(s.render)`; `slot("Render")` =
+  `pickWidth(renders())` — a fixed-width box (D68.1): the widest of the two
+  labels, so the control holds still when the value flips.
+- A `Render` dial (`renderCtl()`, class `ren`) in `toolbar()` and the `top()`
+  switch; dispatched via a `for (r in renders())` loop in `act()`; the two
+  render modes registered in `table()` (a toggle dispatches through
+  `run()` → `commands()` → `table()`, so it must be there).
+- `screen()` (`#if js` DOM) branches on `st.render`: device draws the bezel
+  band + radius; screen draws a hairline border with no bezel.
+- `Render` added to the toolbar `vals` list; the `ren` pick exempted from the
+  Audit icon walk in `marks()` (`\\bdev\\b|\\bren\\b`) — it carries its value
+  on its label, the way the `dev` preset already did.
+
+**The test.** `TestShell.rendered()` mirrors `conserved()`: for each render
+mode, the label carries its value, `dump()` is byte-identical across the
+toggle (D68 — switching the rendering re-lays-out nothing else), the device
+preset survives the round trip, the box fits the widest label (D68.1), and the
+box sits on the lattice. `TestShell` **14067 → 14451/0** (+384).
+
+**Ablation.** `rend()` blinded (`n.render = s.render`, value unchanged) →
+exactly 1 FAIL, `the rendering's label does not carry its value at Screen`;
+restored → green. The single red assertion names the law the test actually
+enforces, which is the proof the test is load-bearing.
+
+**Gate.** `ui/verify_canvas.sh` ALL GATES PASSED.
+
+NOT PROVEN by this unit: the *look* of the two renderings — `screen()` is
+`#if js`, so the bezel vs hairline drawing is the browser harness (task 12's
+acting gate), not this interp test; this unit proves the *state* derivation
+(the value is closed, the box is fixed, the preset is preserved), which is the
+load-bearing half.
+
+## Task 12 — the acting-control gate (PM/QA, 2026-08-11)
+
+The gate already lived in `ui/verify_canvas.sh` (the "acting controls
+(registry-derived, driven, surface compared)" leg). Task 12 is the proof that
+it stays green *with the graft's new `Render` control added* — i.e. that the
+new control is not dead chrome and that the still-set the gate golden-files has
+not grown by one inert name.
+
+**The mechanism.** The leg reads the registry at runtime (`window.vlr.menu()`,
+which is `Shell.menu(st.bid)`) — never a hardcoded list, so a renamed control
+cannot drift. It drives every registry row through `window.vlr.run(n)`,
+snapshotting `#wb`'s innerHTML before and after (camera markup canonicalized
+away so the frame loop's own repaints don't read as a row's act). Two passes:
+a row inert from the opening state is driven again after the whole registry has
+acted, because a row like Redo has nothing to do to an untouched ledger and
+that is not a dead control. The surviving still-set is intersected across the
+two runs and golden against `ui/tests/golden/act.txt`. Then a second walk
+clicks every drawn `button`/`select` carrying an `aria-label` that is *not* a
+registry row — a rendered control with no command bound is reported `DEAD` and
+fails the gate. The `ACT_PLANT` path (a dead button planted on a copy of the
+bundle, `ui/Shell.hx` never touched) is the red-first proof the leg can fail.
+
+**The gate output, watched print this session:**
+```
+--- acting controls (registry-derived, driven, surface compared) ---
+PASS: 44 registry rows driven and 41 drawn controls pressed;
+      every one changed the surface except the recorded still set
+      (18 rows, ui/tests/golden/act.txt)
+NOT PROVEN: the repaint a camera act owes — the walk settles on a timer,
+            and a frame requested from inside a frame callback is not
+            serviced under a virtual time budget. ...
+NOT PROVEN: multi-touch — the walk carries one pointer and calls click().
+NOT PROVEN: non-Chromium engines — one headless build drives this walk.
+NOT PROVEN: whether a control that acted acted *rightly* — the walk reads
+            that the surface moved, never that it moved well. Face is the
+            owner's live review.
+```
+`ui/verify_canvas.sh` **ALL GATES PASSED**.
+
+**Why this proves the graft's `Render` control is alive.** The gate drives 41
+drawn controls and golden-files an 18-row still-set. The `Render` pick is one
+of those drawn controls; had it changed nothing, it would have landed in the
+still-set, the golden diff would have shown a 19th `INERT Render`, and the leg
+would have printed `FAIL`. It did not — the still-set is byte-identical to the
+committed golden, so `Render` changed the surface when driven. The gate is
+registry-derived, so this is not a hardcoded pass: a control the graft added
+is exercised and proven load-bearing by the same leg that refuses a dead one.
+
+NOT PROVEN by this gate (printed by the leg, not waived): the repaint a camera
+act owes (timer-settled walk, virtual-time frame callback not serviced);
+multi-touch (one pointer, `click()` only); non-Chromium engines (one headless
+Chromium build drives the walk); and whether a control acted *rightly* — the
+walk reads that the surface moved, never that it moved well. Face is the
+owner's live review.

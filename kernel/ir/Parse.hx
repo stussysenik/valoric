@@ -208,7 +208,7 @@ class Parse {
         for (i in 0...kids.length) walkRouters(kids[i].k, '$path.kids[$i]', out, inRouter, true);
       case NStack(_, _, kids) | NGrid(_, _, kids):
         for (i in 0...kids.length) walkRouters(kids[i].k, '$path.kids[$i]', out, inRouter, inEach);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -228,7 +228,7 @@ class Parse {
         }
       case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
         for (i in 0...kids.length) routes(kids[i].k, '$path.kids[$i]', rs);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -240,9 +240,9 @@ class Parse {
       case Some(_): switch k {
         case NStack(_, _, _):
           g2('$path.style.fg', 'a stack bears no type; fg belongs to text-bearing nodes (text, button, input)');
-        case NText(_) | NButton(_, _) | NInput(_, _):
+        case NText(_) | NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         case NEach(_, _):
-          g2('$path.style.fg', 'a repeater bears no type; fg belongs to text-bearing nodes (text, button, input)');
+          g2('$path.style.fg', 'a repeater bears no type; fg belongs to text-bearing nodes (text, button, input, checkout)');
         case NGrid(_, _, _):
           g2('$path.style.fg', 'a grid bears no type; fg belongs to text-bearing nodes (text, button, input)');
         case NImg(_, _):
@@ -258,9 +258,9 @@ class Parse {
           g2('$path.style.motion', 'a stack has no state flips; motion belongs to interactive nodes (button, input)');
         case NText(_):
           g2('$path.style.motion', 'a text node has no state flips; motion belongs to interactive nodes (button, input)');
-        case NButton(_, _) | NInput(_, _):
+        case NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         case NEach(_, _):
-          g2('$path.style.motion', 'a repeater has no state flips; motion belongs to interactive nodes (button, input)');
+          g2('$path.style.motion', 'a repeater has no state flips; motion belongs to interactive nodes (button, input, checkout)');
         case NGrid(_, _, _):
           g2('$path.style.motion', 'a grid has no state flips; motion belongs to interactive nodes (button, input)');
         case NImg(_, _):
@@ -274,9 +274,9 @@ class Parse {
       case Some(_): switch k {
         case NStack(_, _, _):
           g2('$path.style.step', 'a stack bears no type; steps belong to text-bearing nodes (text, button, input)');
-        case NText(_) | NButton(_, _) | NInput(_, _):
+        case NText(_) | NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         case NEach(_, _):
-          g2('$path.style.step', 'a repeater bears no type; steps belong to text-bearing nodes (text, button, input)');
+          g2('$path.style.step', 'a repeater bears no type; steps belong to text-bearing nodes (text, button, input, checkout)');
         case NGrid(_, _, _):
           g2('$path.style.step', 'a grid bears no type; steps belong to text-bearing nodes (text, button, input)');
         case NImg(_, _):
@@ -297,7 +297,7 @@ class Parse {
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NScreen(_, kids): for (kid in kids) indexEntry(kid, kinds);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -309,7 +309,7 @@ class Parse {
       case NEach(_, kids): for (kid in kids) indexEntry(kid, kinds);
       case NGrid(_, _, kids): for (kid in kids) indexEntry(kid, kinds);
       case NScreen(_, kids): for (kid in kids) indexEntry(kid, kinds);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -323,7 +323,7 @@ class Parse {
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NScreen(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -338,7 +338,7 @@ class Parse {
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
       case NScreen(_, kids):
         for (kid in kids) indexInsideEachEntry(kid, inEach, inside);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -361,6 +361,16 @@ class Parse {
         var held = cellTy.get(cid);
         if (held != TStr) {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
+        }
+        dup(n, path, seen);
+      case NCheckout(_, list):
+        var cid: String = list;
+        if (!cellTy.exists(cid)) g2('$path.list', 'no cell named "$cid"');
+        var held = cellTy.get(cid);
+        switch held {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.list', 'checkout list cell "$cid" is ${Ir.tyName(held)}, checkout needs a list');
         }
         dup(n, path, seen);
       case NEach(src, kids):
@@ -404,6 +414,15 @@ class Parse {
         var held = cellTy.get(cid);
         if (held != TStr) {
           g2('$path.cell', 'input binds cell "$cid" which is ${Ir.tyName(held)}, inputs need str');
+        }
+      case NCheckout(_, list):
+        var cid: String = list;
+        if (!cellTy.exists(cid)) g2('$path.list', 'no cell named "$cid"');
+        var held = cellTy.get(cid);
+        switch held {
+          case TList(_):
+          case TInt | TStr | TBool | TRec(_):
+            g2('$path.list', 'checkout list cell "$cid" is ${Ir.tyName(held)}, checkout needs a list');
         }
       case NEach(src, kids):
         var cid: String = src;
@@ -1049,9 +1068,21 @@ class Parse {
         var kids = [for (i in 0...kidsJson.length) child(kidsJson[i], '$path.kids[$i]', cellTy)];
         screens(kids, path);
         NScreen(at, kids);
+      case "checkout":
+        keys(o, path, ["id", "k", "label", "list", "pos"]);
+        var nid = id(str(o.get("id"), '$path.id'), '$path.id');
+        var label = str(o.get("label"), '$path.label');
+        var list = id(str(o.get("list"), '$path.list'), '$path.list');
+        NCheckout(label, list);
       default: g1('$path.k', 'unknown kind "$kName"');
     };
-    return {id: cid, pos: pos, k: k, style: sty(o, path), role: roleOf(o, path, cid)};
+    var x = o.get("x");
+    var y = o.get("y");
+    var w = o.get("w");
+    var h = o.get("h");
+    return {id: cid, pos: pos, k: k, style: sty(o, path), role: roleOf(o, path, cid),
+      x: x == null ? null : int(x, '$path.x'), y: y == null ? null : int(y, '$path.y'),
+      w: w == null ? null : int(w, '$path.w'), h: h == null ? null : int(h, '$path.h')};
   }
 
   // A router's cell is read at gate 1: the cells are parsed before the root,
@@ -1200,7 +1231,7 @@ class Parse {
     var prefix = path == "" ? "" : '$path.';
     for (k in required) if (o.get(k) == null) g1(path, 'missing key "$k"');
     var allow = opt == null ? required.copy() : required.concat(opt);
-    if (required.indexOf("k") >= 0) { allow.push("style"); allow.push("role"); }
+    if (required.indexOf("k") >= 0) { allow.push("style"); allow.push("role"); allow.push("x"); allow.push("y"); allow.push("w"); allow.push("h"); }
     var found = [for (k in o.keys()) k];
     found.sort(Canonical.compareUtf8);
     for (k in found) if (allow.indexOf(k) < 0) g1('$prefix$k', 'unknown key "$k"');

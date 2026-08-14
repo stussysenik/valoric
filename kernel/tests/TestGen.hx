@@ -124,6 +124,7 @@ class TestGen {
     // the gate otherwise calls accepted.
     for (id in buttons(a)) switch Eval.press(rt, id) {
       case SOk(_):
+      case SCheckout(_):
       case SRefusal(r): return 'button "$id" refuses: ${r.render()}';
     }
     return null;
@@ -137,6 +138,7 @@ class TestGen {
     var was = Eval.renderView(rt);
     for (id in buttons(a)) switch Eval.press(rt, id) {
       case SOk(next): if (Eval.renderView(next) != was) return true;
+      case SCheckout(_):
       case SRefusal(_):
     }
     return false;

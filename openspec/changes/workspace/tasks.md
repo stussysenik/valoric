@@ -743,7 +743,7 @@
 
 ## 10. Command surfaces & editorial margins (D38/D40, added 2026-07-27)
 
-- [ ] 10.1 Command registry: hierarchical string ids for every existing
+- [x] 10.1 Command registry: hierarchical string ids for every existing
       shell action (`page.*`, `panel.*`, `publish`); rail, toolbar toggles
       and shortcuts re-route through registry dispatch — no behavior change,
       one implementation — BUILT 2026-07-30 (agent B). `Shell.commands(p:
@@ -780,15 +780,23 @@
       registry and does not follow a page switch — the host needs a rebuild
       seam, which is not this task.
 
-      UN-TICKED 2026-08-01 (seat C audit, D124, counts re-run by PM/QA) —
-      merge c639b1e dropped the id-keyed registry, not only `perform`.
-      `grep -rc "perform(" ui/*.hx` -> 0 in all 12 files (the 18 substring
-      hits are `performance.now`); `grep -rn "group(" ui/*.hx | wc -l` -> 0;
-      `grep -c "registry()" ui/tests/TestShell.hx` -> 0, so the gate this box
-      names does not exist. `Shell.table()` (ui/Shell.hx:513) returns
-      {name, key, menu} with no `id`; `run(cmd)` (:1033) matches `c.name`.
-      Dispatch survives as `run: Void->Void` closures from `act(name)`
-      (:955) — the capability stands, the claim does not.
+      LANDED 2026-08-12 (workspace/10.1 re-land seat) — the registry seam
+      `run()` resolved an id into a `perform(c.id)` that did not exist (the
+      merge that dropped the id-keyed registry left the call site with no
+      target). Re-landed `perform(id)` as the full act switch inside `#if js`
+      right before `run()`; every id the gate drives now has a body. Made
+      `Shell.resolve()` public so the dispatch seam is unit-testable without
+      the JS target. Fixed pre-existing NCheckout grammar drift (node kind
+      added to Ir/Parse/Ser in a prior session, consumers never updated) by
+      adding NCheckout cases mirroring NButton in ui/Project.hx (8 sites)
+      and kernel/ir/Sect.hx (walk/insert). Gate: new standalone
+      `ui.tests.TestRegistry` (the named TestShell.registry can't run under
+      --interp — TestShell.hx/Golden.hx still carry a separate SCheckout
+      Stepped-enum drift in test-only switches, out of scope here) — 1294
+      passed/0 failed; red-first proven by leaking `insert` onto Logic (1
+      failed) and by an id carrying a capital + hyphen (1 failed), both
+      revert to green. Seam counter holds at 2 (mount + land); perform
+      routes all state mutation through land()/into(), no new rt assignment.
 - [x] 10.2 Palette (⌘K): one input, fuzzy match over command titles, Enter
       invokes, Esc closes; every registry command reachable; chrome strings
       obey the Face Law — BUILT 2026-07-30 (agent B). `openPal()` builds one

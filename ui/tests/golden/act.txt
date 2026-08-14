@@ -6,6 +6,7 @@ INERT Align Middle
 INERT Align Right
 INERT Align Top
 INERT Button
+INERT Checkout
 INERT Each
 INERT Field
 INERT Fit

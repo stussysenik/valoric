@@ -79,6 +79,23 @@ flag it. Never improvise around a spec — ambiguity is a bug in the spec, fixed
 **User** — holds product shape, GUI look and feel, pricing, brand, legal, and every
 one-way door. Promotes decisions to `agreed`. Runs the live visual review. Merges.
 
+### The crew seats
+
+Within any role, three agents may share one change (see `CLAUDE.md` → Crew
+Protocol). The seats compose with the roles, they do not replace them:
+
+| Seat | Role it most often fills | Owns |
+|------|--------------------------|------|
+| **A** — Architect | teacher / scholar | the spec interpretation, the task split, the ledger |
+| **B** — Executor | student | the code and the test that proves it |
+| **C** — Auditor | scholar (verification) | the gate report, the NOT PROVEN list |
+
+The protocol is the same three seats in every lane — only the work product
+differs. Token handoff caps (A→B 500, B→A 1000, C→A 500, A→supervisor 200)
+bound every handoff; a cap that needs three screens is a unit that must be split,
+not a message that must be longer. The supervisor reads `tasks.md` and the gate
+output, never the transcript. B and C never talk to each other — A is the hub.
+
 ## The loop
 
 ### Unattended (overnight)
@@ -127,6 +144,30 @@ Two rules that keep gates honest:
   it is worth more than a green gate that implies more than it tested. See
   `ledger_fold` — passing, with `structural sharing NOT PROVEN` recorded alongside.
 
+### The ledger rule
+
+A change's `tasks.md` checkboxes MUST be ticked in the **same commit** that lands
+the corresponding work (see `CLAUDE.md` → Ledger Rule). A tick is a claim — grep
+the identifier the task's **Gate:** line names before building on any box you did
+not personally watch print; `0` means the box is fiction, and the correct first act
+is to un-tick it with the evidence inline, not to work around it. The same rule
+binds *writing* a tick: tick only what you just saw a gate print exit 0.
+
+### The ranked tiebreaker
+
+When two legal implementations compete, the decision is settled by rank, not
+weight — a lower term never outranks a higher one (see `CLAUDE.md` → Loss
+Function):
+
+1. **Portability** — one IR, every target row.
+2. **Atomicity** — small, reversible, provable alone.
+3. **Compile speed** — the edit→result loop is throughput.
+4. **GPU-bound animation** — motion on the compositor, ≤5ms pulse is law.
+
+A design that improves term 3 by regressing term 1 is rejected without a vote.
+Record the ranking applied in `DECISIONS.md` so the next session does not
+re-litigate it.
+
 ### The queue and the sittings
 
 `state.json` carries two lists and they are not the same kind of thing (D69).
@@ -152,6 +193,8 @@ before its subject exists is the scaffolding `CLAUDE.md` forbids.
 | Product designer / interaction | `openspec/changes/*/design.md` — **active** | now; D24 is the live example |
 | Design system | `ds/tokens.json`, `ds/Emit.hx`, `ds/verify_ds.sh` — **active** | now; the token scale is law and gated |
 | Design research | `DOCS/READINGS.md` — **active** | now; scholar passes feed specs |
+| AI / chat surface | sidebar ML chat over the studio — **active** | now; React implementations are read for inspiration, re-derived in vanilla Haxe (D1), never imported |
+| Explorer agents | agents that simulate real-life product scenarios and full-app needs to stress-test creations — **active** | now; the studio ships nothing an explorer broke |
 | Forward-deployed / solutions | `DOCS/` | first external user runs the tool on their own work |
 | Growth | `DOCS/` | the shareable-URL seam ships and there is a funnel to measure |
 | Sales / GTM | `DOCS/` | pricing is `agreed` and there is something chargeable |

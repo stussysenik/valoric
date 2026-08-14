@@ -223,6 +223,16 @@ class React implements Target {
                 role);
   }
 
+  // No `on`: the served page owns the payment POST, so the generated handler is a
+  // call the host wires to its own checkout. Emitted as a named call, not an
+  // inline, so a missing wiring is a compile error in the host, not a silent no-op.
+  public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
+                           st: Style, role: Role): String {
+    return wrap('<button type="button" onClick={() => checkout(${str(id)})}${paint(id, role, st)}>'
+                + '${slot(label, bound)}</button>',
+                role);
+  }
+
   // RNone answers the empty tag, which is no wrapper at all — the bytes a
   // roleless document carried before the parameter existed.
   static function wrap(inner: String, role: Role): String {

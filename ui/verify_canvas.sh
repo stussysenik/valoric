@@ -92,6 +92,21 @@ else
 fi
 echo
 
+# One page declaration drives the rail, the Page menu group and the ⌘n chords.
+# A second array literal enumerating the pages is a second source of truth, so
+# the gate counts them: exactly one is the law, two is the defect the grep names.
+echo "--- single page declaration (one array literal enumerates the pages) ---"
+PAGESETS=$(grep -rnE 'Array<PageKind>\s*=\s*\[P(Design|Logic|Motion)' ui --include='*.hx' || true)
+N=$(echo "$PAGESETS" | grep -c 'Array<PageKind>' || true)
+if [ "$N" -eq 1 ]; then
+  echo "PASS: exactly one page declaration — $PAGESETS"
+else
+  echo "FAIL: $N page declarations (exactly one is the law)"
+  echo "$PAGESETS"
+  PASS=0
+fi
+echo
+
 echo "--- negative compile ---"
 neg_test "NegDraw"
 neg_test "NegColor"

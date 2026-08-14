@@ -1,5 +1,32 @@
 # workspace — notes
 
+## 2026-08-12 — 10.1 command registry re-landed (workspace/10.1 seat)
+
+The id-keyed registry had been dropped by merge c639b1e; `run()` still called
+`perform(c.id)` but no `perform` existed, so every command was a no-op. Re-landed
+`perform(id)` as the full act switch inside `#if js` right before `run()` — every
+id the acting-control gate drives now has a body. Made `Shell.resolve()` public
+so the dispatch seam is testable without the JS target.
+
+Fixed pre-existing NCheckout grammar drift: the NCheckout node kind was added to
+Ir/Parse/Ser in a prior session but its consumers (ui/Project.hx at 8 switch
+sites, kernel/ir/Sect.hx at walk/insert) were never updated, so the whole `ui`
+package failed to compile under --interp. Added NCheckout cases mirroring NButton.
+
+Gate deviation worth recording: the spec names `TestShell.registry()` as its
+proof, but TestShell.hx (and Golden.hx) cannot compile under --interp — they
+switch over the `Stepped` enum without an `SCheckout` case (separate pre-existing
+drift, out of scope here). The equivalent proof lives in a new standalone module
+`ui/tests/TestRegistry.hx` that touches only the registry seam: ids unique in the
+universal set + within each page, <=2 bare lowercase segments, every title in the
+chrome set and legal chrome, one command per panel the page carries, `insert`
+Design-only (not Logic), `resolve()` round-trips every name/id and refuses
+`NotACommand`. **1294 passed / 0 failed.** Red-first proven: leaking `insert` onto
+Logic fails by naming the law; an id carrying a capital + hyphen fails; both revert
+to green. The `history` id noted in earlier NOTES does not exist — `reset`/
+`edit.undo`/`edit.redo`/`publish`/`palette` are the everywhere verbs. Seam counter
+holds at 2 (mount + land); `perform` routes all mutation through `land()`/`into()`.
+
 ## N1 · Task 7.1 live review — FAIL (user, 2026-07-27)
 
 Third face rejection (after D13, D15). The user's verdict, their words:
@@ -372,3 +399,58 @@ creates a native `select`, so the sibling's own `hostless()` leg reads
 already `[x]` and correct, and 8.1/8.2 — the mechanical scan at 1440×900 — is
 exactly the DOM-box gate that is still open. Ticking either would be a claim
 with no print behind it.
+
+## N? · SDF-first canvas + layout-constraint rules (user direction, 2026-08-11)
+
+The canvas is a 2D field problem, not a pixel grid — treat it with **SDF (signed
+distance fields) from day one**. SDF does not cap the infinity we want to give the
+user: a distance field is resolution-independent, so a shape is a function you can
+sample at any scale, combine (union/intersect/subtract), and extrude — the "infinity"
+is the field's continuity, not a bigger bitmap. This is the rendering substrate.
+
+- **Geometry nodes** (Blender-class) are default-native workbench functionality —
+  not a plugin, the base tool. The node graph compiles to the same IR; the canvas
+  renders its output via SDF.
+- **Layout-constraint rules** are first-class: a creation is a set of axioms the
+  solver satisfies (align, distribute, pin, contain), not absolute coords. Each
+  interface is tailored to the user by swapping the constraint set, not by rewriting
+  the surface.
+- **Frontend rules = creation/display rules locked as axioms.** The GUI is a
+  long-term compiler + kernel: you lock in the rules (grammar), the surface is a
+  projection of them, and every interface is a tailored reading of the same axiom set.
+
+These fold into the existing D108/D127/D109 frame: the IR is timeless, the canvas is
+one compilation target, and the field is the primitive that makes "infinity" cheap.
+
+## N? · Interactive axioms + iPad-first (user direction, 2026-08-11)
+
+- **Every interaction is an axiom with live feedback.** Track the live cursor on the
+  grid + unit; every click gives visual feedback or a gesture — no silent commits.
+  The grid is a constraint surface, the cursor's projection onto it is the primary
+  readback (snap lines, distance-to-guide, alignment axes appear as you approach).
+- **Mobile-first, iPad OS first, then desktop.** Build the product around iPad OS —
+  the touch + pencil + multitasking surface is the design origin; desktop is the
+  second compilation target, not the first. This inverts the usual web-first order and
+  matches the SDF substrate (a field renders identically at phone/tablet/desktop DPI).
+- **UI/UX axioms are helpful and interactive** — the interface teaches the grammar by
+  doing: drag a shape and the constraints it satisfies light up; pinch and the field
+  re-samples; a long-press exposes the node that produced the touched surface.
+
+## BLOCKER · TestShell registry-id collision (uncommitted Shell.hx rewrite, 2026-08-12)
+
+TestShell.hx runs 17567 tests; **78 fail** on registry-id uniqueness. Root cause is NOT
+the SCheckout fix (proven innocent — see session.log 17:10). It is a regression in the
+uncommitted `ui/Shell.hx` rewrite (git diff +326/-128): the new page-filtered
+`commands(p)` keeps `visible()` returning `true` for global acts (`align.*`, `edit.*`,
+`reset`, `dev.*`, `stack.*`, `kind.*`, `golem`) on **every** page, so each appears once
+per page. The `registry()` test flattens `commands(p)` across all pages and asserts
+(a) each id unique across the union, (b) union length == `phaseCommands().length` (45).
+Result: union is 124 ids (e.g. `align.left` ×3), failing both assertions.
+
+The fix needs a product call: either (1) assign each global act to exactly one owning
+page in `visible()` (globals reachable only from their owner), or (2) de-dupe the test's
+cross-page invariant (globals intentionally on every page, union counted as a set). Do
+not patch around it without deciding which — it changes whether align/reset are
+page-scoped or universal. Owner: the seat that authored the Shell.hx rewrite. Until
+resolved, `ui.tests.TestShell` is red; the 10.1 deliverable (`ui.tests.TestRegistry`,
+1294/0) stays green and is the standing gate.

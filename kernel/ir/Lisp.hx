@@ -160,6 +160,7 @@ class Lisp {
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
       case NScreen(_, _): "screens";
+      case NCheckout(_, _): "checkout";
     }
     var b = new StringBuf();
     b.add("(" + head + " " + sym(id));
@@ -173,6 +174,7 @@ class Lisp {
       case NText(content): b.add(" " + str(content));
       case NButton(label, act): b.add(" " + str(label) + " " + actS(act));
       case NInput(cell, placeholder): b.add(" " + sym(cell) + " " + str(placeholder));
+      case NCheckout(label, list): b.add(" " + str(label) + " " + sym(list));
       case NEach(src, kids):
         b.add(" " + sym(src));
         b.add(kidsS(kids, d));

@@ -3,6 +3,10 @@ package kernel.eval;
 import kernel.ir.Ir;
 import kernel.ir.Parse;
 import kernel.ir.Ser;
+import kernel.canonical.Canonical;
+import kernel.canonical.JsonValue;
+import kernel.canonical.JsonObject;
+import kernel.canonical.JsonArray;
 import kernel.eval.Eval;
 
 #if js
@@ -30,7 +34,7 @@ class Web {
   #if js
   public static function main() {
     // Expose the API to the bootstrap script inlined in the served page.
-    js.Syntax.code("window.V = { init: kernel.eval.Web.init, press: kernel.eval.Web.press, edit: kernel.eval.Web.edit }");
+    js.Syntax.code("window.V = { init: kernel.eval.Web.init, press: kernel.eval.Web.press, edit: kernel.eval.Web.edit, checkout: kernel.eval.Web.checkout }");
   }
 
   // Initialize the runtime with the document JSON. Called by the bootstrap
@@ -88,6 +92,8 @@ class Web {
         // Show refusal in status area if present
         var status = Browser.document.getElementById("valoric-status");
         if (status != null) status.textContent = r.render();
+      case SCheckout(list):
+        checkout(list);
     }
   }
 
@@ -101,6 +107,8 @@ class Web {
       case SRefusal(r):
         var status = Browser.document.getElementById("valoric-status");
         if (status != null) status.textContent = r.render();
+      case SCheckout(list):
+        checkout(list);
     }
   }
 
@@ -149,6 +157,9 @@ class Web {
         var live = Eval.fieldSlot(rt, n.id, SLabel, item);
         var label = live != null ? live : (rt.slots.get(Eval.seat(n.id, SLabel)) != null ? rt.slots.get(Eval.seat(n.id, SLabel)) : "");
         if (el.textContent != label) el.textContent = label;
+
+      case NCheckout(_, _):
+        // The label is authored, not bound — nothing to patch.
 
       case NInput(cell, _):
         var v = Eval.cellVal(rt, cell);
@@ -219,6 +230,8 @@ class Web {
         var live = Eval.fieldSlot(rt, e.id, SLabel, item);
         var label = live != null ? Site.esc(live) : "";
         '<button id="$eid">$label</button>';
+      case NCheckout(label, _):
+        '<button id="$eid">${Site.esc(label)}</button>';
       case NInput(cell, placeholder):
         var v = Eval.cellVal(rt, cell);
         var val = v != null ? switch v { case VStr(s): s; case _: ""; } : "";
@@ -259,6 +272,26 @@ class Web {
       el = el.parentElement;
     }
     return null;
+  }
+
+  // POST the cart to the merchant's payment endpoint and redirect to the
+  // returned checkout URL. The body is a flat array of cart rows — one object
+  // per item — so the server builds line items without re-deriving the IR.
+  static function checkout(list: String): Void {
+    var rows: Array<JsonValue> = [];
+    switch rt.cells.get(list) {
+      case VList(_, items):
+        for (item in items) switch item {
+          case VRec(fields):
+            var m = new Map<String, JsonValue>();
+            for (k in fields.keys()) m.set(k, Ser.valJson(fields.get(k)));
+            rows.push(new JsonObject(m));
+          case _:
+        }
+      case _:
+    }
+    var body = Canonical.serialize(new JsonArray(rows));
+    js.Syntax.code("fetch('/v0/checkout', {method:'POST', headers:{'Content-Type':'application/json'}, body: {0}}).then(function(r){return r.json()}).then(function(d){window.location.href = d.url})", body);
   }
   #end
 }

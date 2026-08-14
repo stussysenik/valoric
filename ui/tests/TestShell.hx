@@ -19,10 +19,12 @@ class TestShell {
 
   static function main() {
     switching();
+    byName();
     carry();
     panels();
     heights();
     rail();
+    pages();
     sizes();
     previews();
     modes();
@@ -38,9 +40,11 @@ class TestShell {
     time();
     guides();
     alignment();
+    registry();
     verbs();
     bar();
     conserved();
+    rendered();
     picks();
     hostless();
     sections();
@@ -65,6 +69,35 @@ class TestShell {
 
     s = Shell.select(s, null);
     assert(s.sel == null, "empty space clears the selection");
+  }
+
+  // Graft 6: the palette's text entry selects a part by exact node id. The
+  // address space is ids, never visible text — a partial or text match is
+  // inert, and selection is the only thing that changes.
+  static function byName() {
+    var doc = Golden.doc();
+    var s = Shell.start();
+
+    var sCnt = Shell.selectByName(s, doc, "cnt");
+    assert((sCnt.sel : String) == "cnt", "typing the id cnt selects cnt");
+
+    var sInc = Shell.selectByName(s, doc, "inc");
+    assert((sInc.sel : String) == "inc", "typing the id inc selects inc");
+
+    // The address space is ids, not visible text: the text node's content is
+    // "0" and the button's label is "+1" — neither selects.
+    assert(Shell.selectByName(s, doc, "0").sel == null,
+      "a node's visible text is not its address");
+    assert(Shell.selectByName(s, doc, "+1").sel == null,
+      "a button's label is not its address");
+
+    // An unknown name is inert — selection untouched, no refusal.
+    assert(Shell.selectByName(s, doc, "nope").sel == null,
+      "an unknown name is inert");
+
+    // A name that is a prefix of an id does not match — exact only.
+    assert(Shell.selectByName(s, doc, "cn").sel == null,
+      "a prefix is not an id");
   }
 
   // Every session field survives a page switch, not the selection alone: a
@@ -205,6 +238,32 @@ class TestShell {
     assert(Tok.rail("icon-only") > Tok.wb("ctl"), "the collapsed rail still clears its controls");
   }
 
+  // One page declaration drives the rail, the Page menu group and the ⌘n chords —
+  // so a page appended to `Shell.pages` yields a fourth rail button, a fourth
+  // menu item and a working ⌘4 with no other source change. The loop is indexed
+  // off the declaration, not a literal three, which is what makes the property
+  // hold: every surface is `pages[i]`, never a restatement of the list.
+  static function pages() {
+    var t = Shell.table();
+    var group = null;
+    for (g in Shell.menu()) if (g.name == "Page") group = g;
+    assert(group != null, "there is no Page menu group");
+    assert(group.items.length == Shell.pages.length,
+      'the Page group carries ${group.items.length} items for ${Shell.pages.length} pages');
+    assert(Shell.railbar().length == Shell.pages.length + 1,
+      'the rail carries ${Shell.railbar().length} controls for ${Shell.pages.length} pages');
+    for (i in 0...Shell.pages.length) {
+      var name = Shell.pageName(Shell.pages[i]);
+      assert(Shell.railbar()[i] == name, 'rail button $i names "${Shell.railbar()[i]}", not "$name"');
+      assert(group.items[i].name == name, 'Page item $i names "${group.items[i].name}", not "$name"');
+      assert(group.items[i].key == Std.string(i + 1), '$name is on ⌘${group.items[i].key}, not ⌘${i + 1}');
+      assert(t[i].name == name && t[i].key == Std.string(i + 1),
+        'table row $i is "${t[i].name}" ⌘${t[i].key}, not "$name" ⌘${i + 1}');
+    }
+    // The rail's trailing control is Publish, which is not a page.
+    assert(Shell.railbar()[Shell.pages.length] == Shell.PUB, "the rail does not end on Publish");
+  }
+
   // The preview is the device at reading height: one height for every preset,
   // the proportion the token pair gives that device, and a box the graph beside
   // it can dominate. The served `peek` verdict measures the frame it produces.
@@ -281,6 +340,7 @@ class TestShell {
       var s = Shell.go(Shell.start(), p);
       for (i in 0...3) switch Eval.press(rt, "inc") {
         case SOk(next): rt = next;
+        case SCheckout(_): rt;
         case SRefusal(r): assert(false, 'press refused in ${Shell.pageName(p)}: ${r.render()}');
       }
       var shown = "";
@@ -515,7 +575,7 @@ class TestShell {
     // Every control on the bar is a command the registry holds, or one of the
     // two values it carries. A control off the registry is a control the
     // palette, the menu and the chord cannot reach.
-    var vals = ["Device", "Zoom"];
+    var vals = ["Device", "Render", "Zoom"];
     for (n in seen) {
       if (vals.indexOf(n) >= 0) continue;
       var known = false;
@@ -833,6 +893,48 @@ class TestShell {
     assert(Shell.owner(app, (("nope" : NodeId))) == null, "a part the document has not got has no container");
   }
 
+  // The command registry is one table keyed by id, rendered per page. This is the
+  // proof the seam carries: ids are unique and shaped like `a.b`, every name is
+  // legal chrome, each page carries its panels' commands, and the page verbs are
+  // exclusive to the page that owns them.
+  static function registry() {
+    var all: Array<String> = [];
+    for (p in Shell.pages) {
+      var cs = Shell.commands(p);
+      assert(cs.length > 0, 'the $p registry is empty');
+      for (c in cs) {
+        if (all.indexOf(c.id) < 0) all.push(c.id);
+        var seg = c.id.split(".");
+        assert(seg.length >= 1 && seg.length <= 2, 'the id "${c.id}" is not one or two segments');
+        for (s in seg)
+          assert(s == s.toLowerCase() && s.indexOf("-") < 0 && s.length > 0,
+            'the id "${c.id}" carries a capital, a hyphen, or an empty segment');
+        assert(Shell.chrome.indexOf(c.name) >= 0, 'the name "${c.name}" is not in the chrome set');
+        law(c.name);
+      }
+      for (pn in Shell.panes(p)) {
+        var id = "panel." + pn.toLowerCase();
+        var hit = false;
+        for (c in cs) if (c.id == id) hit = true;
+        assert(hit, 'the $p registry carries no "$id" command');
+      }
+    }
+    var logic = Shell.commands(PLogic);
+    for (c in logic) assert(c.id != "insert", 'insert leaked onto the Logic page');
+    var design = Shell.commands(PDesign);
+    var designHasInsert = false;
+    for (c in design) if (c.id == "insert") designHasInsert = true;
+    assert(designHasInsert, 'insert is missing from the Design page');
+    // The universal table is page-scoped for panels, so the true set is the
+    // de-duped union of the per-page phase lists — the same derivation the
+    // palette, rail and chord dispatch read.
+    var uni: Array<String> = [];
+    for (pg in Shell.pages)
+      for (c in Shell.phaseCommands(null, pg))
+        if (uni.indexOf(c.id) < 0) uni.push(c.id);
+    assert(all.length == uni.length, 'the per-page union has ${all.length} ids, the universal set has ${uni.length}');
+  }
+
   // Every declared box on every page's screen, as one string. The dump is what
   // D68 is asserted on: take it, move the state, take it again.
   static function dump(s: St): String {
@@ -870,6 +972,28 @@ class TestShell {
     var u = Tok.unit();
     assert(Shell.slot("Device") % u == 0 && Shell.slot("Zoom") % u == 0,
       "a pick's box is off the lattice");
+  }
+
+  // The frame rendering is a closed value on St — `device` (bezel) or `screen`
+  // (hairline) — and it obeys the same D68 law the device preset does: toggling
+  // the rendering leaves every other region's box byte-identical, the label
+  // names the rendering in force, and the device preset survives the round trip.
+  static function rendered() {
+    var s = Shell.start();
+    var before = dump(s);
+    for (r in Shell.renders()) {
+      var t = Shell.rend(s, r);
+      assert(Shell.says("Render", t) == Shell.cap(r),
+        'the rendering\'s label does not carry its value at ${Shell.cap(r)}');
+      assert(dump(t) == before,
+        'D68: the screen re-laid out when the rendering became ${Shell.cap(r)}');
+      assert(Shell.slot("Render") >= Shell.pickWidth([r]),
+        'D68.1: "${Shell.cap(r)}" does not fit the box the bar gives the rendering');
+      assert(t.frame == s.frame,
+        'the device preset did not survive the rendering round trip at ${Shell.cap(r)}');
+    }
+    assert(Shell.slot("Render") % Tok.unit() == 0,
+      "the rendering pick's box is off the lattice");
   }
 
   // A pick commits in one gesture over a closed scale, and every value it can
@@ -971,6 +1095,7 @@ class TestShell {
       case PRefusal(r): {h: h, rt: rt, no: r};
       case PApp(doc): switch ui.Hist.Doc.morph(rt, doc) {
         case SOk(next): {h: ui.Hist.Doc.step(h, next, "golem"), rt: next, no: null};
+        case SCheckout(_): {h: h, rt: rt, no: null};
         case SRefusal(r): {h: h, rt: rt, no: r};
       }
     };
@@ -1015,6 +1140,7 @@ class TestShell {
       "the accepted section is not last among the root's kids");
     var back = ui.Hist.Doc.undo(a.h);
     switch ui.Hist.Doc.restore(a.rt, back.cur) {
+      case SCheckout(_): assert(false, 'the undo of an accept is a checkout');
       case SRefusal(r): assert(false, 'the undo of an accept is refused: ${r.render()}');
       case SOk(pre):
         assert(Ser.serializeApp(pre.app) == before,

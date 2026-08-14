@@ -158,6 +158,14 @@ class Html implements kernel.emit.Target {
              role);
   }
 
+  // Checkout has no nav target and no handler body — it needs a live endpoint,
+  // so a static export degrades to a visible, inert button rather than vanishing
+  // (vanishing would be the invisible degradation the portability rule refuses).
+  public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
+                           st: Style, role: Role): String {
+    return wrap('<button id="${eid(id)}"${sty(id, role, st)}>${Site.esc(label)}</button>\n', role);
+  }
+
   public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
                         role: Role): String {
     if (!runtime) return "";

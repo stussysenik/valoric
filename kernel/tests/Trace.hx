@@ -41,6 +41,8 @@ class Trace {
         case SOk(next):
           rt = next;
           out.push('$tag ok ${Eval.renderView(rt)}');
+        case SCheckout(list):
+          out.push('$tag checkout $list');
         case SRefusal(r):
           out.push('$tag no ${r.gate == G1Shape ? "g1" : "g2"} ${r.render()}');
       }

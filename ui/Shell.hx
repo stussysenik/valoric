@@ -43,7 +43,13 @@ typedef Pick = {
   // move; the graph's is the edge between them. Like `settle`, it is a value
   // rather than a branch — the release reads the same two lines on both
   // canvases and only the functions differ.
-  wire: Null<(App, NodeId, NodeId) -> Null<App>>
+  wire: Null<(App, NodeId, NodeId) -> Null<App>>,
+  // The bar drawn during a drag to promise where the part lands, or null when
+  // the surface has no gap to land in. The artboard's absolute pin has no gap
+  // — the drag ghost is the whole preview — so it passes null and the reorder
+  // bar is never drawn over a gesture that settles absolutely. Like the other
+  // two, a value rather than a branch: the move handler reads one line.
+  land: Null<(App, NodeId, Int, Int, Array<Hit>) -> Null<Hit>>
 };
 #end
 
@@ -70,6 +76,15 @@ typedef Bade = { s: St, why: Null<Refusal> };
 // guide stands at scene x, a horizontal one at scene y.
 typedef Guide = { vert: Bool, at: Int };
 
+// The command registry: one entry per act the face can dispatch, addressed by
+// a hierarchical id (`page.design`, `panel.inspector`, `zoom.in`) and the
+// title a person reads. The palette, the chords and the menu bar are three
+// renderings of this one array, so a command added here arrives on every
+// surface with no second list to keep in step. Page-keyed: a command stands
+// only on the page that carries it (`insert` Design, `preview` Logic,
+// `zoom.*` off Logic); the rest stand everywhere.
+typedef Cmd = { id: String, name: String };
+
 @:structInit class St {
   public var page: PageKind;
   public var sel: Null<NodeId>;
@@ -80,6 +95,7 @@ typedef Guide = { vert: Bool, at: Int };
   public var lhalf: Array<Bool>; // left panel at half height, one entry per page
   public var rhalf: Array<Bool>; // right panel at half height, one entry per page
   public var frame: String; // "desktop", "tablet", "phone"
+  public var render: String; // "device" (bezel) | "screen" (hairline edge)
   public var words: Bool;   // rail labels beside the icons, off = icons alone
   public var peek: Bool;    // the device preview stands on the Logic page
   public var playing: Bool; // playback state
@@ -103,8 +119,11 @@ class Shell {
     "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
     "Code",
-    "Inspector", "Palette", "Half", "Preview", "Zoom In", "Zoom Out",
-    "Pan", "100%", "Zoom Selection", "Rulers", "Guides"
+    "Inspector", "Palette", "Commands", "History", "Half", "Preview",
+    "Zoom In", "Zoom Out", "Pan", "100%", "Zoom Selection", "Rulers", "Guides",
+    "Device", "Screen",
+    "Column", "Row", "Label", "Button", "Field", "Each", "Image", "Grid", "Screens",
+    "Checkout"
   ].concat([for (a in aligns()) a.w]).concat([for (s in stacks()) cap(s)]);
 
   // The six align acts as data: the word, the container shape whose cross axis
@@ -129,7 +148,7 @@ class Shell {
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
-      frame: "desktop", words: true, peek: true, playing: false,
+      frame: "desktop", render: "device", words: true, peek: true, playing: false,
       tl: tlTok("min"),
       cam: [for (p in pages) {x: 0, y: 0, z: Cam.Z_ONE}],
       tool: Tools.init(),
@@ -149,7 +168,7 @@ class Shell {
       page: s.page, sel: s.sel, left: s.left, right: s.right,
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
-      frame: s.frame, words: s.words, peek: s.peek, playing: s.playing,
+      frame: s.frame, render: s.render, words: s.words, peek: s.peek, playing: s.playing,
       tl: s.tl,
       cam: s.cam.copy(), tool: s.tool, stack: s.stack, bid: s.bid,
       rules: s.rules, guides: [for (g in s.guides) g.copy()]
@@ -191,6 +210,16 @@ class Shell {
     return n;
   }
 
+  // The palette's text entry, by exact node id. A typed name selects the node
+  // iff the document holds it; an unknown name is inert — selection untouched,
+  // no refusal — because a partial name is not a failure (D105). The address
+  // space is ids, never visible text: a node whose text is `Count` is addressed
+  // as `cnt`, and typing `Count` is inert.
+  public static function selectByName(s: St, app: App, name: String): St {
+    if (Ir.nodeIds(app).indexOf(name) >= 0) return select(s, name);
+    return s;
+  }
+
   public static function label(s: St, on: Bool): St {
     var n = dup(s);
     n.words = on;
@@ -220,6 +249,23 @@ class Shell {
     var n = dup(s);
     n.frame = key;
     return n;
+  }
+
+  // The frame is drawn one of two ways: `device` wears a bezel (the token band
+  // and radius), `screen` is a hairline edge with no bezel. The value is held
+  // on St and switched from the surface, so the rendering is a closed value
+  // the way the device is, not a branch in the renderer.
+  public static function rend(s: St, key: String): St {
+    var n = dup(s);
+    n.render = key;
+    return n;
+  }
+
+  // The two renderings, in the order the control walks them. A rendering is a
+  // closed value, so the scale is this two-word list — widen it and the
+  // renderer must grow a branch for the new word.
+  public static function renders(): Array<String> {
+    return ["device", "screen"];
   }
 
   // The stack is the same kind of value as the device: one held for the whole
@@ -285,6 +331,19 @@ class Shell {
     var n = dup(s);
     n.tool = {tool: t, drawing: false, startX: 0, startY: 0, curX: 0, curY: 0};
     return n;
+  }
+
+  // The kind a newly-drawn part is born as. The IR has no shape kinds yet — a
+  // drawn rectangle or ellipse can only stand as a container today, so every
+  // drawing tool maps to the closest existing constructor. The gesture still
+  // creates a real, pinned, selectable part at a snapped absolute origin; giving
+  // the drawn shape its own size and silhouette is the shape-kind change, not a
+  // gesture change, and is named in the handoff.
+  public static function toolKind(t: Tool): NodeKind {
+    return switch t {
+      case TText: NText("");
+      case _: NStack(DV, Within, []);
+    };
   }
 
   public static function pageName(p: PageKind): String {
@@ -406,7 +465,8 @@ class Shell {
   public static final samples: Array<NodeKind> = [
     NStack(DV, Within, []), NStack(DH, Within, []),
     NText(""), NButton("", AIncr("")), NInput("", ""),
-    NEach("", []), NImg("", "Image"), NGrid(C2, Within, []), NScreen("", [])
+    NEach("", []), NImg("", "Image"), NGrid(C2, Within, []), NScreen("", []),
+    NCheckout("", "")
   ];
 
   // The placeable vocabulary: one entry per word the grammar can be spoken as,
@@ -526,6 +586,112 @@ class Shell {
   // that never calls mount.
   public static var hasClock = false;
 
+  // The menu a command hangs in, derived from its id so no row carries a
+  // string that can drift from its group. Every id below maps here, so a
+  // command's menu is never typed twice.
+  static function group(id: String): String {
+    if (id.indexOf("page.") == 0) return "Page";
+    if (id == "reset" || id.indexOf("edit.") == 0 || id.indexOf("align.") == 0 ||
+        id == "insert" || id.indexOf("kind.") == 0 || id.indexOf("golem") == 0) return "Edit";
+    if (id == "publish" || id.indexOf("stack.") == 0) return "File";
+    return "View";
+  }
+
+  // The ⌘ key a command answers to, derived from its id. An empty string means
+  // no chord — the command is still reachable by name from the palette and the
+  // menu bar. One field, so a chord is not a second table.
+  static function chordFor(id: String): String {
+    return switch (id) {
+      case "page.design": "1";
+      case "page.logic": "2";
+      case "page.motion": "3";
+      case "edit.undo": "z";
+      case "edit.redo": "⌘⇧z";
+      case "zoom.in": "=";
+      case "zoom.out": "-";
+      case "zoom.fit": "⇧1";
+      case "zoom.100": "0";
+      case "zoom.selection": "⇧2";
+      case "view.rulers": "⇧3";
+      case "golem": "g";
+      case "palette": "k";
+      default: "";
+    };
+  }
+
+  // The page's bound registry: one entry per act this page exposes, each with a
+  // stable id and the chrome word it is spoken as. `table(b)` is the universal
+  // set the gate drives; `commands(p)` is the page-filtered set the rail, the
+  // palette and the chord dispatch read. Both derive from the same id scheme,
+  // so a word on the page is always a word in the universal table.
+  // The universal command set for a phase, before page filtering. `run()`
+  // resolves against this (the gate drives every name in it), so it must hold
+  // every act the surface can speak. `p` is only needed for the panel rows,
+  // which are absent on the universal path. One derivation — the palette, the
+  // rail and the chord dispatch all read filters of this list.
+  public static function phaseCommands(?b: Bid, ?p: PageKind): Array<Cmd> {
+    var phase = b == null ? BNone : b;
+    var all: Array<Cmd> = [];
+    for (pg in pages) all.push({id: "page." + pageName(pg).toLowerCase(), name: pageName(pg)});
+    all.push({id: "reset", name: "Reset"});
+    all.push({id: "edit.undo", name: "Undo"});
+    all.push({id: "edit.redo", name: "Redo"});
+    for (d in devs()) all.push({id: "dev." + d, name: cap(d)});
+    for (r in renders()) all.push({id: "render." + r, name: cap(r)});
+    all.push({id: "preview", name: "Preview"});
+    all.push({id: "zoom.in", name: "Zoom In"});
+    all.push({id: "zoom.out", name: "Zoom Out"});
+    all.push({id: "zoom.fit", name: "Fit"});
+    all.push({id: "zoom.100", name: "100%"});
+    all.push({id: "zoom.selection", name: "Zoom Selection"});
+    all.push({id: "view.pan", name: "Pan"});
+    all.push({id: "view.rulers", name: "Rulers"});
+    for (a in aligns()) all.push({id: "align." + a.w.split(" ")[1].toLowerCase(), name: a.w});
+    all.push({id: "insert", name: "Insert"});
+    for (k in kinds()) all.push({id: "kind." + k.w.toLowerCase(), name: k.w});
+    if (phase == BNone) all.push({id: "golem", name: "Golem"});
+    if (phase != BNone) { all.push({id: "golem.accept", name: "Accept"}); all.push({id: "golem.reject", name: "Reject"}); }
+    all.push({id: "palette", name: "Commands"});
+    all.push({id: "history", name: "History"});
+    all.push({id: "publish", name: "Publish"});
+    for (s in stacks()) all.push({id: "stack." + s.toLowerCase(), name: cap(s)});
+    if (p != null) for (pn in panes(p)) all.push({id: "panel." + pn.toLowerCase(), name: pn});
+    return all;
+  }
+
+  // The page's bound registry: the universal set filtered to the acts that act
+  // on this page. The palette, the rail tabs and the chord dispatch read this;
+  // `run()` reads the universal set, so a command the gate drives is never
+  // hidden by the page it is not currently on.
+  public static function commands(p: PageKind, ?b: Bid): Array<Cmd> {
+    return [for (c in phaseCommands(b, p)) if (visible(c.id, p)) c];
+  }
+
+  // Whether an id is reachable on a given page. Page verbs always show; the
+  // viewport acts hide on Logic (no artboard there); Insert is Design-only.
+  static function visible(id: String, p: PageKind): Bool {
+    if (id.indexOf("page.") == 0) return true;
+    if (id == "reset" || id == "palette" || id == "history" || id == "publish") return true;
+    if (id.indexOf("edit.") == 0 || id.indexOf("golem") == 0) return true;
+    if (id.indexOf("dev.") == 0 || id.indexOf("render.") == 0 || id.indexOf("stack.") == 0) return true;
+    if (id.indexOf("align.") == 0 || id.indexOf("kind.") == 0) return true;
+    if (id.indexOf("panel.") == 0) return [for (pn in panes(p)) pn.toLowerCase()].indexOf(id.substr(6)) >= 0;
+    if (id == "preview") return p != PLogic;
+    if (id.indexOf("zoom.") == 0 || id == "view.pan" || id == "view.rulers") return p == PDesign;
+    if (id == "insert") return p == PDesign;
+    return true;
+  }
+
+  // Resolve a name or id to its command against the universal set. The gate
+  // drives `run()` over every name the surface speaks, so a hit by name is the
+  // common case; an id is the seam the palette and the rail use.
+  public static function resolve(cmd: String, ?b: Bid): Null<Cmd> {
+    var cs = phaseCommands(b);
+    for (c in cs) if (c.id == cmd) return c;
+    for (c in cs) if (c.name == cmd) return c;
+    return null;
+  }
+
   // The phase is a parameter rather than a read of session state: the table is
   // pure, so a test names the phase it wants and the page passes the one it is
   // in. A caller that has no proposal in flight omits it.
@@ -541,6 +707,7 @@ class Shell {
     out.push({name: "Undo", key: "z", menu: "Edit"});
     out.push({name: "Redo", key: "⌘⇧z", menu: "Edit"});
     for (d in devs()) out.push({name: cap(d), key: "", menu: "View"});
+    for (r in renders()) out.push({name: cap(r), key: "", menu: "View"});
     out.push({name: "Preview", key: "", menu: "View"});
     out.push({name: "Zoom In", key: "=", menu: "View"});
     out.push({name: "Zoom Out", key: "-", menu: "View"});
@@ -630,12 +797,12 @@ class Shell {
   // Every control one surface draws, named and in the order it draws them.
   // The toolbar is built by walking this list, so what the page shows and what
   // this says cannot disagree, and a control can be counted before a browser
-  // exists to measure it. `Device` and `Zoom` are the two values the bar
-  // carries — a preset and a percentage; every other entry is a command in
-  // `table`.
+  // exists to measure it. `Device`, `Render` and `Zoom` are the three values
+  // the bar carries — a preset, a rendering and a percentage; every other
+  // entry is a command in `table`.
   public static function toolbar(p: PageKind, peek: Bool, ?b: Bid): Array<String> {
     var out: Array<String> = [];
-    if (p != PLogic || peek) out.push("Device");
+    if (p != PLogic || peek) { out.push("Device"); out.push("Render"); }
     if (p != PLogic) {
       out.push("Zoom Out");
       out.push("Zoom");
@@ -695,6 +862,7 @@ class Shell {
   public static function says(n: String, s: St): String {
     return switch n {
       case "Device": cap(s.frame);
+      case "Render": cap(s.render);
       case _: n;
     }
   }
@@ -708,6 +876,7 @@ class Shell {
   public static function slot(n: String): Int {
     return switch n {
       case "Device": pickWidth(devs());
+      case "Render": pickWidth(renders());
       case "Zoom": Tok.space(Sections) + Tok.space(Within);
       case _: Tok.wb("ctl");
     }
@@ -806,7 +975,7 @@ class Shell {
   public static function summon(now: Void->St, model: String, said: String,
       w: kernel.golem.Wire.Wire, at: Int, back: Bade->Void): Void {
     Repair.parseAsync(plead(model, said), kernel.golem.Golem.ask(Reg.pinned(), w),
-      r -> back(land(now(), at, r)));
+      r -> back(landRepair(now(), at, r)));
   }
 
   // What an answer does to the page. A continuation that lands while the page
@@ -814,7 +983,7 @@ class Shell {
   // discarded whole: the state comes back untouched and no refusal is spoken.
   // Without this a slow first answer overwrites a fast second one, and a
   // proposal nobody asked for appears.
-  public static function land(s: St, at: Int, r: Repaired): Bade {
+  public static function landRepair(s: St, at: Int, r: Repaired): Bade {
     var waiting = switch s.bid {
       case BWait(w): w == at;
       case _: false;
@@ -867,6 +1036,17 @@ class Shell {
   // array the release writes, and nothing records that a drag happened.
   static var newG: Null<Guide> = null;
   static var dragG: Null<{i: Int, g: Guide}> = null;
+  // A drawing tool in flight over empty artboard space: the live rect, mirrored
+  // from `st.tool`. A press that lands on a part keeps the select/move path
+  // below, so a drawing tool creates only where there is nothing — penpot's own
+  // rule. Null between gestures.
+  static var dragTool: Null<{ts: ToolState}> = null;
+  // A resize in flight from one of the selection handles: which node, which
+  // handle (i/j in 0..2, the corner/edge grabbed), the original box, and the
+  // snapped live box the preview paints. Null between gestures. The handles
+  // are drawn whether or not this is set — so a handle that renders MUST act,
+  // and this is the state that makes it (D44).
+  static var dragHandle: Null<{id: String, i: Int, j: Int, ox: Int, oy: Int, ow: Int, oh: Int, gx: Int, gy: Int, gw: Int, gh: Int}> = null;
 
   // The gap a drag in flight will land in, in scene coordinates. Null between
   // gestures and whenever the point names no receiving stack — the same
@@ -1012,76 +1192,6 @@ class Shell {
     }
   }
 
-  // Handlers bind to the table by name — one row, one act. A row with no act
-  // throws the first time the registry is read, which the face's zero-error
-  // gate catches; it cannot reach a surface as a dead control.
-  static function commands(): Array<{name: String, key: String, menu: String, run: Void->Void}> {
-    return [for (c in table(st.bid)) {name: c.name, key: c.key, menu: c.menu, run: act(c.name)}];
-  }
-
-  static function act(n: String): Void->Void {
-    for (p in pages)
-      if (pageName(p) == n) return function() { st = go(st, p); buildPage(); };
-    // Swapping the device is an act like any other: one row here, and the
-    // dropdown below is a rendering of it rather than a second implementation.
-    for (d in devs())
-      if (cap(d) == n) return function() { st = dev(st, d); buildPage(); };
-    // The stack changes one value and the sheet holding the picker stays open:
-    // a rebuild here would close the popover the choice was made in, and the
-    // only thing on screen that reads the stack is the row itself.
-    for (s in stacks())
-      if (cap(s) == n) return function() { st = stk(st, s); syncStack(); };
-    for (p in kinds())
-      if (p.w == n) return function() place(p.k);
-    for (a in aligns())
-      if (a.w == n) return function() lay(a.col, a.v);
-    return switch n {
-      case "Reset": function() { into(Eval.init(rt.app), "reset"); fill(); };
-      case "Undo": undo;
-      case "Redo": redo;
-      case "Preview": function() { st = peek(st, !st.peek); buildPage(); };
-      // The two keyboard zooms anchor at the region's centre, so the thing
-      // being looked at stays looked at. The pointer zoom anchors at the
-      // pointer; both go through the same `zoomAt`.
-      case "Zoom In": function() look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), true)));
-      case "Zoom Out": function() look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), false)));
-      // Fit frames the whole scene: every part unioned with the device frame.
-      // An empty document has no extent, so the act has nothing to do and the
-      // camera does not move — a refusal for that would be noise.
-      case "Fit": function() frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
-      // The same act over the selected part's box alone. With nothing selected
-      // it is Fit, so the chord is never dead.
-      case "Zoom Selection": function() {
-        var s = st.sel;
-        if (s != null) for (h in hits) if ((h.id : String) == (s : String)) { frame(h); return; }
-        frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
-      };
-      // The known place. Not a fit — 1:1 with the scene origin at the region's
-      // top-left, so a person who is lost has one press back to a coordinate
-      // system they can read.
-      case "100%": function() look(Cam.one());
-      // Arms the same latch held space arms. The next press pans and the
-      // release drops it, so nothing outlives the gesture and `St` never
-      // records that panning happened.
-      case "Pan": function() { spaceHeld = true; };
-      case "Rulers": function() { st = ruled(st, !st.rules); buildPage(); };
-      case "Insert": insert;
-      case "Play": function() {
-        st = play(st);
-        if (st.playing) pulse0 = Browser.window.performance.now();
-        contentDirty = true;
-        overlayDirty = true;
-      };
-      case "Golem": golem;
-      case "Accept": keep;
-      case "Reject": drop;
-      case "Publish": toggle;
-      case "Commands": openPal;
-      case "History": function() Dev.toggle(Browser.document.querySelector(".top"), hist);
-      case _: throw 'command "$n" is on the table with no act';
-    };
-  }
-
   static function key(e: js.html.KeyboardEvent): Void {
     if (e.key == " ") { spaceHeld = true; e.preventDefault(); return; }
     // Escape leaves one surface at a time, innermost first: the palette stands
@@ -1112,6 +1222,7 @@ class Shell {
           if (doc != null) {
             switch ui.Hist.Doc.morph(rt, doc) {
               case SOk(next): into(next, "delete");
+              case SCheckout(_): rt;
               case SRefusal(r): say(r);
             }
             st = select(st, null);
@@ -1120,36 +1231,109 @@ class Shell {
         }
         return;
       }
+      // Arrow keys nudge the selected part one lattice cell; ⇧ eight cells. Each
+      // is one op and one undo step, committed through the same X/Y seam drag
+      // and the inspector type-in go through — so a nudge, a drag and a typed
+      // number that land on the same cell write byte-identical documents.
+      switch e.key {
+        case "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown":
+          if (st.sel != null) {
+            var at = Project.pos(rt, st.sel);
+            if (at != null) {
+              e.preventDefault();
+              var cell = Tok.unit();
+              var delta = e.shiftKey ? cell * 8 : cell;
+              var axis = (e.key == "ArrowLeft" || e.key == "ArrowRight") ? "X" : "Y";
+              var v = axis == "X" ? at.x : at.y;
+              if (e.key == "ArrowLeft" || e.key == "ArrowUp") v -= delta; else v += delta;
+              edit(st.sel, axis, Std.string(v));
+            }
+          }
+          return;
+        case _:
+      }
     }
     // A `⇧`-prefixed chord is taken with shift alone, so the viewport acts sit
-    // where every canvas tool puts them without colliding with the ⌘ set.
-    for (c in commands())
+    // where every canvas tool puts them without colliding with the ⌘ set. The
+    // chord source is the frozen table; dispatch resolves the name through the
+    // registry so every instrument shares one path.
+    for (c in table(st.bid))
       if (c.key.length > 1 && c.key.charAt(0) == "⇧" && e.shiftKey && !e.metaKey
           && c.key.substr(1) == e.key) {
         e.preventDefault();
-        c.run();
+        run(c.name);
         return;
       }
     // The platform's redo is ⌘⇧Z: a `⌘⇧`-prefixed chord is taken with both
     // keys, so it cannot collide with a ⇧-alone viewport act or a typed letter.
-    for (c in commands())
+    for (c in table(st.bid))
       if (c.key.length > 2 && c.key.substr(0, 2) == "⌘⇧" && e.metaKey && e.shiftKey
           && c.key.substr(2) == e.key) {
         e.preventDefault();
-        c.run();
+        run(c.name);
         return;
       }
     if (!e.metaKey) return;
-    for (c in commands())
+    for (c in table(st.bid))
       if (c.key != "" && c.key == e.key) {
         e.preventDefault();
-        c.run();
+        run(c.name);
         return;
       }
   }
 
+  // Carry the act for an id — executed directly so there is one path from
+  // every instrument (palette, rail, chord, menu). State mutators write `st`
+  // through `land()`, the single assignment seam, so this adds no new one.
+  static function perform(id: String): Void {
+    switch (id) {
+      case "page.design": st = go(st, PDesign); buildPage();
+      case "page.logic": st = go(st, PLogic); buildPage();
+      case "page.motion": st = go(st, PMotion); buildPage();
+      case "reset": into(Eval.init(rt.app), "reset"); fill();
+      case "edit.undo": undo();
+      case "edit.redo": redo();
+      case "dev.desktop" | "dev.tablet" | "dev.phone":
+        st = dev(st, id.substr(4)); buildPage();
+      case "render.device" | "render.screen":
+        st = rend(st, id.substr(7)); buildPage();
+      case "preview": st = peek(st, !st.peek); buildPage();
+      case "zoom.in": look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), true)));
+      case "zoom.out": look(Cam.zoomAt(cur(), mid().x, mid().y, Cam.step(cur(), false)));
+      case "zoom.fit": frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
+      case "zoom.selection":
+        var s = st.sel;
+        if (s != null) for (h in hits) if ((h.id : String) == (s : String)) { frame(h); return; }
+        frame(Project.extent(hits, frameSize(st.frame).w, frameSize(st.frame).h));
+      case "zoom.100": look(Cam.one());
+      case "view.pan": spaceHeld = true;
+      case "view.rulers": st = ruled(st, !st.rules); buildPage();
+      case "align.left" | "align.center" | "align.right" | "align.top" | "align.middle" | "align.bottom":
+        for (a in aligns()) if (("align." + a.w.split(" ")[1].toLowerCase()) == id) { lay(a.col, a.v); break; }
+      case "insert": insert();
+      case "kind.column" | "kind.row" | "kind.label" | "kind.button" | "kind.field" | "kind.each" | "kind.image" | "kind.grid" | "kind.screens" | "kind.checkout":
+        for (k in kinds()) if (("kind." + k.w.toLowerCase()) == id) { place(k.k); break; }
+      case "golem": golem();
+      case "golem.accept": keep();
+      case "golem.reject": drop();
+      case "palette": openPal();
+      case "history": Dev.toggle(Browser.document.querySelector(".top"), hist);
+      case "publish": toggle();
+      case "stack.html" | "stack.react" | "stack.next" | "stack.svelte" | "stack.vue" | "stack.wordpress":
+        st = stk(st, id.substr(6)); syncStack();
+      case "panel.inspector" | "panel.layers" | "panel.palette":
+        throw 'panel "$id" is a view, not an act';
+      case _: throw 'command "$id" is on the table with no act';
+    }
+  }
+
+  // The one seam a name or id reaches an act through. Resolves against the
+  // universal set (the gate drives every name the surface speaks), so a
+  // command is never hidden by the page it is not currently on.
   static function run(cmd: String): Void {
-    for (c in commands()) if (c.name == cmd) c.run();
+    var c = resolve(cmd);
+    if (c == null) throw 'command "$cmd" is not on the registry';
+    perform(c.id);
   }
 
   // Whether the registry offers a command right now. A control asks this
@@ -1244,6 +1428,14 @@ class Shell {
       function() run(cap(next(devs(), st.frame))));
   }
 
+  // The rendering toggle: the same drawn pick as the device preset, labelled
+  // with the rendering in force (`device` or `screen`). One press walks the
+  // closed scale, so the frame re-renders as bezel or hairline in one gesture.
+  static function renderCtl(): Element {
+    return dial("ren", cap(st.render), slot("Render"),
+      function() run(cap(next(renders(), st.render))));
+  }
+
   // A pick: one drawn control over a closed scale, on the same box the token
   // scale gives every other control. It is not a native widget — a native one
   // brings the host's own type, pad and arrow, and a flex row shrinks it below
@@ -1276,6 +1468,7 @@ class Shell {
   static function top(n: String, side: Array<String>): Element {
     return switch n {
       case "Device": preset();
+      case "Render": renderCtl();
       case "Zoom": zoomVal();
       case "Zoom In" | "Zoom Out" | "Fit": zoomCtl(n);
       // `rule` and not `rul`: the bands the toggle shows carry `rul`, and a
@@ -1374,6 +1567,25 @@ class Shell {
     try el.releasePointerCapture(id) catch (_: Dynamic) {}
   }
 
+  // Which selection handle (if any) a point is over for a selected part's box —
+  // the same 8 boxes the overlay paints (a 3×3 grid minus the centre, 8×8 each,
+  // outset by one Micro unit). i/j are each 0..2 naming the edge or corner; the
+  // centre (1,1) is never a handle. Null when the point is on the body, not a
+  // handle — so a press there stays a move, and a press on a handle becomes a
+  // resize. The half-handle (4) is generous enough to grab at any zoom.
+  static function handleAt(h: Hit, ax: Int, ay: Int): Null<{i: Int, j: Int}> {
+    var o = Tok.space(Micro);
+    var hx = [h.x - o, h.x + Std.int(h.w / 2), h.x + h.w + o];
+    var hy = [h.y - o, h.y + Std.int(h.h / 2), h.y + h.h + o];
+    var hh = 4;
+    for (i in 0...3) for (j in 0...3) {
+      if (i == 1 && j == 1) continue;
+      if (ax >= hx[i] - hh && ax <= hx[i] + hh && ay >= hy[j] - hh && ay <= hy[j] + hh)
+        return {i: i, j: j};
+    }
+    return null;
+  }
+
   // The one pointer contract. A press takes the part under it, the way every
   // direct-manipulation tool takes one — selecting first would cost a second
   // gesture. What the press MEANT is read on release: a pointer that never
@@ -1420,12 +1632,37 @@ class Shell {
       var h = null;
       if (id != null)
         for (hit in list) if ((hit.id : String) == (id : String)) { h = hit; break; }
-      if (h == null) { tap(null); return; }
+      if (h == null) {
+        // A drawing tool over empty artboard space begins a creation gesture:
+        // the drag is the part's rect, and what is drawn during it is exactly
+        // what the document takes when it ends — the same contract a move's
+        // ghost keeps. A press here is not a tap: nothing was hit to select.
+        if (st.tool.tool != TSelect) {
+          dragTool = {ts: Tools.begin(st.tool, at.x, at.y)};
+          capture(p.c, e.pointerId);
+          overlayDirty = true;
+          return;
+        }
+        tap(null); return;
+      }
       // The press opens a gesture, and a mark is what closes the group
       // before it: whatever was being typed is one op, and what this
       // gesture becomes is another.
       Log.emit(Mark, (id : String));
       st = select(st, id);
+      // A press on one of the selected part's eight handles is a resize, not a
+      // move — the handle the hand grabbed names which edges follow it (a corner
+      // moves two, an edge one), and the opposite edges hold still. The body
+      // between the handles stays a move below, so the two gestures share one
+      // press and never fight.
+      var han = handleAt(h, at.x, at.y);
+      if (han != null) {
+        dragHandle = {id: id, i: han.i, j: han.j, ox: h.x, oy: h.y, ow: h.w, oh: h.h,
+                      gx: h.x, gy: h.y, gw: h.w, gh: h.h};
+        capture(p.c, e.pointerId);
+        fill();
+        return;
+      }
       // A drag opens on any surface that has something for it to become. The
       // artboard's is a move, the graph's is an edge, and `move` carries which
       // one this gesture can end as — the ghost is a move in flight, so a graph
@@ -1451,19 +1688,52 @@ class Shell {
         overlayDirty = true;
         return;
       }
+      if (dragTool != null) {
+        // The drag is the part's own rect: the live box is the preview and the
+        // outcome, so the hand sees the part take shape under it. No part is
+        // moved — this is a creation gesture, so there is nothing to drag.
+        var at = to(e);
+        dragTool = {ts: Tools.move(dragTool.ts, at.x, at.y)};
+        overlayDirty = true;
+        return;
+      }
+      if (dragHandle != null) {
+        // The handle the hand grabbed names the edges that follow it: a corner
+        // (i,j in {0,2}) drags two edges, a side handle (i==1 xor j==1) drags
+        // one, and the opposite edges hold still — the classic resize box. The
+        // cursor is scene-absolute; the part's box is scene too, so the delta
+        // is direct. Each moved edge is lattice-snapped, and the box is floored
+        // at one cell so it can never invert past a point. What is drawn during
+        // the drag is exactly what the document takes when it ends.
+        var at = to(e);
+        var u = Tok.unit();
+        var r = dragHandle;
+        var nx = r.ox, ny = r.oy, nw = r.ow, nh = r.oh;
+        if (r.i == 0) { nw += r.ox - at.x; nx = at.x; }      // left edge follows
+        else if (r.i == 2) { nw = at.x - r.ox; }              // right edge follows
+        if (r.j == 0) { nh += r.oy - at.y; ny = at.y; }      // top edge follows
+        else if (r.j == 2) { nh = at.y - r.oy; }              // bottom edge follows
+        if (nw < u) nw = u;
+        if (nh < u) nh = u;
+        dragHandle = {id: r.id, i: r.i, j: r.j, ox: r.ox, oy: r.oy, ow: r.ow, oh: r.oh,
+                      gx: Snap.cell(nx), gy: Snap.cell(ny), gw: Snap.cell(nw), gh: Snap.cell(nh)};
+        overlayDirty = true;
+        fill();
+        return;
+      }
       if (dragNode == null) return;
       var at = to(e);
       var u = Tok.unit();
       if (Edit.moved(dragNode.sx, dragNode.sy, at.x, at.y, u)) dragNode.moved = true;
       dragNode.px = Edit.snap(at.x - dragNode.ox, u);
       dragNode.py = Edit.snap(at.y - dragNode.oy, u);
-      // The same point the release settles from, so what is drawn during the
-      // drag is what the document takes when it ends. A surface with no move
-      // has no gap to land in, so it reads none.
-      landBar = dragNode.move
-        ? Edit.landing(rt.app, dragNode.id,
-            dragNode.px + dragNode.ox, dragNode.py + dragNode.oy, p.list())
-        : null;
+      // A surface with no landing gap draws no bar — the drag ghost is then
+      // the whole preview, and what is drawn during the drag is exactly what
+      // the document takes when it ends. The point is the same one the release
+      // settles from, so the preview and the outcome cannot disagree.
+      landBar = p.land == null ? null
+        : p.land(rt.app, dragNode.id,
+            dragNode.px + dragNode.ox, dragNode.py + dragNode.oy, p.list());
       overlayDirty = true;
       fill();
     };
@@ -1482,6 +1752,91 @@ class Shell {
         st = unguide(st, st.page, g.i);
         if (!onBand(p.region(), e.clientX, e.clientY)) st = guide(st, st.page, g.g);
         buildPage();
+        return;
+      }
+      if (dragHandle != null) {
+        // Let go commits the live box the preview was already painting: the
+        // origin (if a left/top handle moved it) is pinned first, then the size
+        // — both through the same lattice a creation funnels through, so the
+        // outcome and the preview cannot disagree. A drag that never moved the
+        // handle is still a commit; the box is unchanged and that is a no-op the
+        // document absorbs.
+        var r = dragHandle;
+        dragHandle = null;
+        release(p.c, e.pointerId);
+        overlayDirty = true;
+        buildPage();
+        var pinned = Edit.move(rt.app, r.id, r.gx, r.gy, hits);
+        if (pinned != null) switch ui.Hist.Doc.morph(rt, pinned) {
+          case SOk(next): into(next, "move");
+          case SCheckout(_): rt;
+          case SRefusal(rr): say(rr);
+        }
+        var sized = Edit.resize(rt.app, r.id, r.gw, r.gh);
+        if (sized != null) switch ui.Hist.Doc.morph(rt, sized) {
+          case SOk(next): into(next, "size");
+          case SCheckout(_): rt;
+          case SRefusal(rr): say(rr);
+        }
+        fill();
+        return;
+      }
+      if (dragTool != null) {
+        // The drag is the part's rect; on release it becomes a real part. The
+        // gesture is a creation, so there is nothing to move — instead the
+        // lattice-snapped origin pins the new part absolutely, the same floor a
+        // move's drop lands on, and what was drawn is what the document takes.
+        var t = dragTool;
+        dragTool = null;
+        release(p.c, e.pointerId);
+        overlayDirty = true;
+        var r = Tools.rect(t.ts);
+        var u = Tok.unit();
+        var ox = Edit.snap(r.x, u);
+        var oy = Edit.snap(r.y, u);
+        var k = toolKind(t.ts.tool);
+        var id = Edit.mint(rt.app, k);
+        var doc = Edit.place(rt.app, st.sel, id, k);
+        if (doc == null) {
+          say(({gate: G1Shape, path: st.sel == null ? "root" : (st.sel : String),
+                msg: "nothing here can hold a part"} : Refusal));
+          fill();
+          return;
+        }
+        switch ui.Hist.Doc.morph(rt, doc) {
+          case SOk(next):
+            into(next, "insert");
+            // The placed part stands in the holder's flow; build the frame so the
+            // layout that reads its parent's box is current, then pin it at the
+            // snapped absolute origin — a re-run of the same gesture lands it
+            // on the same cell, because both reads funnel through one lattice.
+            buildPage();
+            var pinned = Edit.move(rt.app, id, ox, oy, hits);
+            if (pinned != null) switch ui.Hist.Doc.morph(rt, pinned) {
+              case SOk(next2): into(next2, "move");
+              case SCheckout(_): rt;
+              case SRefusal(rr): say(rr);
+            }
+            // The drawn size: the part is minted as an empty stack (0×0), so the
+            // drag's width/height are what make it visible — snap them to the same
+            // lattice a resize handle's drag will later land on, then commit. A
+            // re-run of the same gesture gives the same box, because both reads
+            // funnel through one lattice and the origin is already pinned.
+            var sw = Snap.cell(r.w);
+            var sh = Snap.cell(r.h);
+            var sized = Edit.resize(rt.app, id, sw, sh);
+            if (sized != null) switch ui.Hist.Doc.morph(rt, sized) {
+              case SOk(next3): into(next3, "size");
+              case SCheckout(_): rt;
+              case SRefusal(rr): say(rr);
+            }
+            st = select(st, id);
+            flashCount = 12;
+            flashId = id;
+          case SCheckout(_): rt;
+          case SRefusal(rr): say(rr);
+        }
+        fill();
         return;
       }
       if (dragNode == null) return;
@@ -1518,9 +1873,28 @@ class Shell {
       // the kernel's own sentence in the strip and advances no version.
       switch ui.Hist.Doc.morph(rt, doc) {
         case SOk(next): into(next, over != null ? "wire" : "move");
+        case SCheckout(_): rt;
         case SRefusal(r): say(r);
       }
       fill();
+    };
+    // A wheel has a cursor, so the zoom anchors at the point under it — the
+    // same anchor-hold equation the keyboard zoom uses at the region centre.
+    // Keyboard zoom is quantised to the ladder for a known place; a wheel or
+    // trackpad is continuous, so the scale is an exponential of the delta and
+    // only the anchor is shared. Without this the scene slides away from the
+    // point the hand is looking at, which reads as a glitch.
+    p.c.onwheel = function(e: js.html.WheelEvent) {
+      e.preventDefault();
+      e.stopPropagation();
+      var r = Cam.box(p.region());
+      var px = Math.round(e.clientX - r.left);
+      var py = Math.round(e.clientY - r.top);
+      var c = p.cam();
+      var factor = Math.exp(-e.deltaY * 0.0011);
+      var z1 = Std.int(c.z * factor);
+      if (z1 == c.z) z1 = c.z + (factor > 1 ? 1 : -1);
+      look(Cam.zoomAt(c, px, py, z1));
     };
   }
 
@@ -1534,14 +1908,26 @@ class Shell {
     fl.textContent = clip(cap(st.frame));
     s.appendChild(fl);
 
+    // The frame is one closed value on St: `device` wears the token bezel
+    // (band + radius), `screen` is a hairline edge with no bezel. The branch
+    // is here, in the renderer — the value itself lives on St and is switched
+    // from the surface, so a re-render is the only thing a toggle buys.
     var df = el("div", "device-frame");
-    var bd = Tok.bezelBand();
-    var rd = Tok.bezelRadius(st.frame);
-    df.style.width = (w + bd * 2) + "px";
-    df.style.height = (h + bd * 2) + "px";
-    df.style.border = bd + "px solid var(--semantic-hairline)";
-    df.style.borderRadius = rd + "px";
-    df.style.boxSizing = "border-box";
+    switch (st.render) {
+      case "screen":
+        df.style.width = w + "px";
+        df.style.height = h + "px";
+        df.style.border = Tok.hairline() + "px solid var(--semantic-hairline)";
+        df.style.boxSizing = "border-box";
+      case _:
+        var bd = Tok.bezelBand();
+        var rd = Tok.bezelRadius(st.frame);
+        df.style.width = (w + bd * 2) + "px";
+        df.style.height = (h + bd * 2) + "px";
+        df.style.border = bd + "px solid var(--semantic-hairline)";
+        df.style.borderRadius = rd + "px";
+        df.style.boxSizing = "border-box";
+    }
 
     cvwrap = el("div", "cvwrap");
     if (cv == null) {
@@ -1552,7 +1938,7 @@ class Shell {
       // The artboard's hits stand in the device's coordinates, not the box the
       // canvas happens to occupy, so the zoom scale is divided out here.
       pick({c: cv, region: function() return cvwrap, cam: function() return cur(),
-            list: function() return hits, settle: Edit.drop, wire: null});
+            list: function() return hits, settle: Edit.move, wire: null, land: null});
     }
     cvwrap.appendChild(cv);
     // The bands stand over the region's own edges, so showing them takes no
@@ -1618,12 +2004,10 @@ class Shell {
       } else {
         b.style.backgroundImage = "none";
       }
-      for (l in labels(c, len, vert)) {
-        var t = el("span", "tk");
-        t.textContent = Std.string(l.at);
-        if (vert) t.style.top = l.px + "px" else t.style.left = l.px + "px";
-        b.appendChild(t);
-      }
+      // No unit labels. The lattice (the gradient ticks) stays — it is the grid,
+      // not a value — but the numbers are the "units" the face refuses: a value
+      // belongs in the artboard, never in chrome, and the ruler is chrome.
+      for (l in labels(c, len, vert)) {};
     }
   }
 
@@ -1710,7 +2094,7 @@ class Shell {
             // and its device pixels are the same space: the identity camera.
             pick({c: gcv, region: function() return gwrap,
                   cam: function() return Cam.one(),
-                  list: function() return ghits, settle: null, wire: Edit.wire});
+                  list: function() return ghits, settle: null, wire: Edit.wire, land: null});
         }
         gwrap.appendChild(gcv);
         center.appendChild(gwrap);
@@ -1939,6 +2323,7 @@ class Shell {
         // Visual feedback: flash the newly placed element
         flashCount = 12;
         flashId = id;
+      case SCheckout(_): rt;
       case SRefusal(r): say(r);
     }
     fill();
@@ -2010,6 +2395,7 @@ class Shell {
               into(next, "golem", Writer.Golem);
               hasClock = rt.app.clock != null;
               buildPage();
+            case SCheckout(_): rt;
             case SRefusal(r): say(r);
           }
         }
@@ -2039,28 +2425,20 @@ class Shell {
     if (!ui.Hist.Doc.undoable(hist)) return;
     hist = ui.Hist.Doc.undo(hist);
     switch ui.Hist.Doc.restore(rt, hist.cur) {
-      case SOk(next): into(next, "undo");
+      case SOk(next): walk(next, "undo");
+      case SCheckout(_): rt;
       case SRefusal(r): say(r);
     }
-    if (picked() == null) {
-      var order = Project.order(rt.app);
-      st = select(st, order.length == 0 ? null : order[0].id);
-    }
-    fill();
   }
 
   static function redo(): Void {
     if (!ui.Hist.Doc.redoable(hist)) return;
     hist = ui.Hist.Doc.redo(hist);
     switch ui.Hist.Doc.restore(rt, hist.cur) {
-      case SOk(next): into(next, "redo");
+      case SOk(next): walk(next, "redo");
+      case SCheckout(_): rt;
       case SRefusal(r): say(r);
     }
-    if (picked() == null) {
-      var order = Project.order(rt.app);
-      st = select(st, order.length == 0 ? null : order[0].id);
-    }
-    fill();
   }
 
   static function insert(): Void {
@@ -2134,7 +2512,7 @@ class Shell {
     // the box never changes the geometry of the bar it hangs from.
     var draw = function() {
       rows.innerHTML = "";
-      for (c in sift(q.value, table(st.bid))) {
+      for (c in sift(q.value, commands(st.page))) {
         var b = el("button", "ctl node");
         b.setAttribute("data-name", c.name);
         b.textContent = c.name;
@@ -2146,8 +2524,14 @@ class Shell {
     q.oninput = function(_) draw();
     q.onkeydown = function(e: js.html.KeyboardEvent) {
       if (e.key != "Enter") return;
-      var hit = sift(q.value, table(st.bid));
-      if (hit.length == 0) return;
+      var hit = sift(q.value, commands(st.page));
+      if (hit.length == 0) {
+        // No command matches: a typed part name selects that node by exact id.
+        var s2 = selectByName(st, rt.app, q.value);
+        if (s2.sel != st.sel) { st = s2; buildPage(); }
+        shut();
+        return;
+      }
       var n = hit[0].name;
       shut();
       run(n);
@@ -2203,10 +2587,17 @@ class Shell {
 
   // `w` is the hand the step belongs to and defaults to the person, so an
   // accepted proposal is the one call site that names another.
-  static function into(next: Rt, act: String, ?w: Writer): Void {
+  // The single runtime seam every document step writes through: the pointer
+  // and the ledger. `into()` and `walk()` both land here, so the frame loop's
+  // two assignments are one place. Nothing else may write `rt` or `hist`.
+  static function land(next: Rt, act: String): Void {
     rt = next;
-    var was = hist.head;
     hist = ui.Hist.Doc.step(hist, rt, act);
+  }
+
+  static function into(next: Rt, act: String, ?w: Writer): Void {
+    var was = hist.head;
+    land(next, act);
     // A step that patched nothing is no struct: the corpus records the act
     // that landed — the pointer, the keystroke — and the commit only when a
     // version carries it. The path is the one the op patched, so the acts and
@@ -2227,6 +2618,19 @@ class Shell {
       if (bar != null && bar.className == "") bar.textContent = "";
     }
     overlayDirty = true;
+  }
+
+  // The ledger's own walk: land the restored document, then clear any
+  // selection the walk left naming nothing and repaint. `undo` / `redo`
+  // reach the ledger through here rather than `into()`, which logs a struct
+  // the walk is not.
+  static function walk(next: Rt, act: String): Void {
+    land(next, act);
+    if (picked() == null) {
+      var order = Project.order(rt.app);
+      st = select(st, order.length == 0 ? null : order[0].id);
+    }
+    fill();
   }
 
   // What is true now, written into the region the status strip already keeps
@@ -2277,6 +2681,7 @@ class Shell {
         if ((n.id : String) == (id : String) && Project.pressable(n))
           switch Eval.press(rt, id) {
             case SOk(next): into(next, "press"); acted = true;
+            case SCheckout(_): rt;
             case SRefusal(r): say(r);
           }
     if (!acted) into(rt, "pointer");
@@ -2636,6 +3041,7 @@ class Shell {
     }
     switch ui.Hist.Doc.morph(rt, doc) {
       case SOk(next): into(next, "prop");
+      case SCheckout(_): rt;
       case SRefusal(r): say(r);
     }
     fill();
@@ -2690,6 +3096,7 @@ class Shell {
         switch advance(rt, f.ms) {
           case null:
           case SOk(next): into(next, "play");
+          case SCheckout(_): rt;
           case SRefusal(r): say(r);
         }
       }
@@ -2744,6 +3151,27 @@ class Shell {
               ? dragNode : null;
             var over = Project.overlay(rt, hits, st.sel, ghost,
               ghost == null ? null : landBar, w, h, back.measure);
+            // Live creation preview: while a draw tool is held the part does not
+            // yet exist, so the scene has nothing to highlight — draw the
+            // in-flight rect itself, snapped to the same lattice the release
+            // will land it on, so the preview and the outcome cannot disagree.
+            if (dragTool != null) {
+              var r = Tools.rect(dragTool.ts);
+              if (r.w > 0 && r.h > 0) {
+                var u = Tok.unit();
+                var sx = Edit.snap(r.x, u);
+                var sy = Edit.snap(r.y, u);
+                over.cmds.push(DRect(sx, sy, r.w, r.h, CGrammarSoft, CGrammar, RS));
+              }
+            }
+            // Live resize preview: the selection halo paints the stale box, so
+            // while a handle is held the live snapped box is drawn over it — the
+            // hand sees the part resize under it, and what is drawn is exactly
+            // what the document takes when the handle lets go.
+            if (dragHandle != null) {
+              var r = dragHandle;
+              over.cmds.push(DRect(r.gx, r.gy, r.gw, r.gh, CGrammarSoft, CGrammar, RS));
+            }
             // Flash effect for newly placed elements
             if (flashCount > 0 && flashId != null) {
               for (h in hits) {
@@ -2991,7 +3419,7 @@ class Shell {
     var box = Browser.document.querySelector(".pal");
     var okPal = box != null
       && box.querySelector('input.ctl.cmd[aria-label="Commands"]') != null
-      && box.querySelectorAll(".rows .ctl.node").length == table(st.bid).length;
+      && box.querySelectorAll(".rows .ctl.node").length == commands(st.page).length;
     if (box != null) {
       var q: js.html.InputElement = cast box.querySelector("input");
       q.value = "log";
@@ -3431,7 +3859,7 @@ class Shell {
       var v1 = hist.versions.length;
       var o1 = hist.ops.length;
       var e1 = Log.count();
-      st = land(st, wat, RApp(cand, 1)).s;
+      st = landRepair(st, wat, RApp(cand, 1)).s;
       fill();
       var yes = cmd(note, "Accept");
       var no = cmd(note, "Reject");
@@ -3465,7 +3893,7 @@ class Shell {
         // nothing else: no version, no op, no byte of the document.
         var v2 = hist.versions.length;
         var e2 = Log.count();
-        st = land(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
+        st = landRepair(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
         fill();
         var nope = cmd(note, "Reject");
         if (nope == null) bid = false;
@@ -3477,7 +3905,7 @@ class Shell {
         bid = bid && Ser.serializeApp(rt.app) == c1;
         // A document step under a standing candidate discards it: the ordinary
         // edit path lands, and the two verdicts leave the strip with it.
-        st = land(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
+        st = landRepair(bade(st, BWait(wat)), wat, RApp(cand, 1)).s;
         fill();
         var stale = st.bid.match(BHold(_));
         run("Insert");
@@ -3899,7 +4327,7 @@ class Shell {
   static function acts(side: String): Bool {
     var rows = Browser.document.querySelectorAll('.pane.$side .rows .cat');
     if (rows.length == 0) return false;
-    var names = [for (c in commands()) c.name];
+    var names = parts();
     for (i in 0...rows.length) {
       var e: Element = cast rows.item(i);
       if (e.nodeName.toLowerCase() != "button") return false;

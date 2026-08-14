@@ -23,6 +23,7 @@ class TestAct {
   static function refuses(s: Stepped, render: String, what: String) {
     switch s {
       case SOk(_): assert(false, '$what: accepted, expected "$render"');
+      case SCheckout(_): assert(false, '$what: stepped to checkout, expected "$render"');
       case SRefusal(r):
         assert(r.gate == G2Graph && r.render() == render,
           '$what\n  got:  ${r.render()}\n  want: $render');

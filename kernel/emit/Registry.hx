@@ -24,7 +24,11 @@ private final reg: Array<Target> = [
   // offers the component and the project it drops into, in that order.
   new kernel.emit.targets.Next(),
   new kernel.emit.targets.Svelte(),
-  new kernel.emit.targets.Vue()
+  new kernel.emit.targets.Vue(),
+  // The WordPress division: the migration on-ramp. A creator meets a user where
+  // the user already is — inside WordPress — and the IR holds the canonical
+  // structure, so the same document reaches the web target and WP together.
+  new kernel.emit.targets.Wp()
 ];
 
 // The skins, listed the same way and for the same reason: a row here and a file

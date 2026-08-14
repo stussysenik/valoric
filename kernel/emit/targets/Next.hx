@@ -115,6 +115,9 @@ class Next implements Target {
   public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool,
                          st: Style, role: Role): String
     return r.button(id, label, bound, on, row, st, role);
+  public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
+                           st: Style, role: Role): String
+    return r.checkout(id, label, list, bound, st, role);
   public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
                         role: Role): String
     return r.input(id, cell, placeholder, st, role);

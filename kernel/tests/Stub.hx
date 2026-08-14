@@ -44,6 +44,7 @@ class Stub implements Target {
   public function stack(id: NodeId, dir: Dir, gap: SpaceRank, kids: Array<Kid>, st: Style, role: Role): String return log("stack");
   public function text(id: NodeId, content: String, bound: Null<String>, st: Style, role: Role): String return log("text");
   public function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style, role: Role): String return log("button");
+  public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>, st: Style, role: Role): String return log("checkout");
   public function input(id: NodeId, cell: CellId, placeholder: String, st: Style, role: Role): String return log("input");
   public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style, role: Role): String return log("each");
   public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String return log("img");

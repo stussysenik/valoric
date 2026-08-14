@@ -95,7 +95,7 @@ class Sect {
           out.push(e.id);
           walk(e.k, out);
         }
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
     }
   }
 
@@ -107,7 +107,7 @@ class Sect {
       case NGrid(cols, gap, kids): NGrid(cols, gap, place(kids, e, at));
       case NEach(src, kids): NEach(src, place(kids, e, at));
       case NScreen(at2, kids): NScreen(at2, place(kids, e, at));
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): null;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): null;
     }
   }
 

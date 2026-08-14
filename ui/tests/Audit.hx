@@ -234,11 +234,11 @@ class Audit {
   static function marks(html: String): { labels: Array<String>, iconless: Array<String> } {
     final labels = [], iconless = [];
     for (b in scan('<button class="ctl([^"]*)"[^>]*>(.*?)</button>', "s", html, 2)) {
-      // A pick is a value, not a command: the device preset carries the value
-      // in force on its label and nothing in its icon slot, the way the zoom
-      // value stands outside this walk entirely. A command without an icon is
-      // still named.
-      if (new EReg("\\bdev\\b", "i").match(b[1])) continue;
+      // A pick is a value, not a command: the device preset and the rendering
+      // toggle carry the value in force on their label and nothing in their
+      // icon slot, the way the zoom value stands outside this walk entirely.
+      // A command without an icon is still named.
+      if (new EReg("\\bdev\\b|\\bren\\b", "i").match(b[1])) continue;
       final w = find('<span class="word">([^<]*)</span>', "", b[2], 1);
       final label = StringTools.trim(w != null ? w[1] : new EReg("<[^>]+>", "g").replace(b[2], ""));
       labels.push(label);

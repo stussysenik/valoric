@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/array",
+  "moonbitlang/core/bytes",
+  "moonbitlang/core/option",
+}

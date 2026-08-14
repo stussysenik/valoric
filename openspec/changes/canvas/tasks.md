@@ -46,3 +46,12 @@ gates green (golden document + `ds/tokens.json` exist).
       visual quality against the Face Law identity — this review *is* the
       visual gate that replaced mockups. Record verdict and any vetoes in
       NOTES.md; the change is not implementation-complete without it.
+- [x] 11. Drawing-tool gesture wired to canvas creation. `Tools.hx` state
+      machine (keys V/R/O/T/F/P → `st.tool`) now consumed by the artboard
+      pointer handlers: a drag on empty space with a non-Select tool begins
+      a tool gesture (`dragTool`), advances on move, and on up commits a
+      grid-snapped node — `toolKind`/`mint`/`place` → `morph` → `buildPage`
+      → `Edit.move` absolute pin → select + flash. `Edit.mint` made
+      exhaustive over `NCheckout` (stem `chk`). Gate: `ui.Main` JS build
+      green (`HAXE_EXIT=0`, `bin/canvas.js` produced, zero `Unmatched
+      patterns`); registry gate 1323/0. Visual confirmation is task 10.

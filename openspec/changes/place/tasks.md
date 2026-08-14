@@ -60,7 +60,7 @@ every task here; the root gate runs once, at task 11.
       a guide beats a lattice cell on a tie; the threshold is below one lattice
       cell in screen px at `z = 1000`.
 
-- [ ] 8. `ui/Shell.hx` — the three instruments write one value. Drag quantised on
+- [x] 8. `ui/Shell.hx` — the three instruments write one value. Drag quantised on
       release through `Snap`; `↑↓←→` nudge one lattice cell and `⇧` eight, each one
       op and one undo step; inspector `X`/`Y` rows reading the held value and
       committing on `change`, quantising rather than refusing.

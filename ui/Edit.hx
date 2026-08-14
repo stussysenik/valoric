@@ -3,14 +3,15 @@ package ui;
 import kernel.ir.Ir;
 import ui.Project.Hit;
 
-// A released drag is a reorder. No node in the IR carries a coordinate —
-// children hang off a stack in fractional-index order — so the only thing a
-// drop can say is which stack holds the node now and where it stands among
-// its siblings. One rule reads both gestures: the innermost stack under the
-// pointer receives the node, which is a reorder when that stack is the old
-// parent and a reparent when it is not.
-//
-// Every function here is a pure document-to-document move. The shell decides
+// Two gestures, one class. A released drag is either
+//   * an absolute pin — the part is frozen to the point it was let go at, in
+//     its parent's local space (x/y on the ChildEntry, honored by layout for
+//     every container kind), or
+//   * a reorder — the part takes a fractional-index slot among an NStack's
+//     siblings (the only kind whose children are ordered, not placed).
+// `move`/`coord` are the pin and hold for every container; `drop`/`landing`
+// are the reorder and are stack-only by the fractional-index design. Every
+// function here is a pure document-to-document transform. The shell decides
 // when a gesture ends; this decides what it meant.
 class Edit {
 
@@ -195,6 +196,7 @@ class Edit {
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
       case NScreen(_, _): "nav";
+      case NCheckout(_, _): "chk";
     };
     if (kindOf(app, stem) == null) return stem;
     var i = 2;
@@ -307,6 +309,7 @@ class Edit {
     // kind. The two never collide because the style names come from the one
     // vocabulary table rather than from a list kept here.
     for (p in kernel.scale.Scale.props) if (p.name == name) return styled(app, id, p, val);
+    if (name == "X" || name == "Y") return coord(app, id, name, val);
     var next = set(app, id, k, name, val);
     if (next == null) return null;
     var root: Node = (app.root.id : String) == (id : String)
@@ -400,7 +403,135 @@ class Edit {
     }];
   }
 
-  // --- positions -----------------------------------------------------------
+  // --- absolute position ---------------------------------------------------
+
+  // A released drag is a spatial move: the part is pinned to the point it was
+  // let go at, in its parent's local space. x/y on a ChildEntry is parent-local,
+  // but the release point is scene-absolute, so the parent's scene origin (read
+  // off the same `hits` the drop is) is subtracted before the lattice snaps it.
+  // Writing both coords makes the child absolute; the layout predicate reads the
+  // pair for every container kind, so a part let go between two cells sits on
+  // the one nearer the hand and a re-run of the same gesture lands it there
+  // again. Null is a refusal: the root has no parent, or no parent's box is in
+  // `hits` (so there is no local frame to pin into).
+  public static function move(app: App, id: NodeId, x: Int, y: Int,
+      hits: Array<Hit>): Null<App> {
+    if ((app.root.id : String) == (id : String)) return null;
+    var pid = parentOf(app, id);
+    if (pid == null) return null;
+    var host = box(hits, pid);
+    if (host == null) return null;
+    var lx = Snap.cell(x - host.x);
+    var ly = Snap.cell(y - host.y);
+    return pinChild(app, id, lx, ly);
+  }
+
+  // Rewrite one child's absolute coords, whatever container holds it. Walks the
+  // whole tree; the matching entry's x/y are set, every other node is copied.
+  // Returns null when the id is not a child in the tree (the root, or absent).
+  // Holding a child id is independent of its parent's kind — NStack, NEach,
+  // NGrid and NScreen all carry optional x/y on ChildEntry, and layout honors
+  // the pair for each — so the recursion carries every container at once.
+  static function pinChild(app: App, id: NodeId, x: Int, y: Int): Null<App> {
+    if ((app.root.id : String) == (id : String)) return null;
+    var hit = false;
+    // One recursive rewrite: a container's kids are mapped, each child either
+    // pinned (the match) or recursed into; a leaf is copied. `hit` latches true
+    // the moment the id is seen, so a miss returns null and the shell reads it
+    // as a refusal.
+    function go(k: NodeKind): NodeKind {
+      function map(kids: Array<ChildEntry>): Array<ChildEntry> {
+        var out: Array<ChildEntry> = [];
+        for (e in kids) {
+          if ((e.id : String) == (id : String)) {
+            hit = true;
+            out.push({id: e.id, pos: e.pos, k: e.k, style: e.style, role: e.role, x: x, y: y, w: e.w, h: e.h});
+          } else {
+            out.push({id: e.id, pos: e.pos, k: go(e.k), style: e.style, role: e.role, x: e.x, y: e.y, w: e.w, h: e.h});
+          }
+        }
+        return out;
+      }
+      return switch k {
+        case NStack(dir, gap, kids): NStack(dir, gap, map(kids));
+        case NEach(src, kids): NEach(src, map(kids));
+        case NGrid(cols, gap, kids): NGrid(cols, gap, map(kids));
+        case NScreen(at, kids): NScreen(at, map(kids));
+        case other: other;
+      }
+    }
+    var root: Node = {id: app.root.id, k: go(app.root.k), style: app.root.style};
+    return hit ? Ir.withRoot(app, root) : null;
+  }
+
+  // A released draw is a size commit: the part the drag minted is an empty
+  // stack (0×0, invisible), so the drawn width/height are written as absolute
+  // w/h on its ChildEntry — the same floor a resize handle's drag will later
+  // land on, because both funnel through one lattice. The size is parent-local
+  // already (the rect the tool measured is the part's own box), so no host
+  // origin is subtracted. Null is a refusal: the root, or not a child.
+  public static function resize(app: App, id: NodeId, w: Int, h: Int): Null<App> {
+    if ((app.root.id : String) == (id : String)) return null;
+    var hit = false;
+    function go(k: NodeKind): NodeKind {
+      function map(kids: Array<ChildEntry>): Array<ChildEntry> {
+        var out: Array<ChildEntry> = [];
+        for (e in kids) {
+          if ((e.id : String) == (id : String)) {
+            hit = true;
+            out.push({id: e.id, pos: e.pos, k: e.k, style: e.style, role: e.role, x: e.x, y: e.y, w: w, h: h});
+          } else {
+            out.push({id: e.id, pos: e.pos, k: go(e.k), style: e.style, role: e.role, x: e.x, y: e.y, w: e.w, h: e.h});
+          }
+        }
+        return out;
+      }
+      return switch k {
+        case NStack(dir, gap, kids): NStack(dir, gap, map(kids));
+        case NEach(src, kids): NEach(src, map(kids));
+        case NGrid(cols, gap, kids): NGrid(cols, gap, map(kids));
+        case NScreen(at, kids): NScreen(at, map(kids));
+        case other: other;
+      }
+    }
+    var root: Node = {id: app.root.id, k: go(app.root.k), style: app.root.style};
+    return hit ? Ir.withRoot(app, root) : null;
+  }
+
+  // One coordinate of an absolute child, set by the word the inspector names it
+  // with ("X" or "Y"), as a new document. The other coord is read off the entry
+  // that already stands, so a typed number moves the part along one axis and
+  // the value is quantised through the same `Snap.cell` a drag funnels through —
+  // a number between two cells commits to the nearer one instead of refusing.
+  // Null is a refusal: no parent, not a stack, the child is not absolute, or the
+  // value parses to no number.
+  static function coord(app: App, id: NodeId, name: String, val: String): Null<App> {
+    var cur = childOf(app, id);
+    if (cur == null || cur.x == null || cur.y == null) return null;
+    var parsed = Std.parseInt(val);
+    if (parsed == null) return null;
+    var v = Snap.cell(parsed);
+    return pinChild(app, id, name == "X" ? v : cur.x, name == "Y" ? v : cur.y);
+  }
+
+  // The ChildEntry for a child id, read off whatever container holds it. Null
+  // when the id is the root or absent — a one-way walk, not a rebuild.
+  static function childOf(app: App, id: NodeId): Null<ChildEntry> {
+    var found: Null<ChildEntry> = null;
+    function go(k: NodeKind): Void {
+      if (found != null) return;
+      switch k {
+        case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
+          for (e in kids) {
+            if ((e.id : String) == (id : String)) { found = e; return; }
+            go(e.k);
+          }
+        case _:
+      }
+    }
+    go(app.root.k);
+    return found;
+  }
 
   // Name the entry standing at `at` so it sorts between its neighbours. When
   // the midpoint comes back an endpoint the digits between them are spent, so
@@ -472,9 +603,9 @@ class Edit {
       return switch k {
         case NStack(dir, gap, old):
           NStack(dir, gap, (id : String) == (sid : String)
-            ? kids : [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style}]);
+            ? kids : [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style, role: e.role, x: e.x, y: e.y}]);
         case NEach(src, old):
-          NEach(src, [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style}]);
+          NEach(src, [for (e in old) {id: e.id, pos: e.pos, k: set(e.id, e.k), style: e.style, role: e.role, x: e.x, y: e.y}]);
         case other: other;
       }
     }

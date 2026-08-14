@@ -23,6 +23,8 @@ enum Route {
   Projects;
   Page(c: String);
   Golem(pre: Bool);
+  Seed;
+  Checkout;
 }
 
 class Fail {
@@ -100,6 +102,8 @@ class Http {
     "GET /v0/projects",
     "GET /c/<c>",
     "POST /v0/golem",
+    "POST /v0/seed",
+    "POST /v0/checkout",
   ];
 
   // The closed set carries every status a handler can emit. A status outside it
@@ -126,6 +130,8 @@ class Http {
       case ["POST", "/v0/golem"]: Golem(false);
       case ["OPTIONS", "/v0/golem"]: Golem(true);
       case ["GET", "/v0/boundary"]: Boundary;
+      case ["POST", "/v0/seed"]: Seed;
+      case ["POST", "/v0/checkout"]: Checkout;
       case ["GET", _]: seg(path, "/v0/pull/", Pull) ?? seg(path, "/c/", Page);
       default: null;
     };

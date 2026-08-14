@@ -9,10 +9,18 @@ Valoric is designed as a universal representation platform across three linked r
 1. **`~/Desktop/valoric` (Main Repo — Core Platform)**
    - **Engine**: Haxe / Rust / Native Metal & WebGPU Core.
    - **Role**: Universal IR compiler, multi-target emitter, statechart engine, and production desktop/web substrate (`verify.sh`, `exe.sh`).
+   - **Kernel**: Ledger (event sourcing), Canonical JSON, IR (intermediate representation), Ops, Scale — all Haxe.
+   - **UI**: Haxe components compiled to canvas.js via vite (Haxe `--js`). Canvas-based rendering.
+   - **IR**: Complete document model — nodes (stack, grid, text, button, input, each, screen, img), cells, edges, layout, style. Corpus has full app documents (studio, feed, gallery, menu, queue, stock, tracker, split, todos, sect/hero, sect/feat, sect/price).
+   - **Gaps for web**: DOM renderer, SSR, WebGPU, WASM kernel.
    
 2. **`~/Desktop/valoric-typescript` (TypeScript Harness & Generative Loop)**
    - **Engine**: TS / React / Vite / Tauri / Oxlint (`pnpm check`, `npx tsx ts/test.ts`).
    - **Role**: High-velocity generative loop, web-native catalog validation (`ts/breakterapy/catalog.ts`), app ladder (`apps/rung-*`), dynamic token studio, and web emitter proof bench.
+   - **`web/` (Scala.js)**: Web front end with Rust kernel compiled to WASM. `App.scala` (entry), `Surface.scala` (Point/Describe/Rewind/Propose verbs, DOM rendering), `WasmBinding.scala` (12 free functions + HistoryEngine/LogEngine over WASM). Already has event sourcing, undo/redo, permissions matrix, AI proposal gating.
+   - **`core/` (Rust)**: Kernel with WASM support (wasm-bindgen). Exposes fold_events, coalesce_events, canonicalize_log, validate_state, apply_op_to_state, hash_op, invert_op, analyze_events. Also LogEngine and HistoryEngine classes.
+   - **`ts/`**: React/Vite harness consuming the same WASM kernel.
+   - **`templates/`**: hero, product, portfolio, tool, gate — generated document templates.
 
 3. **`~/Desktop/ir-experiment` (Nim Attempt)**
    - **Engine**: Nim / Playwright / Web AST compiler (`ir_experiment.nimble`).

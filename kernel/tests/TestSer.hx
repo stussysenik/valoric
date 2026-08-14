@@ -1,6 +1,7 @@
 package tests;
 
 import kernel.ir.Ir;
+import kernel.ir.Parse;
 import kernel.ir.Ser;
 
 class TestSer {
@@ -21,6 +22,7 @@ class TestSer {
     stability();
     copyLaw();
     escaping();
+    posRoundTrip();
 
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -61,7 +63,7 @@ class TestSer {
     switch b.root.k {
       case NStack(_, _, kids): kids.push({id: "extra", pos: "zz", k: NText("x")});
       case NEach(_, _):
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): assert(false, "counter root is a stack");
       case NGrid(_, _, _) | NScreen(_, _): assert(false, "counter root is a stack");
     }
     b.cells[0].init = VInt(99);
@@ -83,5 +85,50 @@ class TestSer {
     assert(bytes.indexOf('\\t') > 0, "tab escaped");
     assert(bytes.indexOf("\n") == -1, "no raw control byte in output");
     assert(bytes == Ser.serializeApp(a), "escaped bytes stable");
+  }
+
+  // Requirement: optional absolute x/y serde round-trips byte-stable and the
+  // value survives a parse. A child with x/y emits the fields; one without
+  // omits them (backward-compatible — the golden counter stays byte-identical).
+  static function posRoundTrip() {
+    var a = Fix.counter();
+    switch a.root.k {
+      case NStack(_, _, kids):
+        kids.push({id: "abs", pos: "aZ", k: NText("pinned"), x: 16, y: 24});
+      case _:
+    }
+    var bytes = Ser.serializeApp(a);
+    assert(bytes.indexOf('"x":16') > 0, "serialized child carries x");
+    assert(bytes.indexOf('"y":24') > 0, "serialized child carries y");
+
+    var back = Parse.parseApp(bytes);
+    switch back {
+      case PApp(b):
+        switch b.root.k {
+          case NStack(_, _, kids):
+            var abs = kids[kids.length - 1];
+            assert(abs.id == "abs", "absolute child id survives parse");
+            assert(abs.x == 16, 'x survives parse, got ${abs.x}');
+            assert(abs.y == 24, 'y survives parse, got ${abs.y}');
+          case _: { assert(false, "counter root is a stack"); }
+        }
+      case PRefusal(r): { assert(false, 'refused: ${r.render()}'); }
+    }
+
+    // Stability: serialize the parsed output again — must be byte-identical.
+    var reparsed = Parse.parseApp(bytes);
+    switch reparsed {
+      case PApp(rb): assert(Ser.serializeApp(rb) == bytes, "x/y bytes stable across re-serialize");
+      case PRefusal(r): assert(false, 'reparse refused: ${r.render()}');
+    }
+
+    // A child WITHOUT x/y omits both fields (no null, no 0 — absent).
+    var plain: App = {
+      v: 0, cells: [], edges: [],
+      root: {id: "s", k: NStack(DV, Within, [{id: "c", pos: "a0", k: NText("x")}])}
+    };
+    var plainBytes = Ser.serializeApp(plain);
+    assert(plainBytes.indexOf('"x":') == -1, "child without x omits x");
+    assert(plainBytes.indexOf('"y":') == -1, "child without y omits y");
   }
 }

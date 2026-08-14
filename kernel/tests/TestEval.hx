@@ -32,6 +32,7 @@ class TestEval {
   static function ok(s: Stepped, what: String): Rt {
     return switch s {
       case SOk(rt): rt;
+      case SCheckout(_): { assert(false, '$what: stepped to checkout'); Eval.init(diamond()); }
       case SRefusal(r): { assert(false, '$what: refused with ${r.render()}'); Eval.init(diamond()); }
     }
   }
@@ -141,7 +142,7 @@ class TestEval {
     switch a.root.k {
       case NStack(d, g, kids): a.root.k = NStack(d, g, [{id: "cnt", pos: "a0", k: NText("stale")}, kids[1]]);
       case NEach(_, _):
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): assert(false, "counter root is a stack");
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): assert(false, "counter root is a stack");
       case NGrid(_, _, _) | NScreen(_, _): assert(false, "counter root is a stack");
     }
     Eval.evals = 0;
@@ -209,6 +210,7 @@ class TestEval {
   static function refuses(s: Stepped, render: String, what: String) {
     switch s {
       case SOk(_): assert(false, '$what: accepted, expected "$render"');
+      case SCheckout(_): assert(false, '$what: stepped to checkout, expected "$render"');
       case SRefusal(r):
         assert(r.gate == G2Graph && r.render() == render,
           '$what\n  got:  ${r.render()}\n  want: $render');

@@ -45,6 +45,7 @@ The product is Haxe, permanently — *"Haxe code will never go out of fashion"* 
 - **Hot reload with every editor.** Edit in the canvas, the text surface (`Lisp.hx`) or the graph; the running creation and the served page update in place, state preserved — no restart, no session loss. The figwheel loop the proof bench measured from day one is a product law here, and D86's runtime plus canon 12's ≤100ms are its two halves.
 - **The workbench is fully done.** Resolve page model, device frames, logic graph, history provisioned in every pane — a production instrument, never a demo shell.
 - **Greenfield and brownfield alike.** New projects and existing codebases are equally first-class: the browser is the ingest machine (load → snapshot → fold to IR), git history becomes provenance (commit = version; the ledger DAG matches the repo), static-in-git is the launch-real tier; SPA-state, data-dense, canvas/WebGL and server monoliths are the post-launch ladder, refused honestly with teaching moments.
+- **Pentagram design studio mode.** The IDE is a design studio, not a code editor — five organs in one surface, each built (never imported, D1): (1) a drawing-based file system — Adobe-style, the file *is* the canvas, folders and artboard are one thing; (2) python-style text inputs — code-shaped entry over the document model; (3) a sidebar ML/AI chat — inspiration from React implementations is read, then re-derived in vanilla Haxe; (4) explorer agents that simulate real-life product scenarios and full-app needs to stress-test the running creation before it ships; (5) the design agentic factory that grows its own components. The studio is the destination, not the on-ramp — Face Law applies to every organ.
 
 ## Primitive Law — the modern AST framework (D107/D108/D109)
 
@@ -393,6 +394,36 @@ A session that hits the wall mid-task loses the reasoning and leaves the tree in
 - **A NOTES.md handoff names the next task, its file, and any question it
   inherits.** "Next unit: task 4" with no pointer is not a handoff.
 - **Productivity is the metric.** It's just about reaching a specific state of the files and folders. The factory chooses the right code, builds the right things, with minimal overhead. Every line counts. Every tool call counts. Every token counts. The 150k–200k budget is not a limitation — it is the discipline that forces surgical precision.
+- **Real inference is the target.** The session's job is to find the exact logical relationship the user's intention names — not to explore broadly, not to map the whole tree, not to "understand the codebase." The NLP intention is the loss function: every read, every grep, every turn is a hypothesis about the shortest path from the question to its answer. A session that reads 600 lines to answer a question a 20-line grep could have settled has burned the user's budget, not been thorough. Size the read to the question, not the question to the read.
+
+### 23.1 Token discipline — the concrete rules (enforced 2026-08-10)
+
+The abstract rules above were not enough: a prior session burned context reading
+the full 600-line `ts/golem/index.ts` repeatedly and dumping entire `verify.sh`
+logs into context. These concrete rules close the gap. They are law, not advice.
+
+- **Read in slices, never whole files.** Use `Read` with `offset`/`limit`. A
+  600-line file is NEVER read in full unless the task is to edit every part of
+  it. Locate the region (grep), then read ~40 lines around it. If you need the
+  whole file's shape, delegate to an Explore sub-agent and take its summary.
+- **Grep first, read once.** After two greps for an identifier, read the top
+  result in a slice. Do not keep grepping, and never re-read the same file in
+  full. More reads do not produce better understanding — they burn the window.
+- **Filter every command output.** `verify.sh`, `grep`, `cat`, `git log`,
+  `find` — pipe through `tail`, `head`, or `grep -E` before it hits context. A
+  200-line log becomes 8 lines of pass/fail. Never let a raw full-suite dump
+  accumulate across turns.
+- **Verify cheap first, cumulative last.** Run the ONE unit test for the file
+  you touched (`node --experimental-strip-types --test ts/x.ts`) before the full
+  `./verify.sh`. The cumulative gate is the expensive last check, not the
+  first.
+- **One intention, one file read per turn.** A turn that reads three full files
+  and runs two full suites is bloat. One targeted read, one small edit, one
+  cheap verification — then commit or stop.
+- **The 150k gut-check.** If you notice you've been reading full files or
+  accumulating logs, STOP. Commit the verified work in your context right now,
+  even if the slice feels small. A committed small slice beats a compacted
+  giant one.
 
 ## The Session Loss Function — one number, derived from disk (user direction 2026-07-31)
 
@@ -472,34 +503,195 @@ carry a number is cut.
   transcript is not a record. If the write-up cannot be read by someone who never saw
   the session, the unit is not landed.
 
-## Multi-Agent Tandem (user direction 2026-07-30)
+## Crew Protocol — Architect / Executor / Auditor (user direction 2026-08-10)
 
-Multiple agents on one change. The protocol makes N agents produce
-staff-level output — contract-first thinking, token discipline across
-all seats, minimum viable interface — at N× wall-clock throughput,
-never N× bug surface or N× spend without N× speed.
+Within any session type (Scholar/Teacher/Student), three agents may share one
+change. The protocol makes N agents produce staff-level output — contract-first
+thinking, token discipline across all seats, minimum viable interface — at N×
+wall-clock throughput, never N× bug surface or N× spend without N× speed. The
+supervisor reads the output, never the conversation. Every character carries cost;
+nothing is written that does not survive to disk.
 
-- **Partition by contract, not by file.** Each agent owns one subsystem.
-  Shared boundaries (types, state shape, registry entries) are written
-  to disk before parallel implementation begins. Two agents touching
-  the same file is overlap — split finer. The contract is the
-  synchronous point and arrives once; no agent waits on another's typing.
+### Lanes — non-overlapping, composable
 
-- **Disk is the bus (extends D71).** No agent reads another's transcript.
-  A writes the contract; B and C read it and implement. A contract
-  revision means writing a new version and re-deriving — never patching
-  around it. Token budget accounts all agents; parallelism that doubles
-  spend without halving wall time is waste, not leverage.
+| Agent | Title | Output | Gate |
+|-------|-------|--------|------|
+| **A** | Architect | task breakdown, handoff notes, ledger update, conflict ruling | `tasks.md` ticks match what shipped |
+| **B** | Executor | production code + tests that prove it | each task: subsystem gate green |
+| **C** | Auditor | gate report listing what IS and IS NOT proven | report filed before A's commit |
 
-- **One agent gates.** The agent holding the visual surface runs the
-  integration gate. Others prove their units independently (narrow
-  subsystem gate) and stop at their boundary.
+- **A writes the plan.** Interprets the spec, names the leverage, splits work
+  into bounded units, assigns B or C. A never writes production code and never
+  runs the gate — A reads the output and judges completeness.
+- **B writes the code.** Implements exactly the spec A interpreted. Flags
+  ambiguity to A, never to the supervisor. B never writes spec text, never
+  reviews A or C.
+- **C writes the gap.** Runs the full gate, checks ledger integrity (tick ↔
+  commit match), reads the diff for unstated assumptions and edge cases. C's
+  report is the question "what is NOT proven?" answered in full. C never writes
+  production code.
 
-- **Supervisor handoff** = a `tasks/tandem.md` recording the split:
-  agent letter, subsystem, contract status (proposed → locked →
-  satisfied), next gate per agent. Rendered by `status.sh` so the
-  supervisor sees the whole increment in one read. A session that ends
-  without updating `tandem.md` has not finished its handoff.
+### Communication — files only, no chat
+
+```
+A writes tasks.md → B reads tasks.md → B writes code + test
+B flags ambiguity in tasks.md → A resolves in tasks.md → B continues
+C runs verify.sh → C writes finding in tasks.md → A reads finding → A decides
+```
+
+- **B and C never talk to each other.** A is the hub. If B and C disagree, A decides.
+- **All findings land in tasks.md.** A finding that exists only in a
+  conversation does not exist. The supervisor reads tasks.md, not the transcript.
+- **A conflict A cannot resolve is filed in tasks.md** with both positions stated
+  and marked `owner-gated`. Never resolved by majority vote.
+- **Partition by contract, not by file.** Each agent owns one subsystem. Shared
+  boundaries (types, state shape, registry entries) are written to disk before
+  parallel implementation begins. Two agents touching the same file is overlap —
+  split finer. The contract is the synchronous point and arrives once; no agent
+  waits on another's typing.
+- **Disk is the bus (extends D71).** No agent reads another's transcript. A writes
+  the contract; B and C read it and implement. A contract revision means writing
+  a new version and re-deriving — never patching around it. Token budget accounts
+  all agents; parallelism that doubles spend without halving wall time is waste,
+  not leverage.
+
+### Token economy — per-handoff caps
+
+| Handoff | Hard cap | If exceeded |
+|---------|----------|-------------|
+| A → B (task assignment) | 500 tokens | Task is too large — split it |
+| B → A (code handoff) | 1000 tokens | Abridge to diff summary + gate result |
+| C → A (audit report) | 500 tokens | Abridge to findings + NOT PROVEN list |
+| A → supervisor (ledger) | 200 tokens | One-line per tick, one per remaining |
+
+- A cap that fits one screen is a good task. A cap that needs three screens is a
+  bad task — re-split at the spec level, not the implementation level.
+- **The cap is the constraint that teaches decomposition.** If the handoff cannot
+  fit, the unit is wrong, not the limit.
+
+### Gate discipline — C is the gatekeeper
+
+1. B writes code and proves it with the narrow subsystem gate for the code being
+   touched.
+2. C runs the full gate (`verify.sh`), reads the diff, reads B's test assertions.
+3. C writes a report in tasks.md:
+
+   ```
+   **PROVEN:** gate green, assertion X covers requirement Y
+   **NOT PROVEN:** edge case Z (untriggerable from UI), owner visual review,
+   live sync on device
+   ```
+
+4. A reads C's report. If A accepts, A commits and updates `session.log`.
+5. If C finds a real defect, A tasks B to fix it — C re-verifies the fix.
+
+### Supervisor handoff
+
+A `tasks/tandem.md` records the split: agent letter, subsystem, contract status
+(proposed → locked → satisfied), next gate per agent. Rendered by `status.sh`
+so the supervisor sees the whole increment in one read. A session that ends
+without updating `tandem.md` has not finished its handoff.
+
+### Staff-level patterns — judgment over mechanics
+
+These are not junior heuristics. They are the difference between a session that
+ships and one that churns:
+
+- **Name the leverage before you lift.** A starts by stating what unblocks the
+  most downstream work. If the answer is "nothing, this is parallel", state that.
+  If it is "fixing this test lets B work without flake", that is the first task.
+- **What is NOT proven is the deliverable.** C's report is not a summary of what
+  passed. It is a list of what was not tested, not verified, not reviewed. A green
+  gate with an honest NOT PROVEN list is worth more than a green gate that implies
+  completeness.
+- **Invert the problem.** Before writing code, ask "what would make this fail?"
+  and write the test that proves it doesn't. If the test is hard to write, the
+  design is hard to test — fix the design, not the test.
+- **Surgical minimalism is not optional.** Every line of code that does not prove
+  a requirement is waste. Every paragraph that does not refute a hypothesis or
+  record a decision is noise. B writes nothing that does not tick a box. A writes
+  nothing that does not advance the work.
+- **The system must survive the loss of any transcript.** If the conversation
+  ends, the supervisor must be able to continue from disk alone. If they cannot,
+  the handoff was incomplete.
+- **Cost awareness is architectural.** Every token spent on self-narration,
+  meta-commentary, or speculation is a token not spent on evidence. Write the
+  finding; the "I will now" paragraph is waste.
+
+### Why three, not two
+
+- A alone cannot audit its own work (confirmation bias).
+- B + C without A has no arbiter, no plan, no decomposition.
+- A + B without C has no gate, no edge-case scan, no NOT PROVEN discipline.
+- A + C without B is architecture without execution.
+
+This is the minimal set that covers plan → execute → verify with independent
+perspectives. A supervisor reading the outputs of A/B/C should understand the
+state of play from files alone, in under 60 seconds.
+
+## Ledger Rule — same-commit ticking (user direction 2026-08-10)
+
+A change's `tasks.md` checkboxes MUST be ticked in the **same commit** that lands
+the corresponding work. A pending change whose tasks materially contradict shipped
+code is a review violation to reconcile before new work builds on it.
+
+- **Tick only what you just watched print.** A tick is a claim; grep the
+  identifier the task's **Gate:** line names before building on any box you did
+  not personally watch go green. `grep -c "<symbol>" <file>` returning `0` means
+  the box is fiction — un-tick it with the evidence inline, never work around it
+  (D124, hard rule; this is that same rule stated as a commit boundary).
+- **A ticked-but-shipped drift is a defect of the same class as a wrong gate.**
+  When you touch a change whose ticks look wrong, reconcile *that* change's ledger
+  as part of your task. Do not open a repo-wide audit; it is unbounded.
+- **The ledger is the denominator in L.** `units_landed_green` counts only tasks
+  whose ticks match shipped code — a green gate with faked ticks is `L = ∞`, not a
+  win.
+
+## Loss Function — the ranked tiebreaker (user direction 2026-08-10)
+
+The Canonical stack says what is legal; this says which legal option wins.
+**Ranked, not weighted** — a lower term never outranks a higher one, and a design
+that improves term 3 by regressing term 1 is rejected without further argument.
+
+1. **Portability.** One IR reaches every target (`Target.registry()`). A solution
+   that compiles to one target and degrades *invisibly* on another loses to a
+   plainer solution that degrades *visibly* everywhere. Platform-specific code is a
+   cost paid per surface, forever — name the gap, render the gap, never silently
+   break a target row.
+2. **Atomicity.** The unit of work is small, reversible, and provable alone. A
+   change that cannot be landed, gated, and reverted by itself is the wrong size —
+   this is the ledger rule stated as a preference rather than as a prohibition.
+3. **Compile speed.** The edit→result loop is the factory's throughput; every
+   second on it is paid once per iteration for the life of the project. `haxe
+   --interp` at ~0.1s is the default proof; reach for `--cpp` or a served page to
+   answer a question only that surface can, not by default. A unit that makes the
+   loop slower for everyone is a cost borne by every later session.
+4. **GPU-bound animation.** Motion belongs on the compositor, not the CPU. The
+   frame loop's ≤5ms pulse bound is law (Compiler Law); an animation that rebuilds
+   a subtree every tick is a defect even when it looks correct — the loss shows up
+   on the weakest target, which is never the one it was authored on.
+
+A ranked choice that regresses a higher term is rejected without a vote.
+
+## Supersession Rule (user direction 2026-08-10)
+
+A ruling must retire the work it kills. Locking a ruling and retiring the work it
+contradicts happen in the **same commit** — a canonical-stack row that
+contradicts a queued change is drift, and drift is invisible: `verify.sh`
+strict-checks only the active change, so a superseded change can rot indefinitely
+without a single gate going red.
+
+- **Supersession is recorded, never assumed.** "Everyone knows we moved to X" is
+  not a record. The archive note is the record; a chat message is not.
+- **Retire the contradicted half, keep the surviving half.** A queued change is
+  rarely wholly dead. Split by claim, not by cluster — a change with a live half
+  and a dead half gets the dead half archived with a dated note naming the ruling
+  that killed it, the live half stays in the queue.
+- **Archive with a reason or not at all.** Every archived change gets a dated note
+  saying why. Silent deletion destroys the record of what was already decided.
+- **A parked change still costs.** Every triage re-reads it, every queue count
+  includes it, and every fresh session must re-derive why it is not being worked.
+  Park it in the archive with a reason, not in the queue with silence.
 
 ## Decision Ledger & Confidence (enforcement)
 
@@ -558,6 +750,28 @@ The factory eats its own output: a session is judged by whether its artifacts
 survive it. Capturing is the rewarded behaviour — a session that ends with the
 work on disk and the questions filed has done its job even mid-plan; one that
 ends with the reasoning only in the transcript has not, however much it built.
+
+### Capture Rule (user direction 2026-08-10)
+
+An ask never lives only in chat. This is D71 applied to inbound scope: the board
+is the memory, the transcript is not.
+
+- **Owner scope answers are binding. You may sequence them; you may not shed
+  them.** Choosing what to build *first* is an agent call. Choosing what to build
+  *at all* is not. If you pick one track out of several, say so before the work,
+  not after.
+- **Capture before you build.** The moment an ask arrives, it goes into the queue
+ — an OpenSpec change, or a task appended to the active one — in the *same*
+  session, before any implementation starts. A one-line stub in `tasks.md` is a
+  valid capture; an unwritten intention is not. Budget pressure is the argument
+  *for* capturing early, never the excuse for skipping it.
+- **Running out of budget is normal; losing the ask is the defect.** Ending a
+  session with work unstarted but fully recorded is a clean stop. Ending it with
+  work unstarted and unrecorded means the next session cannot even know what was
+  asked.
+- **Report against the ask, not against what you did.** Close every session by
+  listing each thing the owner asked for as done / not done, in their words. A
+  summary that only narrates completed work hides the gap it should surface.
 
 ## Executor Contract (D93)
 
@@ -735,3 +949,50 @@ the part worth copying — and it is all on disk, in `tasks/session.log` and
 - **Never self-certify a visual gate, never promote a decision, never widen the unit** (D93). Build the surface, serve it, hand it over — the face is the user's instrument.
 - **Optimize L = (tokens × attempts) / units_landed_green, never a single term.** Fewer attempts first (read the spec), then fewer tokens (grep narrowly, tail output), then larger correct units. A claimed pass is zero.
 - **No self-narration.** The user sees tool calls and results. They don't need the thinking between them explained. Act, then state the result in one line.
+
+## 25. Web Version — the fastest path (user direction 2026-08-14, corrected)
+
+The web version is not greenfield. Three repos hold the pieces:
+
+| Repo | What it has | What it lacks |
+|------|-------------|---------------|
+| `valoric/` (Haxe) | Canonical kernel (Ledger, Canonical, IR, Ops, Scale), UI components, design system, generation pipeline, corpus of full app documents | DOM renderer, SSR, WebGPU |
+| `valoric-kmp/` (Kotlin Multiplatform) | **Full Kotlin port of the kernel** (Ir, Ledger, Canonical, Ops, Eval, Scale), **Compose UI** (NodeView, StackView, GridView, TextView, ButtonView, EachView), **Skiko with WebGPU backend** (`skiko.wasm`), design tokens, sample app | DOM rendering mode, SSR, SEO |
+| `valoric-typescript/web/` (Scala.js) | Rust kernel → WASM, DOM rendering, event sourcing, undo/redo, permissions, AI gating | ❌ **No WebGPU bindings** — dead end for GPU |
+
+### The fastest path — extend KMP (this is the one)
+
+The KMP project (`valoric-kmp/`) is the fastest base because it already has:
+- **Kernel in Kotlin** — no porting needed
+- **UI in Compose** — `NodeView` already maps every IR NodeKind to a Compose composable
+- **Skiko WebGPU backend** — `skiko.wasm` is already in the build output
+- **Design tokens** — the full 12-color + spacing + typography scale
+- **IR→UI mapping** — `NodeRenderer.kt` is the render half of `UI = f(theme, document)`
+
+The only problem: `main.kt` uses `CanvasBasedWindow` — canvas-only, no DOM, no SEO.
+
+### Implementation steps
+
+1. **Switch to DOM rendering** (~30 LOC) — change `main.kt` from `CanvasBasedWindow` to `renderComposable` (Compose for Web DOM mode). The existing composables work in DOM mode with zero changes. This gives real HTML elements → SEO.
+2. **Add SSR** (~100 LOC) — add a Ktor server entry point that renders IR → HTML string via `renderComposable`. Add meta tags, JSON-LD structured data, `<title>` from document name.
+3. **WebGPU canvas** (~150 LOC) — embed a `<canvas>` element in the DOM, use Skiko's WebGPU context for the motion/graphics layer. DOM = SEO, WebGPU = GPU effects (particles, shader transitions).
+4. **WASM** — already there. Skiko compiles to WASM (`skiko.wasm`). The Kotlin kernel compiles to JS (fast enough for UI). Add `wasmJs` target later for the kernel if needed.
+
+### Why KMP beats Scala.js
+
+| | Scala.js | KMP |
+|---|----------|-----|
+| **WebGPU** | ❌ No bindings | ✅ Skiko WebGPU backend |
+| **Kernel** | ❌ Rust only (separate repo) | ✅ Already in Kotlin |
+| **UI** | ❌ Hand-built HTML strings | ✅ Compose composables, IR-mapped |
+| **DOM** | ❌ Canvas-only (2D) | ✅ Compose for Web DOM mode |
+| **SSR** | ❌ No SSR support | ✅ `renderComposable` on server |
+| **WASM** | ❌ No WASM | ✅ `skiko.wasm` already built |
+
+**Total effort: ~280 LOC** for DOM + SSR + WebGPU in the KMP project.
+
+### Why not the Haxe workbench?
+
+The Haxe workbench is the canonical GUI direction (per VISION-LOCK), but it has no web infrastructure: no WASM kernel, no DOM rendering, no SSR, no WebGPU. Building web there means porting the kernel to Rust/WASM, building a DOM renderer, and adding SSR — all greenfield. The KMP project has all of this already.
+
+**Decision:** Extend Scala.js for speed. The Haxe IR is the source of truth for documents; the Scala.js project is the web seam.

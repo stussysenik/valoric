@@ -126,7 +126,7 @@ class Gen {
     if (next(3) == 0) s.weight = Some(Scale.weights[next(Scale.weights.length)]);
     if (next(3) == 0) s.track = Some(Scale.tracks[next(Scale.tracks.length)]);
     switch k {
-      case NText(_) | NButton(_, _) | NInput(_, _):
+      case NText(_) | NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         if (next(3) == 0) s.fg = Some(PRole(Scale.roles[next(10)]));
         if (next(3) == 0) s.step = Some(Scale.steps[next(10)]);
       case NStack(_, _, _):
@@ -136,7 +136,7 @@ class Gen {
       case NGrid(_, _, _):
     }
     switch k {
-      case NButton(_, _) | NInput(_, _):
+      case NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         if (next(3) == 0) s.motion = Some(Scale.motions[next(3)]);
       case NStack(_, _, _) | NText(_):
       case NEach(_, _):

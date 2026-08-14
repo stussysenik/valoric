@@ -145,7 +145,7 @@ class Parity {
         ks.sort((a, b) -> a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
         [for (e in ks) e.id].join(" ");
       }
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): "";
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): "";
     }
   }
 
@@ -294,7 +294,7 @@ class Parity {
       case NStack(d, g, kids):
         kids[6] = {id: "in", pos: "b0", k: NInput("n", "type")};
         badInput.root.k = NStack(d, g, kids);
-      case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
+      case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _) | NCheckout(_, _):
       case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _):
     }
     out.push(refuse(Ser.serializeApp(badInput)));

@@ -157,6 +157,7 @@ class TestNav {
       case SOk(next):
         assert(shownIn(Eval.renderView(next)) == "card", "the link did not change the screen");
         assert(shownIn(Eval.renderView(rt)) == "list", "the press mutated the state it came from");
+      case SCheckout(_): assert(false, 'the link stepped to checkout');
       case SRefusal(r): assert(false, 'the link refused: ${r.render()}');
     }
   }
@@ -198,6 +199,7 @@ class TestNav {
     switch Eval.press(rt, "go") {
       case SOk(next):
         assert(Eval.renderView(next).indexOf('"body"') > 0, "the screen was shown without its node");
+      case SCheckout(_): assert(false, 'the link stepped to checkout');
       case SRefusal(r): assert(false, 'the link refused: ${r.render()}');
     }
   }
@@ -243,6 +245,7 @@ class TestNav {
         var out = Ser.serializeApp(withCells(next));
         var back = Eval.init(app(out));
         assert(shownIn(Eval.renderView(back)) == "card", "the reopened app did not open on card");
+      case SCheckout(_): assert(false, 'the link stepped to checkout');
       case SRefusal(r): assert(false, 'the link refused: ${r.render()}');
     }
   }

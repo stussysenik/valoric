@@ -85,7 +85,7 @@ class TestSect {
         s.sort((x, y) -> x.pos < y.pos ? -1 : (x.pos > y.pos ? 1 : 0));
         [for (e in s) (e.id : String)].join(",");
       }
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): "";
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): "";
     }
   }
 

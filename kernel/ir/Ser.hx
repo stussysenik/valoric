@@ -254,6 +254,9 @@ class Ser {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NCheckout(label, list):
+        m.set("label", new JsonString(label));
+        m.set("list", new JsonString(list));
     }
     return new JsonObject(m);
   }
@@ -262,6 +265,10 @@ class Ser {
     var m = new Map<String, JsonValue>();
     m.set("id", new JsonString(e.id));
     m.set("pos", new JsonString(e.pos));
+    if (e.x != null) m.set("x", new JsonInt(e.x));
+    if (e.y != null) m.set("y", new JsonInt(e.y));
+    if (e.w != null) m.set("w", new JsonInt(e.w));
+    if (e.h != null) m.set("h", new JsonInt(e.h));
     m.set("k", new JsonString(Ir.kindName(e.k)));
     if (!e.role.match(RNone)) m.set("role", new JsonString(Ir.roleName(e.role)));
     var sj = styleJson(e.style);
@@ -300,6 +307,9 @@ class Ser {
         var sorted = kids.copy();
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         m.set("kids", new JsonArray([for (kid in sorted) childJson(kid)]));
+      case NCheckout(label, list):
+        m.set("label", new JsonString(label));
+        m.set("list", new JsonString(list));
     }
     return new JsonObject(m);
   }

@@ -2,4 +2,5 @@ import {
   "moonbitlang/core/builtin",
   "valoric/core/ir",
   "valoric/core/emit",
+  "valoric/core/ledger",
 }

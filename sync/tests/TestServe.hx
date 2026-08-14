@@ -210,6 +210,29 @@ class TestServe {
     var unknown = hit(root, "GET", "/v0/pull/deadbeef");
     assert(unknown.code == 404, 'pull of an unknown creation is 404');
 
+    trace("=== the checkout seam: route, dispatch, parse, honest fault ===");
+    // The cart the client posts is a flat array of rows — one object per item.
+    // No STRIPE_SECRET_KEY is set in the test environment, so the handler must
+    // fault honestly naming the missing key rather than crash or call out. The
+    // fault is the gate: it proves the route resolves, the dispatch lands, the
+    // body parses, and the config short-circuit fires before any network touch.
+    var cart = '[{"name":"Broadway Cap","price":3200,"qty":1,"key":"p1"},'
+      + '{"name":"Linen Shirt","price":6800,"qty":2,"key":"p2"}]';
+    var co = hit(root, "POST", "/v0/checkout", cart);
+    assert(co.code == 200, 'checkout answers 200 even when faulted (JSON body, not HTTP)');
+    var fault = Canonical.parse(text(co));
+    var err = switch fault.kind {
+      case JObject: fault.oval.get("error");
+      case _: null;
+    };
+    var isConfigFault = err != null && err.kind == JObject
+      && err.oval.get("type").kind == JString
+      && err.oval.get("type").sval == "config"
+      && err.oval.get("message").kind == JString
+      && err.oval.get("message").sval.indexOf("STRIPE_SECRET_KEY") >= 0;
+    assert(isConfigFault, 'a missing key faults "config" naming STRIPE_SECRET_KEY, verbatim');
+    trace('  checkout fault: ${text(co)}');
+
     trace("=== the store is an ordinary ledger, readable with no sync module ===");
     var dir = Store.dir(root, c);
     sys.io.File.saveContent("bin/sync/serve-expect.txt", Canonical.serialize(doc));

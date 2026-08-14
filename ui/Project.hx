@@ -306,6 +306,27 @@ class Project {
 
   // --- geometry -----------------------------------------------------------
 
+  // The x/y a parent's ChildEntry holds for `id` — the single source the
+  // inspector X/Y rows read. Both coordinates live on the parent's entry, not
+  // the node, and a child is absolute only when both are set; anything else
+  // returns null and the rows stay hidden. Walks from the root because the
+  // parent is found by reaching the entry that lists `id` among its kids.
+  public static function pos(rt: Rt, id: NodeId): Null<{x: Int, y: Int}> {
+    return search(rt.app.root, id);
+  }
+  static function search(n: Node, id: NodeId): Null<{x: Int, y: Int}> {
+    return switch n.k {
+      case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
+        for (k in kids) {
+          if (k.id == id && k.x != null && k.y != null) return {x: k.x, y: k.y};
+          var r = search({id: k.id, k: k.k}, id);
+          if (r != null) return r;
+        }
+        null;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): null;
+    }
+  }
+
   // Live text: a slot the evaluator has written wins over the authored value,
   // because the stage shows the app as it is now, not as it was written.
   public static function textOf(rt: Rt, n: Node): String {
@@ -314,6 +335,9 @@ class Project {
         var live = Eval.slotVal(rt, n.id, SText);
         live != null ? live : content;
       case NButton(label, _):
+        var live = Eval.slotVal(rt, n.id, SLabel);
+        live != null ? live : label;
+      case NCheckout(label, _):
         var live = Eval.slotVal(rt, n.id, SLabel);
         live != null ? live : label;
       case NInput(_, placeholder): placeholder;
@@ -343,8 +367,19 @@ class Project {
         sorted.sort(function(a, b) return Reflect.compare(a.pos, b.pos));
         for (k in sorted) {
           var kn: Node = item == null ? {id: k.id, k: k.k} : nodeFor(rt, k, item);
-          var l = lay(rt, kn, cx, cy, m, item);
+          // Absolute placement: a child carrying x/y is pinned at the parent
+          // origin plus its own offset and takes no part in flex flow — it does
+          // not advance the cursor and does not grow the stack's track. Without
+          // both coordinates the child lays out by pos as before.
+          var abs = k.x != null && k.y != null;
+          var l = lay(rt, kn, abs ? x + k.x : cx, abs ? y + k.y : cy, m, item);
+          // Absolute size: a child carrying w/h is forced to that box regardless
+          // of what its kind computed — without it an empty stack minted by a
+          // draw is 0×0 and invisible. The laid box is what hit-testing and the
+          // flex track read, so the override lands in both at once.
+          if (k.w != null) l = {n: l.n, x: l.x, y: l.y, w: k.w, h: k.h != null ? k.h : l.h, kids: l.kids};
           laid.push(l);
+          if (abs) continue;
           switch dir {
             case DH:
               cx += l.w + g;
@@ -362,6 +397,16 @@ class Project {
         ({n: n, x: x, y: y, w: m(textOf(rt, n), TrBody), h: Tok.line(TrBody), kids: []} : Lay);
 
       case NButton(_, _):
+        var padx = Tok.space(GroupPad);
+        var pady = Tok.space(Within);
+        ({
+          n: n, x: x, y: y,
+          w: m(textOf(rt, n), TrLabel) + padx * 2,
+          h: Tok.line(TrLabel) + pady * 2,
+          kids: []
+        } : Lay);
+
+      case NCheckout(_, _):
         var padx = Tok.space(GroupPad);
         var pady = Tok.space(Within);
         ({
@@ -493,6 +538,7 @@ class Project {
     var k = switch e.k {
       case NText(content): NText(itemText(rt, e.id, SText, content, item));
       case NButton(label, act): NButton(itemText(rt, e.id, SLabel, label, item), act);
+      case NCheckout(label, list): NCheckout(itemText(rt, e.id, SLabel, label, item), list);
       case NStack(dir, gap, kids): NStack(dir, gap, kids);
       case NScreen(at, kids): NScreen(at, kids);
       case NInput(cell, placeholder): NInput(cell, placeholder);
@@ -505,41 +551,60 @@ class Project {
 
   // --- painting -----------------------------------------------------------
 
-  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>, depth: Int = 0): Void {
+  // Each part renders as the real primitive it is — a button is a filled
+  // rounded rect with a label, a field a bordered box, a drawn shape a frame —
+  // not the labeled debug box every kind wore before. That uniform box was the
+  // amateur look. Containers (a stack with children, a grid, a list, a screen)
+  // are invisible and lay out their children; the selection ring is the only
+  // time their bounds show — exactly as a frame behaves in the D15 tools.
+  static function paint(rt: Rt, cmds: Array<DrawCmd>, l: Lay, sel: Null<NodeId>): Void {
     switch l.n.k {
-      case NStack(_, _, _):
-        // Container: visible rectangle showing parent boundary
-        var pad = Tok.space(Micro);
-        var alpha = 0.08 + depth * 0.04;
-        if (alpha > 0.2) alpha = 0.2;
-        cmds.push(DRect(l.x - pad, l.y - pad, l.w + pad * 2, l.h + pad * 2,
-          CRaised, CHair, RM));
-        for (k in l.kids) paint(rt, cmds, k, sel, depth + 1);
+      case NStack(_, _, kids):
+        if (kids.length == 0) {
+          // An empty stack is a drawn shape/frame: a visible rectangle. This is
+          // what the rect/ellipse/frame tools produce (the IR has no shape kinds
+          // yet — an empty container IS the shape), so a drag on the canvas
+          // yields a box you can see, not an invisible layout holder.
+          cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
+        } else {
+          // A layout container is invisible; its children are the surface.
+          for (k in l.kids) paint(rt, cmds, k, sel);
+        }
 
       case NText(_):
         cmds.push(DText(l.x, base(l.y, TrBody), textOf(rt, l.n), TrBody, CText));
 
       case NButton(_, _):
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RM));
+        // A real button: filled accent, white label. The accent's only job on
+        // the surface is to mark what is actionable (the 10 in 60/30/10).
+        cmds.push(DRect(l.x, l.y, l.w, l.h, CGrammar, null, RM));
         cmds.push(DText(l.x + Tok.space(GroupPad),
-          base(l.y + Tok.space(Within), TrLabel), textOf(rt, l.n), TrLabel, CText));
+          base(l.y + Tok.space(Within), TrLabel), textOf(rt, l.n), TrLabel, CRaised));
 
       case NInput(_, _):
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RS));
+        // A real field: white box, hairline border, dim placeholder.
+        cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RS));
+        cmds.push(DText(l.x + Tok.space(GroupPad),
+          base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+
+      case NCheckout(_, _):
+        // A checkbox: a bordered square with the label to its right.
+        var s = Tok.line(TrLabel);   // square side == one label line tall
+        var gap = Tok.space(Inline);
+        cmds.push(DRect(l.x, l.y + Tok.space(Within), s, s, CRaised, CHair, RS));
+        cmds.push(DText(l.x + s + gap, base(l.y + Tok.space(Within), TrLabel),
+          textOf(rt, l.n), TrLabel, CText));
+
+      case NImg(_, _):
+        // An image placeholder: a framed box with the alt text. No raster
+        // reaches the stage — the document holds the description, not pixels.
+        cmds.push(DRect(l.x, l.y, l.w, l.h, CRaised, CHair, RM));
         cmds.push(DText(l.x + Tok.space(GroupPad),
           base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
 
       case NEach(_, _) | NGrid(_, _, _) | NScreen(_, _):
-        // Container: visible rectangle showing parent boundary
-        var pad = Tok.space(Micro);
-        cmds.push(DRect(l.x - pad, l.y - pad, l.w + pad * 2, l.h + pad * 2,
-          CRaised, CHair, RM));
-        for (k in l.kids) paint(rt, cmds, k, sel, depth + 1);
-
-      case NImg(_, _):
-        cmds.push(DRect(l.x, l.y, l.w, l.h, CDesk, CHair, RM));
-        cmds.push(DText(l.x + Tok.space(GroupPad),
-          base(l.y + Tok.space(Within), TrBody), textOf(rt, l.n), TrBody, CTextDim));
+        // Containers: invisible, children are the surface.
+        for (k in l.kids) paint(rt, cmds, k, sel);
     }
     if (isSel(l, sel)) {
       // ring last: selection is the topmost thing on the stage
@@ -627,6 +692,7 @@ class Project {
       case NButton(_, _): {}
       case NInput(_, _): {}
       case NImg(_, _): {}
+      case NCheckout(_, _): {}
     }
   }
 
@@ -638,12 +704,14 @@ class Project {
       case NButton(_, _): {}
       case NInput(_, _): {}
       case NImg(_, _): {}
+      case NCheckout(_, _): {}
     }
   }
 
   public static function pressable(n: Node): Bool {
     return switch n.k {
       case NButton(_, _): true;
+      case NCheckout(_, _): true;
       case NStack(_, _, _): false;
       case NText(_): false;
       case NInput(_, _): false;
@@ -680,6 +748,7 @@ class Say {
       case NStack(dir, _, _): dir == DV ? "Column" : "Row";
       case NText(_): "Label";
       case NButton(_, _): "Button";
+      case NCheckout(_, _): "Checkout";
       case NInput(_, _): "Field";
       case NEach(_, _): "Each";
       case NImg(_, _): "Image";
@@ -695,7 +764,7 @@ class Say {
       case NEach(_, kids): Std.string(kids.length);
       case NGrid(_, _, kids): Std.string(kids.length);
       case NScreen(_, kids): Std.string(kids.length);
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): clip(Project.textOf(rt, n));
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): clip(Project.textOf(rt, n));
     }
   }
 
@@ -711,6 +780,14 @@ class Say {
     // below, and one word may name one concept (D53).
     if (Project.moves(rt, n.id))
       out.push({name: "Clock", val: Project.ruler(rt)[0], kind: "readonly"});
+    // Absolute placement: a parent's ChildEntry carrying both x/y pins the
+    // child, so the inspector offers X/Y rows that read the held value and
+    // commit on change — quantising through Snap on the way in, never refusing.
+    var at = Project.pos(rt, n.id);
+    if (at != null) {
+      out.push({name: "X", val: Std.string(at.x), kind: "string"});
+      out.push({name: "Y", val: Std.string(at.y), kind: "string"});
+    }
     for (p in kernel.scale.Scale.props)
       out.push({name: p.name, val: p.get(n.style), kind: "enum", opts: p.opts});
     return out;
@@ -745,6 +822,15 @@ class Say {
             ? {name: "Text", val: label, kind: "string"}
             : {name: "Text", val: clip(Project.textOf(rt, n)), kind: "readonly"},
           {name: "Press", val: does(rt, act), kind: "readonly"}
+        ];
+        out;
+      case NCheckout(label, list):
+        var src = feeds(rt, n.id, SLabel);
+        var out: Array<{name: String, val: String, kind: String, ?opts: Array<String>}> = [
+          src == null
+            ? {name: "Text", val: label, kind: "string"}
+            : {name: "Text", val: clip(Project.textOf(rt, n)), kind: "readonly"},
+          {name: "Source", val: thing(rt, list), kind: "readonly"}
         ];
         out;
       case NInput(cell, hint): [

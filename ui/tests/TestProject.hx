@@ -169,6 +169,7 @@ class TestProject {
       switch Eval.press(rt, "inc") {
         case SOk(next): rt = next;
         case SRefusal(r): assert(false, "the button refused: " + r.render());
+        case SCheckout(_): {};
       }
     assert(Project.textOf(rt, node(rt, "cnt")) == "3", "three presses count to three");
 
@@ -411,6 +412,7 @@ class TestProject {
     var stepped = switch Eval.pulse(rt, [{cell: "t", val: VInt(500)}]) {
       case SOk(next): next;
       case SRefusal(x): { assert(false, "the clock refused a write: " + x.render()); rt; }
+      case SCheckout(_): rt;
     };
     assert(Project.ruler(stepped)[0] == "500 ms",
       'the ruler follows the cell, got ${Project.ruler(stepped)[0]}');

@@ -14,6 +14,7 @@ class TestCorpus {
       case "menu": 3;
       case "feed": 2;
       case "stock": 2;
+      case "commerce": 2;
       case _: 1;
     }
   }

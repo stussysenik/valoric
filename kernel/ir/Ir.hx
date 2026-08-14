@@ -120,12 +120,26 @@ enum Role {
 // moved child's pos changes on reorder (single Set patch in the ledger).
 // role lives here as well as on Node: a stack's kids are ChildEntry, so a role
 // on Node alone could not reach a list item.
+// x/y are optional absolute coordinates (scene units, lattice-quantised). When
+// both are set the child is placed at parentOrigin + (x,y) and removed from the
+// flex flow (Figma absolute-placement semantics); when either is null the child
+// lays out by pos as before. Optional and default-null, so no existing document
+// is affected and the closed algebra is unchanged.
 @:structInit class ChildEntry {
   public var id: NodeId;
   public var pos: String;
   public var k: NodeKind;
   public var style: Style = {};
   public var role: Role = RNone;
+  public var x: Null<Int> = null;
+  public var y: Null<Int> = null;
+  // Optional absolute size (scene units, lattice-quantised). When both are set
+  // the child's box is forced to w×h regardless of what its kind computes — an
+  // empty stack a rect/ellipse/frame is minted into is 0×0 until a drag gives it
+  // this size, so without it a created shape is invisible and not hittable. The
+  // layout predicate honors the pair for every container kind, mirroring x/y.
+  public var w: Null<Int> = null;
+  public var h: Null<Int> = null;
 }
 
 enum NodeKind {
@@ -139,6 +153,10 @@ enum NodeKind {
   // Router. kids are the screens in fractional order; a screen's route name is
   // its ChildEntry.id. at names a TStr cell holding the id of the screen shown.
   NScreen(at: CellId, kids: Array<ChildEntry>);
+  // Checkout button. label is the button text; list is the cart cell whose
+  // contents are POSTed to the merchant's payment endpoint. An external
+  // side-effect, so it is a node (per-target rendering) not an action.
+  NCheckout(label: String, list: CellId);
 }
 
 // A cell states exactly one origin: an init value written into the document, or
@@ -630,6 +648,7 @@ class Ir {
       case [NImg(_, _), _]: false;
       case [NGrid(_, _, _), _]: false;
       case [NScreen(_, _), _]: false;
+      case [NCheckout(_, _), _]: false;
     }
   }
 
@@ -643,6 +662,7 @@ class Ir {
       case NImg(_, _): "img";
       case NGrid(_, _, _): "grid";
       case NScreen(_, _): "screen";
+      case NCheckout(_, _): "checkout";
     }
   }
 
@@ -663,7 +683,7 @@ class Ir {
         }
         null;
       }
-      case NButton(_, _) | NInput(_, _) | NImg(_, _): null;
+      case NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): null;
     }
   }
 
@@ -1147,10 +1167,28 @@ class Ir {
       case NImg(src, alt): NImg(src, alt);
       case NGrid(c, gap, kids): NGrid(c, gap, [for (kid in kids) copyEntry(kid)]);
       case NScreen(at, kids): NScreen(at, [for (kid in kids) copyEntry(kid)]);
+      case NCheckout(label, list): NCheckout(label, list);
     }
   }
 
   static function copyEntry(e: ChildEntry): ChildEntry {
-    return {id: e.id, pos: e.pos, k: copyKind(e.k), style: copyStyle(e.style), role: e.role};
+    return {id: e.id, pos: e.pos, k: copyKind(e.k), style: copyStyle(e.style), role: e.role, x: e.x, y: e.y, w: e.w, h: e.h};
+  }
+
+  // Every node id in the document, root-first. The address space for
+  // `Shell.selectByName` — a typed name selects a node iff it is in this set,
+  // so the palette's text entry and the selection it lands on read one list.
+  public static function nodeIds(app: App): Array<NodeId> {
+    var out: Array<NodeId> = [];
+    function walk(k: NodeKind) {
+      switch k {
+        case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids) | NScreen(_, kids):
+          for (c in kids) { out.push(c.id); walk(c.k); }
+        case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _):
+      }
+    }
+    out.push(app.root.id);
+    walk(app.root.k);
+    return out;
   }
 }

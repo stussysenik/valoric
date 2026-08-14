@@ -110,6 +110,10 @@ interface Target {
   function text(id: NodeId, content: String, bound: Null<String>, st: Style, role: Role): String;
   function button(id: NodeId, label: String, bound: Null<String>, on: String, row: Bool, st: Style,
                   role: Role): String;
+  // A checkout button. There is no `on`: the served page POSTs the `list` cell to
+  // the merchant's payment endpoint itself, so emission needs no handler body.
+  function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>, st: Style,
+                    role: Role): String;
   function input(id: NodeId, cell: CellId, placeholder: String, st: Style, role: Role): String;
   function each(id: NodeId, src: String, kids: Array<Kid>, st: Style, role: Role): String;
   function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String;

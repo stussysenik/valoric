@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-width=1.0">
+  <title>Valoric IDE Prototype</title>
+  <style>
+    :root {
+      /* Light Theme Tokens from DESIGN.md */
+      --bg: #FFFFFF;
+      --surface: #F7F7F8;
+      --surface-2: #E5E5E8;
+      --border: #D4D4D9;
+      --border-strong: #C2C2CC;
+      --text: #111118;
+      --text-dim: #575766;
+      --text-faint: #8E8E99;
+      --accent: #5C7CFF;
+      --accent-hover: #4665E0;
+      
+      /* Typography */
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --text-body: 13px;
+      --lh-body: 18px;
+      --text-label: 12px;
+      --lh-label: 16px;
+      --text-caption: 11px;
+      --lh-caption: 14px;
+      
+      /* Spacing & Radii */
+      --space-2: 2px;
+      --space-4: 4px;
+      --space-8: 8px;
+      --space-12: 12px;
+      --space-16: 16px;
+      --space-24: 24px;
+      
+      --radius-control: 2px;
+      --radius-card: 4px;
+      --radius-panel: 6px;
+      --radius-pill: 999px;
+    }
+
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      font-family: var(--font-family);
+      font-size: var(--text-body);
+      line-height: var(--lh-body);
+      color: var(--text);
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 48px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-16);
+      background: var(--bg);
+    }
+    
+    .toolbar-cluster {
+      display: flex;
+      align-items: center;
+      gap: var(--space-8);
+    }
+    
+    .brand {
+      font-weight: 600;
+      font-size: 15px;
+      margin-right: var(--space-16);
+    }
+
+    button, .btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: var(--text-label);
+      line-height: var(--lh-label);
+      padding: var(--space-4) var(--space-8);
+      border-radius: var(--radius-card);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-4);
+    }
+    button:hover { background: var(--surface); }
+    .btn-text { border: none; color: var(--text-dim); }
+    .btn-text:hover { color: var(--text); background: var(--surface); }
+
+    /* Main Layout */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Side Panels */
+    .panel {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-left { border-right: 1px solid var(--border); }
+    .panel-right { border-left: 1px solid var(--border); width: 300px; }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--space-12) var(--space-16);
+      font-size: var(--text-caption);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-faint);
+      font-weight: 600;
+    }
+
+    .panel-content {
+      padding: 0 var(--space-16) var(--space-16);
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Property Rows */
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      padding: var(--space-4) 0;
+      font-size: var(--text-label);
+    }
+    .prop-label { color: var(--text-dim); }
+    .prop-val { color: var(--text); font-family: monospace; font-size: 11px; }
+    
+    .layer-group { margin-bottom: var(--space-16); }
+    .layer-title { font-weight: 500; margin-bottom: var(--space-4); font-size: var(--text-body); }
+    .layer-indent { padding-left: var(--space-12); border-left: 1px solid var(--border); margin-left: var(--space-4); }
+
+    /* Center Canvas */
+    .canvas-area {
+      flex: 1;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .canvas-ruler-h {
+      height: 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: flex-end;
+      font-size: 9px;
+      color: var(--text-faint);
+      padding-left: 24px;
+    }
+    
+    .canvas-ruler-v {
+      width: 24px;
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+      position: absolute;
+      top: 24px; bottom: 0; left: 0;
+    }
+
+    .canvas-view {
+      position: absolute;
+      top: 24px; left: 24px; right: 0; bottom: 0;
+      overflow: auto;
+      /* Grid dots */
+      background-image: radial-gradient(var(--border) 1px, transparent 1px);
+      background-size: 16px 16px;
+      background-position: 0 0;
+      padding: 48px;
+    }
+
+    /* The Editable Node */
+    .design-node {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-panel);
+      width: 400px;
+      padding: var(--space-24);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      position: relative;
+    }
+
+    .node-title { font-size: 20px; font-weight: 500; margin-bottom: var(--space-24); }
+    .node-text { margin-bottom: var(--space-24); }
+    
+    .node-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: var(--space-24);
+    }
+    .node-table td {
+      border: 1px solid var(--border);
+      padding: var(--space-8);
+    }
+
+    /* Floating Mode Switcher */
+    .mode-switcher {
+      position: absolute;
+      bottom: var(--space-24);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      display: flex;
+      padding: 2px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .mode-switcher button {
+      border: none;
+      background: transparent;
+      padding: var(--space-4) var(--space-12);
+    }
+    .mode-switcher button.active {
+      background: var(--surface-2);
+      border-radius: var(--radius-control);
+    }
+
+    /* Status Bar */
+    .status-bar {
+      height: 28px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      padding: 0 var(--space-16);
+      font-size: var(--text-caption);
+      color: var(--text-dim);
+      gap: var(--space-16);
+    }
+    .status-error { color: var(--danger, #E53935); }
+
+    /* Code Snippet */
+    .code-snippet {
+      margin-top: auto;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: var(--space-12);
+      font-family: monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+      white-space: pre-wrap;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="toolbar-cluster">
+      <div class="brand">brand</div>
+      <button>Desktop</button>
+      <button>Device</button>
+      <div style="width: 1px; height: 16px; background: var(--border); margin: 0 8px;"></div>
+      <button class="btn-text">Zoom Out</button>
+      <span style="font-size: 12px; color: var(--text-dim);">100%</span>
+      <button class="btn-text">Zoom In</button>
+      <button class="btn-text">Fit</button>
+      <div style="width: 1px; height: 16px; background: var(--border); margin: 0 8px;"></div>
+      <button>Rulers</button>
+      <button>Insert</button>
+      <button>Golem</button>
+      <button style="background: var(--surface-2);">Inspector</button>
+    </div>
+    <div class="toolbar-cluster">
+      <button style="background: var(--surface-2);">Layers</button>
+      <button style="border-color: var(--border-strong);">Publish</button>
+    </div>
+  </header>
+
+  <!-- Workspace -->
+  <div class="workspace">
+    
+    <!-- Left Inspector -->
+    <aside class="panel panel-left">
+      <div class="panel-header">
+        <span>◆ INSPECTOR</span>
+        <button style="font-size: 10px; padding: 2px 6px;">Half</button>
+      </div>
+      <div class="panel-content">
+        <div class="prop-row">
+          <span class="prop-label">Parts</span>
+          <span class="prop-val">8</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">List</span>
+          <span class="prop-val">3 items</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Canvas -->
+    <main class="canvas-area">
+      <div class="canvas-ruler-h">0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 80 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 160 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 240</div>
+      <div class="canvas-ruler-v"></div>
+      
+      <div class="canvas-view">
+        <div class="design-node">
+          <div class="node-title">Studio</div>
+          <div class="node-text">Design and software, made in one place.</div>
+          
+          <table class="node-table">
+            <tr><td>ARCHIVE</td><td>2024 — ongoing</td></tr>
+            <tr><td>STUDIO</td><td>Commissions and collaborations</td></tr>
+            <tr><td>INDEX</td><td>Everything else</td></tr>
+          </table>
+          
+          <div class="node-text">hello@studio</div>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="mode-switcher">
+        <button class="active">Design</button>
+        <button>Logic</button>
+        <button>Motion</button>
+      </div>
+    </main>
+
+    <!-- Right Layers/Props -->
+    <aside class="panel panel-right">
+      <div class="panel-header">
+        <span>◆ LAYERS</span>
+        <button style="font-size: 10px; padding: 2px 6px;">Half</button>
+      </div>
+      <div class="panel-content">
+        
+        <div class="layer-group">
+          <div class="layer-title">board</div>
+          <div class="prop-row"><span class="prop-label">Target</span><span class="prop-val">html</span></div>
+          <div class="prop-row"><span class="prop-label">Skin</span><span class="prop-val">inline</span></div>
+          <div class="prop-row"><span class="prop-label">Ship</span><span class="prop-val">static</span></div>
+        </div>
+
+        <div class="layer-group">
+          <div class="layer-title">brand</div>
+          <div class="prop-row"><span class="prop-label">Target</span><span class="prop-val">html</span></div>
+          <div class="prop-row"><span class="prop-label">Skin</span><span class="prop-val">inline</span></div>
+          <div class="prop-row"><span class="prop-label">Ship</span><span class="prop-val">static</span></div>
+          
+          <div class="layer-indent">
+            <div class="layer-title" style="margin-top: 8px;">Unit <span class="prop-val" style="float:right">index.html</span></div>
+            
+            <div class="layer-indent">
+              <div class="layer-title" style="margin-top: 8px;">Part <span class="prop-val" style="float:right">site</span></div>
+              <div class="prop-row"><span class="prop-label">Axis</span><span class="prop-val">Vertical</span></div>
+              <div class="prop-row"><span class="prop-label">Gap</span><span class="prop-val">between-sections</span></div>
+              <div class="prop-row"><span class="prop-label">Items</span><span class="prop-val">4</span></div>
+              <div class="prop-row"><span class="prop-label">Fill</span><span class="prop-val">paper-10</span></div>
+              <div class="prop-row"><span class="prop-label">Ink</span><span class="prop-val">—</span></div>
+              <div class="prop-row"><span class="prop-label">Rule</span><span class="prop-val">—</span></div>
+              <div class="prop-row"><span class="prop-label">Tint</span><span class="prop-val">—</span></div>
+              <div class="prop-row"><span class="prop-label">Shadow</span><span class="prop-val">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="code-snippet">&lt;div id="site" style="display:flex..."&gt;
+  &lt;h1 id="who" style="color:var(--text)"&gt;
+  &lt;p id="say" style="color:var(--text-dim)"&gt;
+  &lt;ul id="index" style="display:flex..."&gt;
+    &lt;li id="line" style="display:flex..."&gt;</div>
+    </aside>
+
+  </div>
+
+  <!-- Bottom Status Bar -->
+  <footer class="status-bar">
+    <span>_ 8 layers</span>
+    <span>14.8 ms</span>
+    <span>0 problems</span>
+    <span>http://localhost:8117/ui/index...</span>
+    <span class="status-error">site: nothing here can hold it</span>
+  </footer>
+
+</body>
+</html>

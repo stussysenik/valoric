@@ -57,6 +57,10 @@ class Fix {
     var now = switch Eval.cellVal(rt, id) { case VInt(n): n; case _: 0; };
     return switch Eval.pulse(rt, [{cell: id, val: VInt(now + dt)}]) {
       case SOk(next): next;
+      // pulse never steps to a checkout — only press does — so this arm is
+      // unreachable. It stays because Stepped is closed and a total switch is
+      // the gate that proves the clock can never land on a payment step.
+      case SCheckout(_): throw 'clock stepped to checkout';
       case SRefusal(r): throw 'clock refused: ${r.render()}';
     }
   }

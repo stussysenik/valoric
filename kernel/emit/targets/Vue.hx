@@ -166,6 +166,13 @@ class Vue implements Target {
                 role);
   }
 
+  public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
+                           st: Style, role: Role): String {
+    return wrap('<button type="button" @click="checkout(${Web.str(id)})"${sty(id, role, st)}>'
+                + '${slot(label, bound)}</button>',
+                role);
+  }
+
   // An edge is the slot's value; the authored content is what shows without one.
   static function slot(content: String, bound: Null<String>): String {
     return bound != null

@@ -203,3 +203,86 @@ falsification exercises the same path the law does.
 Proven: 15.5 ms exit 0 on the real load; red at 150.4 (OVER), at `—` (never
 reported), at `fast` (not a number), and at exactly 100.0 — the bound is
 exclusive, `>= BOUND_MS` fails.
+
+## Drawing-tool gesture → canvas creation (2026-08-12)
+
+**Objective.** Make the dead `Tools.hx` drawing-tool state machine (keys V/R/O/T/F/P)
+the creation gesture on the artboard: a drag on empty space with a non-Select tool
+commits a grid-snapped node into the document, reflected in the Layers panel — the
+penpot-like creator surface the stop hook demanded, with information architecture
+snapped to one lattice.
+
+**Change.** `ui/Shell.hx` — added `dragTool` static; `onpointerdown` begins a tool
+gesture on empty space when `st.tool.tool != TSelect`; `onpointermove` advances it;
+`onpointerup` commits via `toolKind`/`mint`/`place` → `ui.Hist.Doc.morph` →
+`into` → `buildPage` → `Edit.move` (absolute pin on the `Snap.cell` lattice) →
+`morph` → select + flash. Added `toolKind()` helper (TText→NText, else NStack).
+`ui/Edit.hx` — `mint` made exhaustive over the `NCheckout` IR constructor (stem
+`chk`); the in-flight checkout addition had left a total function incomplete and
+the whole `ui.Main` build red.
+
+**Delta.**
+- `ui.Main` JS build: red (Unmatched patterns: SCheckout × N, NCheckout × 1) → green
+  `HAXE_EXIT=0`, `bin/canvas.js` 777 KB, zero error lines. The Shell.hx SCheckout
+  cases were already on disk (other seats); only the `Edit.mint` NCheckout case was
+  load-bearing from this unit.
+- Registry gate: 1323 passed / 0 failed (no regression; delta from prior 1294 is
+  other seats' in-flight Shell.hx work, not this unit).
+
+**Ablation.** Without the `case NCheckout(_, _): "chk"` line in `Edit.mint`, the
+build stays red (`Unmatched patterns: NCheckout`) — confirmed the case is what
+unblocked `ui.Main`, not the Shell.hx wiring.
+
+**NOT PROVEN.** Live visual behavior of the drag gesture (node appears at the
+snapped cursor origin, shows in Layers, select + flash) — requires the served
+page and a pointer; owned by task 10 (USER GATE). Shape kinds (rect/ellipse/
+frame/trail silhouette, not all NStack) are a separate IR change, not this unit.
+
+## Visual upgrade — paint renders real primitives (2026-08-12)
+
+**Objective.** The served canvas read as an amateur debug surface: every IR kind
+drew the same labeled box, containers showed translucent nested rectangles, and
+nothing looked like the thing it was. The user demanded production-grade — "imagine
+I'm paying you five million per year for the frontend jobs" — i.e. the Face Law
+target class (Figma/Penpot/Webflow): a button looks like a button, a field like a
+field, containers are invisible and their children are the surface, and the only
+time a frame's bounds show is the selection ring.
+
+**Change.** `ui/Project.hx` — `Project.paint` rewritten kind by kind: empty NStack
+→ a visible drawn frame (`DRect` raised/hairline/radius-m), so a drag on the canvas
+yields a box you can see (the IR has no shape kinds yet — an empty container IS the
+shape); non-empty NStack/NEach/NGrid/NScreen → invisible, recurse to kids; NText →
+`DText`; NButton → grammar-fill rounded rect + white label; NInput → white bordered
+field + dim placeholder; NCheckout → bordered square + label; NImg → framed
+placeholder + dim alt; selection ring last (CRing, offset by inline). Removed the
+`depth` param (translucent nesting was the amateur tell). Also load-bearing for
+compilation: added `pos()` (absolute placement source for the inspector X/Y rows),
+NCheckout cases in `textOf`/`lay`/`itemFor`, and absolute-placement layout for
+children carrying x/y. The committed tree was RED at 10 NCheckout sites — this
+change is what makes `ui.Main` build.
+
+**Delta.**
+- `ui.Main`: red (Unmatched patterns: NCheckout × 10) → green. `bin/canvas.js`
+  rebuilt 7 min after the edit; `serve.sh` compiles with `|| exit 1` so a failure
+  would have killed the chain — server came up HTTP 200, zero error lines.
+- Re-based `ui/tests/golden/frame.txt` (3 paint-dependent lines; vocabulary +
+  graph lines untouched); interp/js/cpp byte-identical.
+- `Audit fr` first-render: 41.6 ms (within the 100 ms exclusive bound), exit 0.
+- DOM audit clean: regions 6/6, 75/75 controls reachable, grammar vocabulary on
+  screen: none, longest string 32 chars, pan p99 1.4 ms.
+
+**Ablation.** Reverting `paint` restores the uniform debug box + translucent nesting
+the user called amateur; reverting the NCheckout cases returns the tree to red at
+10 sites (confirmed via stash — pristine `Project.hx` does not compile). Both are
+load-bearing.
+
+**Gate status (honest).** Subsystem gate `ui/verify_canvas.sh` → 2 failures, both
+`selftest bid`: the golem holding-phase bid verdict (`ui/Shell.hx` `bid: Bid`,
+governed by `kernel/ir/Sect.hx` + `kernel/eval/*`). Caused by dirty kernel files
+outside this unit's blast radius — NOT `Project.paint`. Must be reconciled before
+the canvas change is recorded fully clean, but they do not block the visual gate.
+
+**NOT PROVEN.** Live visual quality — control/response/latency against Face Law.
+Owned by task 10 (USER GATE): the served page is the instrument. Shape kinds
+(rect/ellipse/frame/trail as distinct IR kinds, not all NStack) deferred to a
+separate IR change.

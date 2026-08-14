@@ -28,7 +28,13 @@ import kernel.ir.Ser;
   public var derivedOrder: Array<CellId>;
 }
 
-enum Stepped { SOk(rt: Rt); SRefusal(refusal: Refusal); }
+enum Stepped {
+  SOk(rt: Rt);
+  SRefusal(refusal: Refusal);
+  // The served page reads the cart cell `list` and POSTs it to the merchant's
+  // payment endpoint, then navigates to the returned checkout URL.
+  SCheckout(list: CellId);
+}
 
 class Eval {
   // Test instrumentation: one increment per edge evaluation, so glitch-freedom
@@ -110,7 +116,7 @@ class Eval {
       case NScreen(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(n.id, SText), content);
-      case NButton(label, _): slots.set(seat(n.id, SLabel), label);
+      case NButton(label, _) | NCheckout(label, _): slots.set(seat(n.id, SLabel), label);
       case NInput(_, _) | NImg(_, _):
     }
   }
@@ -129,7 +135,7 @@ class Eval {
       case NScreen(_, kids):
         for (i in 0...kids.length) seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
       case NText(content): slots.set(seat(e.id, SText), content);
-      case NButton(label, _): slots.set(seat(e.id, SLabel), label);
+      case NButton(label, _) | NCheckout(label, _): slots.set(seat(e.id, SLabel), label);
       case NInput(_, _) | NImg(_, _):
     }
   }
@@ -267,6 +273,8 @@ class Eval {
       case NButton(_, act):
         try pulse(rt, write(rt, act, row))
         catch (r: Refusal) SRefusal(r);
+      case NCheckout(_, list):
+        SCheckout(list);
       case NStack(_, _, _) | NText(_) | NInput(_, _) | NEach(_, _)
          | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
@@ -284,6 +292,7 @@ class Eval {
       case NImg(_, _): "an image";
       case NGrid(_, _, _): "a grid";
       case NScreen(_, _): "a router";
+      case NCheckout(_, _): "a checkout button";
     }
   }
 
@@ -441,7 +450,7 @@ class Eval {
     return switch k {
       case NInput(cell, _): pulse(rt, [{cell: cell, val: VStr(text)}]);
       case NStack(_, _, _) | NText(_) | NButton(_, _) | NEach(_, _)
-         | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _):
+         | NImg(_, _) | NGrid(_, _, _) | NScreen(_, _) | NCheckout(_, _):
         SRefusal({gate: G2Graph, path: rt.paths.get(nid),
           msg: '"$nid" is ${aKind(k)} node; only inputs edit'});
     }
@@ -477,6 +486,7 @@ class Eval {
       switch pulse(rt, [{cell: r.at, val: VStr(screen)}]) {
         case SOk(next): rt = next;
         case SRefusal(_):
+        case SCheckout(_):
       }
     }
     return rt;
@@ -516,6 +526,7 @@ class Eval {
       case NText(_): NText(said(rt, id, SText, txt, item));
       case NButton(_, act): NButton(said(rt, id, SLabel, txt, item), act);
       case NInput(cell, placeholder): NInput(cell, placeholder);
+      case NCheckout(label, list): NCheckout(label, list);
       case NImg(src, alt): NImg(src, txt.exists(id) ? txt.get(id) : alt);
       case NStack(dir, gap, kids): NStack(dir, gap, foldKids(rt, kids, txt, item));
       case NGrid(cols, gap, kids): NGrid(cols, gap, foldKids(rt, kids, txt, item));
@@ -617,6 +628,9 @@ class Eval {
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
         m.set("value", new JsonString(bound(rt.cells.get(cell))));
+      case NCheckout(label, list):
+        m.set("label", new JsonString(label));
+        m.set("list", new JsonString(list));
       case NEach(src, kids):
         m.set("src", new JsonString(src));
         var sorted = kids.copy();
@@ -705,6 +719,9 @@ class Eval {
         m.set("cell", new JsonString(cell));
         m.set("placeholder", new JsonString(placeholder));
         m.set("value", new JsonString(bound(rt.cells.get(cell))));
+      case NCheckout(label, list):
+        m.set("label", new JsonString(label));
+        m.set("list", new JsonString(list));
       case NEach(src, kids):
         m.set("src", new JsonString(src));
         var sorted = kids.copy();

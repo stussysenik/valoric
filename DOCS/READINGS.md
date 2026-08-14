@@ -1031,6 +1031,244 @@ needs a verbatim quote from the audio is filed `queued` below, not asserted.
 
 **The convergent reading, stated once so no session re-derives it.** Every pain point the
 field evidence names is a *substrate* pain point, not a model one: sharing, environment,
+deploy, hallucinated names, no route to production.
+
+## 2D scene graph, picking & free drag — the canvas substrate (feeds: canvas respec rebuild, D19 DESIGN, D105 totality)
+
+Scholar pass 2026-08-12, user-directed: *"the substrate has a drag bug (elements don't move freely) — rebuild it engine-style, in Haxe, leaning on game dev."* This entry is the mechanism-level ground truth for that rebuild. Five sources, one architecture.
+
+- **Heaps h2d — the transform hierarchy, picking, and retained-mode renderer** (Heaps.io,
+  `h2d/Object.hx`, `h2d/Interactive.hx`, `h2d/Scene.hx` source, Nicolas Cannasse /
+  HeapsIO) — `read 2026-08-12`
+  Takeaway: the canonical Haxe-native scene graph, and the single closest prior art to a
+  Valoric canvas rebuilt "in Haxe, engine-style." Three subsystems compose the whole thing.
+
+  **(1) Transform hierarchy (`h2d.Object`).** Every node stores *local* transform only:
+  `x, y, scaleX, scaleY, rotation` (radians), all `(default, set)` — mutating any sets the
+  dirty flag `posChanged = true`. Hierarchy via `parent : Object` + `children : Array<Object>`.
+  World (absolute) position is *never stored*; it is recomputed on demand into a 2×2 rotation
+  scale matrix plus translation: `matA, matB, matC, matD : Float` and `absX, absY : Float`.
+  The recurrence (`calcAbsPos`, `M(abs) = M(rel) · P(abs)`):
+  ```
+  // local S·R
+  tmpA = scaleX * cos(rotation);  tmpB = scaleX * sin(rotation);
+  tmpC = scaleY * -sin(rotation); tmpD = scaleY * cos(rotation);
+  // compose with parent
+  matA = tmpA*parent.matA + tmpB*parent.matC;   ... (full 2×2 multiply)
+  absX = x*parent.matA + y*parent.matC + parent.absX;
+  absY = x*parent.matB + y*parent.matD + parent.absY;
+  ```
+  `posChanged` propagates *down* (a parent dirty flag forces children to recompute next sync).
+  **`syncPos()` recurses to the parent first** then `calcAbsPos()` — this ordering is what
+  keeps the transform stack consistent. The dirty flag is cleared in `sync(ctx)`.
+
+  **(2) Coordinate conversion — the load-bearing math for drag.** Two exact routines:
+  ```
+  localToGlobal(pt):  syncPos();
+      px = pt.x*matA + pt.y*matC + absX;   py = pt.x*matB + pt.y*matD + absY;
+  globalToLocal(pt): syncPos();
+      pt.x -= absX; pt.y -= absY;
+      invDet = 1/(matA*matD - matB*matC);
+      px = (pt.x*matD - pt.y*matC)*invDet;  py = (-pt.x*matB + pt.y*matA)*invDet;
+  ```
+  `globalToLocal` is the standard 2×2 matrix inverse (divide by determinant). **This is the
+  single routine a drag implementation must call** to turn a screen pointer position into the
+  local space of the dragged element — and the routine the current Valoric substrate is
+  suspected of getting wrong (the inverse is computed off stale `absX/absY` if `syncPos()`
+  wasn't forced first, or the transform stack is inconsistent between the pick test and the
+  move update). `getAbsPos()` returns a fresh `Matrix` populated post-`syncPos()`; `getBounds`
+  and `getSize` are the picking primitives.
+
+  **(3) Picking & event flow (`h2d.Interactive`).** An `Interactive` is a *component* attached
+  to an `Object`, not a node itself — it registers with `scene.addEventTarget(this)` on
+  `onAdd`. Hit testing is a 3-mode shape model checked in priority order: (a) `shape :
+  h2d.col.Collider` (detailed, offset by `shapeX/shapeY`), (b) `isEllipse` test
+  `(dx²+dy²)>1` against `width/height`, (c) plain `width×height` rectangle. The event state
+  machine inside `handleEvent` (gated by bounds/shape first):
+  ```
+  Idle ──EPush──▶ Pressed(mouseDownButton = e.button)
+  Pressed ──ERelease (same button)──▶ onRelease → onClick (frame check) → Idle
+  Pressed ──EReleaseOutside (same button)──▶ onRelease → onReleaseOutside → Idle
+  ```
+  Plus `EOver/EMove/EOut` (hover), `EWheel`, `EFocus/EFocusLost`, `ECheck` (every-frame
+  hover-while-idle), `EKeyDown/ETextInput`. **Pointer capture is explicit, not magic:**
+  `startCapture(callb,onCancel,touchId)` wraps `scene.startCapture`; inside the callback
+  every event's `relX/relY` is converted to local coords via `eventToLocal` (the same
+  `globalToLocal` inverse math), then restored after. `preventClick()` resets
+  `mouseDownButton=-1` to suppress the trailing click. The deprecated names `startDrag`/
+  `stopDrag` confirm **capture is the intended drag primitive**. The idiomatic pattern:
+  `onPush` → `startCapture`; capture callback reads `e.relX/relY` in *local* space;
+  `stopCapture` on release.
+
+  **(4) Retained-mode renderer (`h2d.Scene`).** The frame entry is `Scene.render(engine)`:
+  `sync(ctx)` (walk the graph, recompute dirty transforms via `syncPos`/`calcAbsPos`,
+  cameras sync) → `ctx.begin()` → `ctx.drawScene()` → `ctx.end()`. `drawContent` iterates
+  cameras front-to-back or back-to-front; per camera, `cam.enter(ctx)` sets the camera
+  transform, then for each visible layer calls `children[i].drawRec(ctx)` — the recursive
+  `Object` method that calls the actual `draw(ctx)` (GPU batch) then recurses into children.
+  Retained mode = the scene graph lives in memory and is *traversed* each frame, not
+  re-issued as draw calls from scratch. `viewportA/D`, `viewportX/Y`, `offsetX/Y`,
+  `viewportScaleX/Y` are derived from `ScaleMode` in `checkResize`. **The dirty flag
+  (`posChanged`) is the only thing that makes this cheap** — only moved subtrees recompute.
+
+  Spec-impact: the canvas substrate rebuild adopts (a) local-only transform + dirty flag +
+  `syncPos` ordering as the node model (matches the IR's "visual state = vector of named
+  params"); (b) `globalToLocal` via forced `syncPos` as the *single* coordinate conversion
+  for both picking and drag — the suspected current bug is a stale-flag / wrong-ordering
+  failure in exactly this routine; (c) capture-based drag over a component-attached
+  Interactive, not a per-element drag handler; (d) retained-mode traverse with dirty-flag
+  culling as the render model (validates canon 19/D7 and D45's one-frame-per-rAF). The whole
+  thing is Haxe and open-source, so it is reference code, not just reference prose.
+
+- **tldraw — shapes-as-records reactive store + the "strange bet" rendering model**
+  (tldraw.dev: "Introducing Signia" 2023-03-02, "make real, the story so far" 2023-11-18,
+  Steve Ruiz / tldraw) — `read 2026-08-12`
+  Takeaway: the data model and rendering trade that makes an infinite canvas legible at
+  scale — and the one Valoric should *not* copy for the engine-style rebuild (it's the
+  DOM-rendered counter-reference). Two halves.
+
+  **(1) Signia reactive store** (the data substrate). A single global integer **logical
+  clock** increments on every root-state write. Computed values are cached *always-on* by
+  comparing clock values — never discarded for lack of an observer (this is what fixes the
+  "recompute every frame" death that popular reactive frameworks hit on large derived
+  collections like shape display-order, which update every frame). Signals optionally emit
+  **diffs** (descriptions of recent change) alongside the value, so a derived collection
+  e.g. a filter only runs the predicate against *new/updated* items, not the whole set.
+  Transactions have built-in rollback. Pair with Immer for incrementally-computed immutable
+  collections. Net: fine-grained reactivity with incremental derivation = the canvas never
+  recomputes a full collection per frame.
+
+  **(2) The "strange bet" — shapes as DOM/React.** tldraw's canvas is "regular HTML":
+  shapes are DOM nodes rendered by React, not canvas draw calls. This buys live web content
+  on the canvas (real iframes, real inputs) and is what made "make real" (sketch →
+  generated website shown back on the canvas as a live iframe) possible without a separate
+  preview surface. Cost: a DOM perf ceiling — the very thing Figma's tiled-renderer post
+  exists to escape. Selection and drag sit on top of this: selection and camera are *session
+  state, never document* (already Valoric law); the pointer model is a flat bounds-test
+  against the shape store, culled by a spatial index, with LOD — not a hierarchical
+  scene-graph pick.
+
+  Spec-impact: **steal the Signia model** (always-on cached computed values + incremental
+  diffs + transactions-with-rollback) for the canvas store's reactivity layer — it is the
+  exact fix for per-frame full-recomputation. **Reject the DOM-rendered shape model** for
+  the engine-style rebuild (it's the Figma-rejected path: "baggage… slower than canvas").
+  The session-state selection/camera split and spatial-index culling both already match
+  Valoric law (selection is one value, session-side) — confirmation, not a change.
+
+- **Figma — scene graph, tiled renderer, and fractional-index child ordering**
+  (figma.com/blog: "How Figma's multiplayer technology works", "Building a professional
+  canvas UI in the browser", "Serving a 3D globe with Image Tile Renderer", Figma
+  engineering) — `read 2026-08-12`
+  Takeaway: the production-engineered reference for the *document* and *rendering* halves of
+  a canvas — what a retained-mode scene graph looks like at shipping scale, and the data
+  structures that keep it consistent. Three mechanisms.
+
+  **(1) Scene graph = `Map<ObjectID, Map<Property, Value>>`.** A single root object is the
+  document; pages are children; each page holds a hierarchy of objects. The parent link is
+  stored as a *property on the child*, so reparenting preserves object identity (no
+  copy-on-move). Children are ordered by **fractional indexing** — each child's position is
+  a `Float` in (0,1), sorted ascending; inserting between two siblings uses the *average* of
+  their fractions. This gives O(1) reorder without renumbering siblings — the same trick
+  Valoric's ledger uses for ordered entries, now confirmed at the scene-graph level.
+
+  **(2) Tiled renderer.** Figma rejected DOM/SVG for the artboard ("baggage… slower than
+  canvas") and built a **tiled WebGL engine** (C++/WASM core, pre-allocated memory): the
+  viewport is split into tiles, each tile renders only the objects whose bounds intersect
+  it — viewport culling at tile granularity, so off-screen and occluded geometry costs
+  zero. The "Image Tile Renderer" post details the tile-coverage math. This is the
+  retained-mode render model taken to production: traverse once, cull per tile, batch per
+  tile. WebGPU is the documented next step (lower-level GPU, compute, parallelization).
+
+  **(3) Per-property last-writer-wins sync + the undo invariant.** Document sync is
+  property-grain LWW per `(ObjectID, Property)`; the undo invariant is *undo → copy → redo
+  must not change the document*. Perf is cultural: per-PR benchmarks plus a lab of old
+  laptops (measure on weak hardware, not the dev machine).
+
+  Spec-impact: (a) confirms the retained-mode + tile-culled render model for the rebuild
+  (and the dirty-flag culling Heaps does is the lightweight version of the same idea);
+  (b) fractional indexing for child order is the scene-graph expression of the ledger's
+  ordered-entry trick — adopt it for z-order/reparent; (c) property-grain LWW is the sync
+  shape (already in prior Figma entry); (d) the perf-on-weak-hardware discipline is a gate
+  requirement for the rebuild (measure first frame + pulse p99 on the weakest target).
+
+- **Game-engine picking & drag FSM — the canonical pipeline** (synthesis: Heaps
+  `Interactive` source, Jason Gregory *Game Engine Architecture* 3rd ed. §Scene Graph &
+  Picking, Robert Nystrom *Game Programming Patterns* — Transform/Compose/Scene Graph
+  chapters, and the SDL2 mouse-model reference at lazyfoo.net) — `read 2026-08-12`
+  Takeaway: the field-standard pipeline for "pointer hits a thing and the thing moves
+  freely," stated as a contract a rebuild can be tested against. The bug class the user
+  named ("elements don't move freely") is almost always a failure at exactly one of these
+  four steps — so the steps are also the debugging checklist.
+
+  **(1) Screen → world → local (the coordinate transform).** Pointer events arrive in
+  *screen* pixels. The scene graph stores *local* transforms; world (absolute) position is
+  recomputed by composing up to the root (Heaps `calcAbsPos`, Nystrom's parent-compose).
+  Picking and drag both need the *inverse*: screen→world (apply camera/viewport inverse —
+  Heaps `Scene.viewportA/D/X/Y` and `checkResize`), then world→local (Heaps
+  `globalToLocal`, the `invDet = 1/(matA*matD - matB*matC)` 2×2 inverse). **The rule that
+  prevents the bug: always call `syncPos()` (force the parent chain to recompute) *before*
+  reading `matA…matD/absX/absY` for either the pick test or the move update.** Reading the
+  inverse off a stale transform stack is the single most common source of "the element
+  jumps / doesn't move freely / drifts from the cursor."
+
+  **(2) Picking: bounds-test against scene-graph leaves.** Two tiers, both standard:
+  - *Broad phase:* spatial index (quadtree or spatial hash) culls candidates to the
+    pointer's tile/region — O(log n) or O(1) vs O(n). Heaps does a flat per-`Interactive`
+    bounds test (the `shape`/ellipse/rect model); Figma does tile-culled bounds tests;
+    large-world engines add the quadtree/spatial hash broad phase.
+  - *Narrow phase:* exact bounds test against each candidate's world-space bounds
+    (`getBounds` in Heaps), topmost-first (last-drawn = highest z). The pick returns the
+    leaf `Object` whose local-space test passes.
+  Picking is a *read-only* traversal; it must not mutate the transform stack.
+
+  **(3) The drag FSM: press → capture → move → release.** The canonical 4-state machine
+  (Heaps `Interactive` source is the literal implementation):
+  ```
+  Idle ──pointer-down inside hit-bounds──▶ Pressed  [record capture]
+  Pressed ──pointer-move──▶ Dragging      [update transform each move]
+  Dragging ──pointer-up──▶ Idle           [release capture, commit]
+  ```
+  The load-bearing mechanics:
+  - **Capture on press.** On `EPush` (or `pointerdown`), call `startCapture` — this routes
+    *all* subsequent pointer events to the captured target even if the cursor leaves the
+    hit rect. Without capture, a fast drag loses the element the instant the cursor exits
+    its bounds (the exact "don't move freely" symptom). Heaps `startCapture` wraps
+    `scene.startCapture`; the capture callback converts each event to local coords via
+    `eventToLocal`.
+  - **Move in local space, by delta.** On each move event while captured, convert the
+    pointer to the element's *local* space via `globalToLocal`, then update the element's
+    `x/y` by the delta from the press anchor (or set absolute local position from the
+    converted point minus the grab offset). **Do not accumulate screen deltas into a
+    local-space transform** — that is the second classic bug (scale/rotation of ancestors
+    makes screen-delta ≠ local-delta, producing drift). Convert once, apply in local.
+  - **Release commits.** On `ERelease`/`pointer-up`, `stopCapture`, fire `onClick` only
+    if `mouseDownButton == e.button` and the frame differs (Heaps de-dupes click per
+    frame via `lastClickFrame`). `preventClick()` cancels the trailing click by resetting
+    the button tracker.
+
+  **(4) Avoiding coordinate-mismatch bugs — the checklist.** Every shipped engine that
+  gets free-drag right enforces these invariants:
+  - Transform stack is *consistent* before any pick or move: force `syncPos()` up the
+    parent chain; never read a cached inverse off a dirty flag.
+  - One conversion routine owns screen→local: `globalToLocal` (the 2×2 inverse). Both
+    picking and the drag-move call the *same* routine — no second path that can drift.
+  - Capture is established on press, before the first move.
+  - Deltas are applied in *local* space, not screen space (ancestor scale/rotation break
+    screen-delta application).
+  - The pick test and the move update run in the *same* coordinate frame (world bounds
+    for the hit test, local transform for the move) — never mix frames.
+
+  Spec-impact: the rebuild is this pipeline, in Haxe, on the Heaps-proven model. The
+  acceptance scenarios are exactly the five invariants above written as falsifiable gates:
+  (a) drag an element through a scaled/rotated parent — cursor stays pinned (no drift);
+  (b) drag fast so the cursor leaves the hit rect — element keeps following (capture
+  works); (c) pick returns the topmost leaf under a stack of overlapping elements; (d) the
+  pick test and the move update agree on which element was hit (no frame mismatch); (e) a
+  whole drag is one undo mark (tldraw's mark-bounded undo, already in prior entry). The
+  current substrate fails (a) and/or (b) — the rebuild makes all five green.
+
+**The convergent reading, stated once so no session re-derives it.** Every pain point the
+field evidence names is a *substrate* pain point, not a model one: sharing, environment,
 deploy, hallucinated names, no route to production. None of them get better with a smarter
 proposer, which is D121 arriving from the outside. Valoric's answer to each is already law
 rather than roadmap — served URL over localhost (`ship`), no environment to configure

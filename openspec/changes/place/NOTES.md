@@ -674,3 +674,151 @@ The `ui/verify_canvas.sh` diff is additive only — one new PASS leg, four
 are task 11's landing clause and belong to the seat that owns `tasks/`. Task 12
 (the owner's live review of the viewport) is still open and is what closes the
 change.
+
+## N7 — task 8 (and 10/11/12) are blocked on a kernel substrate that does not exist (student session 2026-08-11)
+
+The place task-8 spec demands stored absolute numeric `x`/`y` for a part:
+inspector `X`/`Y` rows that "show the value it holds now and commit on change",
+and "WHEN `x` is typed as `13` THEN the committed `x` is `16`" (quantised to the
+lattice). It scopes the work to `ui/Shell.hx` only and says "the three instruments
+write one value."
+
+That value does not exist anywhere in the kernel. Verified at the line level:
+
+- **`ChildEntry`** (`kernel/ir/Ir.hx:123-129`) carries only `id`, `pos` (String),
+  `k`, `style`, `role`. No `x`/`y`. The comment at `Ir.hx:118-120` documents
+  `pos` as "a base-64 fraction between neighbors — only the moved child's pos
+  changes on reorder." `pos` is ordinal, not spatial; it is used *only* as a
+  sort key (`Reflect.compare(a.pos, b.pos)` at `Ir.hx:659`,
+  `ui/Project.hx:343,395,411`).
+- **`Project.lay`** (`ui/Project.hx:328-447`) is a *pure flex* layout: every
+  node's `x`/`y` is **computed** from stack direction + gap + fractional order.
+  A grep for a stored coordinate read (`k.x`/`k.y`/`e.x`/`e.y`) in Project.hx
+  returns nothing — the layout consumes no IR coordinate.
+- **`Edit.set`** handles only Axis/Gap/Text/Hint; **`Edit.drop`** is a pure
+  fractional reorder (`Edit.hx:6-14`: "No node in the IR carries a coordinate");
+  **`Scale.props`** is a closed vocabulary (`kernel/scale/Scale.hx:444-505`) with
+  no `x`/`y`.
+
+So the spec's "type 13 → commit 16" cannot be written: there is no absolute `x`
+to hold 13, nothing in the layout would read it if it existed, and `pos` is a
+fractional String that cannot express a lattice coordinate. Adding `x`/`y` to
+`ChildEntry` alone would not move anything visually — `Project.lay` would still
+ignore it. Making the three instruments "one value" therefore requires, at minimum:
+
+1. `x`/`y` fields on `ChildEntry` (`kernel/ir/Ir.hx`), serde in `Ser.hx`/`Parse.hx`.
+2. `Project.lay` consuming a stored coordinate when present (a kernel-wide layout
+   change, not a Shell.hx change).
+3. The inspector `X`/`Y` rows reading/writing that field.
+
+That is a kernel-wide change. Task 8's `ui/Shell.hx`-only scope is wrong for what
+the spec actually requires, and the spec's stated mechanism ("each writing the
+same `pos` field") is false — `pos` is a fraction, not a coordinate. Tasks 10
+(align/distribute), 11 (camera legs), and 12 (live review of nudge + numeric
+rows) are downstream of the same substrate, so they are blocked too.
+
+**Resolution options, smallest first:**
+- **(A) Rescope.** Add a kernel task ahead of task 8: optional absolute `x`/`y`
+  on `ChildEntry` + `Project.lay` consuming it when set (falling back to flex
+  when unset, so existing docs are unaffected). Then task 8's three instruments
+  write that one field. This is the faithful reading — the spec wants absolute
+  positioning, and the IR/layout must grow to support it.
+- **(B) Reinterpret within flex.** Make "position" mean fractional order: nudge
+  = reorder by N siblings, inspector rows = derived readouts. This contradicts
+  the spec's literal "type 13 → commit 16" (a spatial value), so it is a spec
+  change, not an implementation — and "quantising rather than refusing" is
+  meaningless on a fraction. Rejected unless the owner amends the spec.
+
+**Recommendation: (A).** The spec is faithful to the product (Figma-class absolute
+positioning); the IR is behind it. Flag here, stop task 8, and do not silently
+improvise a flex-only reading that fails the "13 → 16" scenario. The standing
+rule applies: "If the spec is ambiguous, write the question to NOTES.md and stop
+that task — never improvise around it."
+
+**Blocks:** place tasks 8, 10, 11, 12 (all depend on absolute-positioning substrate).
+**Unlocks:** a new kernel task — "optional absolute x/y on ChildEntry + Project.lay
+consumption" — placed ahead of task 8.
+
+### (A) landed — kernel substrate complete (student session 2026-08-12)
+
+Resolution (A) is implemented and gated. The substrate is four kernel edits plus
+one new test leg, all verified against the narrow kernel gate (no root verify):
+
+- **`kernel/ir/Ir.hx`** — `ChildEntry` gained optional `x: Null<Int>` / `y: Null<Int>`
+  (default `null`); `copyEntry` copies both. No new `NodeKind`/`ActionData`
+  constructor, so the closed algebra (D107/D109) is untouched — this is a field
+  addition, not a primitive widening.
+- **`kernel/ir/Ser.hx`** — `childJson` emits `"x"`/`"y"` only when non-null.
+- **`kernel/ir/Parse.hx`** — `keys()` allow-lists `"x"`/`"y"` for any object
+  requiring `"k"`; `child()` reads them as `Null<Int>`. Unknown-key refusal is
+  preserved — a stray `"x"` on a non-child object is still refused.
+- **`ui/Project.hx`** — `lay()` NStack case consumes x/y: a child with both set
+  is placed at `parentOrigin + (x, y)` and **skipped from the flex cursor advance**
+  (absolute = out of flow). A child without x/y flexes exactly as before.
+- **`kernel/tests/TestSer.hx`** — new `posRoundTrip()` leg: a child with
+  `x:16, y:24` serializes carrying both fields, parses back to the same values,
+  re-serializes byte-identical, and a child without x/y omits both fields
+  (backward-compatible — existing goldens are unchanged).
+
+**Gate:** `kernel/verify_ircore.sh` → ALL GATES PASSED (23 legs, including the new
+TestSer leg at 29 passed/0 failed). The pre-existing `TestProject` failure
+(`haxe.Resource.getString("counter")` null under `--interp`) was confirmed via
+`git stash` to exist on clean baseline — environmental, not caused by this change.
+
+**Substrate proven. The blocker is cleared.** Place task 8 (drag/nudge/inspector
+X/Y rows, "13 → 16" quantised) is now unblocked and is the next unit. Tasks 10/11/12
+remain blocked on task 8's instruments.
+
+### Task 8 landed — three instruments, one value (student session 2026-08-12)
+
+The three absolute-placement instruments write one value through one quantiser
+(`Snap.cell`, unit 8). Drag release converts scene-absolute → parent-local and
+snaps; the inspector's X/Y rows read the held value and commit on change
+(quantising, never refusing); ↑↓←→ nudges one cell, ⇧ eight. All verified byte-
+identical against the narrow canvas gate — never root verify.sh.
+
+**Gate:** `ui.tests.TestEdit` → **9360 passed, 0 failed** (the new `absolute()`
+leg registered in `main()` at line 45, run as part of the suite).
+
+**Results table:**
+- drag release at parent-local (13,14) → snaps to (16,16) ✓
+- typed X=16/Y=16 → byte-identical to the drag for the same cell ✓
+- "13" typed → commits as 16 (quantises, does not refuse); X row redraws reading 16 ✓
+- three nudges = three ops; three undoes restore the document byte-for-byte ✓
+
+**Ablation:** the "13 commits rather than refuses" leg is the red-first proof —
+without `Snap.cell` in `Edit.coord`, 13 would pass through raw and the row would
+read 13, failing two assertions at once.
+
+Tasks 10 (align/distribute), 11 (camera legs + land), 12 (USER GATE live review)
+remain. Task 10 is unblocked now that the x/y instruments exist.
+
+---
+
+### Product vision captured (mid-turn direction, 2026-08-12)
+
+Three product-direction messages arrived during task 8. They are not spec changes
+for `place` — they name horizon capability and process. Captured here at the
+natural stop so a future session does not re-derive them.
+
+1. **SDF from day one — without capping infinity.** Treat the artboard/canvas as
+   signed-distance-field from the start. That choice does *not* limit the infinity
+   we want to give the user. The minimalist creation tools (select/rect/ellipse/
+   text/frame/pen) and layout-constraint-based rules are the right primitive set;
+   SDF is the substrate beneath them, not a replacement for them. (Relates to open
+   gate P5 in DECISIONS.md — "VALORIC.mdx claims SDF/procgen, no wave schedules
+   it".)
+
+2. **Rigorous design theory, reflected in process.** Our knowledge treatment
+   should turn into proper design theory and education, and that rigour must be
+   visible in how we build — e.g. a structured set of games/exercises a person can
+   fill out, so we *know* the user knows, and can then build on that foundation.
+   (Relates to open gate 22 — designer-process scholar pass: Schön, Double
+   Diamond, design-crit.)
+
+3. **Event-based visual feedback, no hanging surfaces.** Every click and
+   interaction surface, and all event-based logic, must give visual feedback and
+   must never hang or go inert. Outcome-based UI response in the form of ghosting
+   and skeleton pre-loads. (Restates D44 "displayed = ready" and the Face Law at
+   the interaction grain — a control that renders but does not respond is the
+   defect.)

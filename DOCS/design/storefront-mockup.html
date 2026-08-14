@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Division — storefront</title>
+<style>
+  :root{
+    --ink-100:#111113; --ink-70:#5b5b61; --ink-50:#8a8a90; --ink-30:#c7c7cb;
+    --paper-10:#ffffff; --paper-20:#f6f6f4; --paper-30:#ececea;
+    --line:#e3e3e0; --hair:#f0eeeb;
+    --accent:#111113;
+    --r-sm:4px; --r-md:6px; --r-lg:10px;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    --serif:"Georgia","Times New Roman",serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:var(--paper-20);color:var(--ink-100);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  body{min-height:100vh}
+
+  /* ---- two-pane workbench ---- */
+  .work{display:grid;grid-template-columns:300px 1fr;min-height:100vh}
+  .pane-l{background:var(--paper-10);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .pane-r{display:flex;flex-direction:column;align-items:stretch;padding:32px 24px 64px;overflow:hidden}
+
+  /* ---- left: the stacked list the merchant fills ---- */
+  .stack{padding:12px;overflow:auto;flex:1}
+  .sec{border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:10px;background:var(--paper-10);overflow:hidden}
+  .sec-hdr{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--paper-20);border-bottom:1px solid var(--hair);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-50);font-weight:600}
+  .sec-body{padding:12px}
+  .field{margin-bottom:9px}
+  .field:last-child{margin-bottom:0}
+  .label{display:block;font-size:11px;color:var(--ink-50);margin-bottom:3px;font-weight:500}
+  .input{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 9px;font-size:13px;font-family:var(--sans);background:var(--paper-10);color:var(--ink-100);outline:none;transition:border .12s}
+  .input:focus{border-color:var(--ink-70)}
+  .input.sm{padding:5px 7px;font-size:12px}
+  .rows{display:flex;flex-direction:column;gap:8px}
+  .prod-row{display:grid;grid-template-columns:44px 1fr 72px;gap:7px;align-items:start}
+  .thumb{width:44px;height:44px;border-radius:var(--r-sm);background:linear-gradient(135deg,#d7d7db,#bfbfc4);background-size:cover;background-position:center;border:1px solid var(--hair)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--paper-10);border-radius:var(--r-sm);padding:6px 11px;font-size:12px;font-weight:500;color:var(--ink-100);cursor:pointer;font-family:var(--sans);transition:background .12s,border .12s}
+  .btn:hover{background:var(--paper-20)}
+  .btn.primary{background:var(--accent);color:var(--paper-10);border-color:var(--accent)}
+  .btn.primary:hover{filter:brightness(.9)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--ink-50);font-size:12px;padding:5px 7px}
+  .btn.ghost:hover{color:var(--ink-100)}
+  .btn.block{width:100%}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  .add-row{margin-top:8px}
+
+  /* ---- right: the live storefront preview ---- */
+  .frame{width:100%;max-width:880px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--paper-10);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .frame-bar{display:flex;align-items:center;gap:6px;padding:9px 14px;border-bottom:1px solid var(--hair);background:var(--paper-20)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--ink-30)}
+  .url{flex:1;text-align:center;font-size:11px;color:var(--ink-50);background:var(--paper-10);border:1px solid var(--hair);border-radius:10px;padding:2px 10px}
+  .store{padding:0}
+
+  /* store nav */
+  .snav{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--hair)}
+  .brand{font-family:var(--serif);font-size:18px;font-weight:600;letter-spacing:-.01em}
+  .snav ul{display:flex;gap:22px;list-style:none;align-items:center}
+  .snav a{font-size:13px;color:var(--ink-70);text-decoration:none;position:relative}
+  .snav a:hover{color:var(--ink-100)}
+  .badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--paper-10);font-size:10px;font-weight:600;padding:0 5px;margin-left:4px;transition:transform .15s}
+  .badge.bump{transform:scale(1.35)}
+
+  /* hero */
+  .hero{padding:64px 28px;text-align:center;border-bottom:1px solid var(--hair)}
+  .hero h1{font-family:var(--serif);font-size:40px;line-height:1.1;letter-spacing:-.02em;font-weight:500;max-width:560px;margin:0 auto 14px}
+  .hero p{color:var(--ink-50);font-size:15px;max-width:440px;margin:0 auto 26px}
+  .hero .btn{padding:11px 26px;font-size:14px;border-radius:var(--r-md)}
+
+  /* product grid */
+  .grid{padding:36px 28px 48px}
+  .grid-hdr{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px}
+  .grid-hdr h2{font-size:15px;font-weight:600}
+  .grid-hdr span{font-size:12px;color:var(--ink-50)}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+  .card{border:1px solid var(--hair);border-radius:var(--r-md);overflow:hidden;background:var(--paper-10)}
+  .card-img{aspect-ratio:4/3;background-size:cover;background-position:center}
+  .card-body{padding:13px 15px 16px}
+  .card-name{font-size:14px;font-weight:500;margin-bottom:3px}
+  .card-price{font-size:13px;color:var(--ink-70);margin-bottom:12px}
+  .card .btn{width:100%;border-radius:var(--r-sm);padding:8px;font-size:13px}
+
+  /* cart screen */
+  .cart{padding:40px 28px 48px;max-width:560px;margin:0 auto;width:100%}
+  .cart h2{font-size:22px;font-family:var(--serif);font-weight:500;margin-bottom:6px}
+  .cart-sub{color:var(--ink-50);font-size:13px;margin-bottom:26px}
+  .cline{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--hair)}
+  .cline:last-child{border-bottom:none}
+  .cname{font-size:14px}
+  .cname small{display:block;color:var(--ink-50);font-size:12px;margin-top:2px}
+  .cline-r{display:flex;align-items:center;gap:16px}
+  .cqty{font-size:13px;color:var(--ink-70);min-width:24px;text-align:right}
+  .cline .btn.ghost{color:var(--ink-50);font-size:12px;padding:4px 8px}
+  .cline .btn.ghost:hover{color:#b91c1c}
+  .ctotal{display:flex;justify-content:space-between;padding:18px 0 22px;font-size:15px;font-weight:600}
+  .empty{text-align:center;padding:48px 0;color:var(--ink-50);font-size:14px}
+
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;margin-bottom:24px}
+  .seg button{padding:7px 16px;font-size:12px;font-family:var(--sans);border:none;background:var(--paper-10);color:var(--ink-70);cursor:pointer}
+  .seg button.on{background:var(--accent);color:var(--paper-10)}
+  .view{display:none}.view.on{display:block}
+
+  .tag{display:inline-block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;background:var(--paper-20);border:1px solid var(--hair);color:var(--ink-50);padding:2px 7px;border-radius:10px;font-weight:600}
+
+  /* RIGHT pane: the live served page fills the frame */
+  #live{width:100%;height:100%;border:none;display:block;background:#fff}
+  .frame{flex:1;display:flex;flex-direction:column;min-height:0}
+</style>
+</head>
+<body>
+
+<div class="work">
+
+  <!-- LEFT: the stacked list the merchant fills while working -->
+  <aside class="pane-l">
+    <div class="sec-hdr"><span>Division</span><span class="tag">editing</span></div>
+    <div class="stack">
+
+      <div class="sec">
+        <div class="sec-hdr"><span>Hero</span></div>
+        <div class="sec-body">
+          <div class="field"><label class="label">Headline</label><input class="input" value="Small-batch goods, made slowly."></div>
+          <div class="field"><label class="label">Tagline</label><input class="input" value="A store for things that last."></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hdr"><span>Products</span><button class="btn ghost">+ Add</button></div>
+        <div class="sec-body">
+          <div class="rows">
+            <div class="prod-row"><div class="thumb" style="background-image:url('https://picsum.photos/seed/cap/120')"></div><input class="input sm" value="Broadway Cap"><input class="input sm" value="32"></div>
+            <div class="prod-row"><div class="thumb" style="background-image:url('https://picsum.photos/seed/shirt/120')"></div><input class="input sm" value="Linen Shirt"><input class="input sm" value="68"></div>
+            <div class="prod-row"><div class="thumb" style="background-image:url('https://picsum.photos/seed/belt/120')"></div><input class="input sm" value="Leather Belt"><input class="input sm" value="42"></div>
+            <div class="prod-row"><div class="thumb" style="background-image:url('https://picsum.photos/seed/tote/120')"></div><input class="input sm" value="Canvas Tote"><input class="input sm" value="55"></div>
+          </div>
+          <button class="btn ghost add-row">+ Add product</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hdr"><span>About</span></div>
+        <div class="sec-body"><div class="field"><label class="label">One line</label><input class="input" value="Designed in Brooklyn. Shipped weekly."></div></div>
+      </div>
+
+    </div>
+    <div style="padding:12px;border-top:1px solid var(--hair)"><button class="btn primary block">Publish store →</button></div>
+  </aside>
+
+  <!-- RIGHT: the live, served storefront — the real /c/<c> page in a frame -->
+  <main class="pane-r">
+    <div class="frame">
+      <div class="frame-bar"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="url" id="liveUrl">valoric storefront — live preview</div></div>
+      <iframe id="live" title="live storefront"></iframe>
+    </div>
+  </main>
+</div>
+
+<script>
+  // The editor owns the IR; the server only stores what the doc implies.
+  // Every field the merchant fills maps to a real node in the served page:
+  //   headline -> root head text,   tagline -> shop sub,
+  //   product name/price -> products cell.   Nothing here is simulated.
+
+  const SEED_RE = /seed\/([^/]+)\//;
+  function seedOf(row){
+    const m = row.querySelector('.thumb').style.backgroundImage.match(SEED_RE);
+    return m ? m[1] : 'item';
+  }
+  function priceOf(raw){
+    // editor is dollars; the IR stores cents (32 -> 3200)
+    return Math.round(parseFloat(raw || '0') * 100);
+  }
+  function products(){
+    return [...document.querySelectorAll('.prod-row')].map((row, i) => {
+      const inputs = row.querySelectorAll('input');
+      const name = inputs[0].value.trim() || 'Untitled';
+      const price = priceOf(inputs[1].value);
+      const img = 'https://picsum.photos/seed/' + seedOf(row) + '/400';
+      return {fields: [{k:'img',v:img},{k:'key',v:'p'+(i+1)},{k:'name',v:name},{k:'price',v:price}], t:'rec'};
+    });
+  }
+
+  // Build the full IR document the Seed pipeline expects — same shape as
+  // kernel/corpus/commerce.json, with the merchant's values substituted.
+  function buildDoc(){
+    const headline = document.querySelector('.sec-body .field:nth-child(1) .input').value.trim();
+    const tagline  = document.querySelector('.sec-body .field:nth-child(2) .input').value.trim();
+    const prods = products();
+    const rec = (fields) => ({fields, t:'rec'});
+    return {cells: [
+      {id:'route', init:'shop', ty:'str'},
+      {id:'cart', init:{items:[], of:{fields:[{name:'key',ty:'str'},{name:'name',ty:'str'},{name:'price',ty:'int'},{name:'qty',ty:'int'}],t:'rec'}, t:'list'},
+       ty:{of:{fields:[{name:'key',ty:'str'},{name:'name',ty:'str'},{name:'price',ty:'int'},{name:'qty',ty:'int'}],t:'rec'},t:'list'}},
+      {id:'seq', init:0, ty:'int'},
+      {id:'products', init:{items:prods, of:{fields:[{name:'img',ty:'str'},{name:'key',ty:'str'},{name:'name',ty:'str'},{name:'price',ty:'int'}],t:'rec'}, t:'list'},
+       ty:{of:{fields:[{name:'img',ty:'str'},{name:'key',ty:'str'},{name:'name',ty:'str'},{name:'price',ty:'int'}],t:'rec'},t:'list'}},
+      {from:{fn:'count', of:{cell:'cart'}}, id:'items', ty:'int'},
+    ], edges: [
+      {dst:'pname', fn:'id-str', slot:'text', src:'.name'},
+      {dst:'pprice', fn:'show-int', slot:'text', src:'.price'},
+      {dst:'cname', fn:'id-str', slot:'text', src:'.name'},
+      {dst:'cqty', fn:'show-int', slot:'text', src:'.qty'},
+      {dst:'ccount', fn:'show-int', slot:'text', src:'items'},
+      {dst:'total', fn:'show-int', slot:'text', src:'items'},
+    ], root: {dir:'v', gap:'page', id:'app', k:'stack', kids:[
+      {content:headline, id:'head', k:'text', pos:'a0', role:'head'},
+      {at:'route', id:'route', k:'screen', kids:[
+        {dir:'v', gap:'within-group', id:'shop', k:'stack', kids:[
+          {content:tagline, id:'sh', k:'text', pos:'a0', role:'sub'},
+          {cols:'2', gap:'within-group', id:'grid', k:'grid', kids:[
+            {id:'rows', k:'each', kids:[
+              {dir:'v', gap:'micro', id:'card', k:'stack', kids:[
+                {alt:'Product photo', id:'pimg', k:'img', pos:'a0', role:'media', src:'https://picsum.photos/seed/commerce/400'},
+                {content:'', id:'pname', k:'text', pos:'aG'},
+                {dir:'h', gap:'micro', id:'row', k:'stack', kids:[
+                  {content:'', id:'pprice', k:'text', pos:'a0', role:'val'},
+                  {act:{a:'append', fields:[{from:{field:'name'},name:'name'},{from:{field:'price'},name:'price'},{from:{lit:1},name:'qty'}], list:'cart', seq:'seq'}, id:'add', k:'button', label:'Add', pos:'aG'},
+                ], pos:'aV'},
+              ], pos:'a0', role:'item'},
+            ], pos:'aG', src:'products'},
+          ], pos:'aG'},
+        ], pos:'a0'},
+        {dir:'v', gap:'within-group', id:'cart', k:'stack', kids:[
+          {content:'Your cart', id:'ch', k:'text', pos:'a0', role:'sub'},
+          {id:'crows', k:'each', kids:[
+            {dir:'h', gap:'micro', id:'crow', k:'stack', kids:[
+              {content:'', id:'cname', k:'text', pos:'a0'},
+              {content:'', id:'cqty', k:'text', pos:'aG', role:'val'},
+              {act:{a:'drop', key:{field:'key'}, list:'cart'}, id:'cdrop', k:'button', label:'Drop', pos:'aV'},
+            ], pos:'a0', role:'item'},
+          ], pos:'aG', src:'cart'},
+          {dir:'h', gap:'micro', id:'sum', k:'stack', kids:[
+            {content:'Units', id:'sl', k:'text', pos:'a0', role:'note'},
+            {content:'', id:'total', k:'text', pos:'aG', role:'val'},
+          ], pos:'aV'},
+        ], pos:'a8'},
+        {dir:'h', gap:'micro', id:'nav', k:'stack', kids:[
+          {act:{a:'set', cell:'route', to:'shop'}, id:'gos', k:'button', label:'Shop', pos:'a0'},
+          {act:{a:'set', cell:'route', to:'cart'}, id:'goc', k:'button', label:'Cart', pos:'aG'},
+          {content:'', id:'ccount', k:'text', pos:'aV', role:'val'},
+        ], pos:'aG', role:'nav'},
+      ]},
+    ], v:0};
+  }
+
+  let lastC = null;
+  function preview(){
+    const doc = buildDoc();
+    const live = document.getElementById('live');
+    const url = document.getElementById('liveUrl');
+    url.textContent = 'publishing…';
+    fetch('/v0/seed', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(doc)})
+      .then(r => r.ok ? r.json() : Promise.reject(r.statusText))
+      .then(ack => {
+        lastC = ack.c;
+        live.src = '/c/' + ack.c;
+        url.textContent = 'division.store / ' + ack.c.slice(0,10) + '…  (live)';
+      })
+      .catch(err => { url.textContent = 'publish failed: ' + err; });
+  }
+  document.querySelector('.btn.primary.block').addEventListener('click', preview);
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ class TestTodos {
   static function ok(s: Stepped, why: String): Rt {
     return switch s {
       case SOk(rt): rt;
+      case SCheckout(_): { assert(false, '$why stepped to checkout'); null; }
       case SRefusal(r): { assert(false, '$why refused: ${r.render()}'); null; }
     }
   }
@@ -28,6 +29,7 @@ class TestTodos {
   static function refused(s: Stepped, why: String): String {
     return switch s {
       case SOk(_): { assert(false, '$why was admitted'); ""; }
+      case SCheckout(_): { assert(false, '$why stepped to checkout'); ""; }
       case SRefusal(r): r.render();
     }
   }

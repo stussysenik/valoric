@@ -67,7 +67,7 @@ class Site {
         for (kid in kids) walkRouters(kid.k, out);
       case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
         for (kid in kids) walkRouters(kid.k, out);
-      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _):
+      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _) | NCheckout(_, _):
     }
   }
 
@@ -87,7 +87,7 @@ class Site {
         for (kid in kids) walkRoutes(kid.k, out);
       case NStack(_, _, kids) | NEach(_, kids) | NGrid(_, _, kids):
         for (kid in kids) walkRoutes(kid.k, out);
-      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _):
+      case NText(_) | NImg(_, _) | NButton(_, _) | NInput(_, _) | NCheckout(_, _):
     }
   }
 
@@ -95,7 +95,7 @@ class Site {
       nav: Map<String, Bool>): Null<Refusal> {
     return switch k {
       case NButton(_, act) if (navTo(act, nav) != null): null;
-      case NButton(_, _) | NInput(_, _):
+      case NButton(_, _) | NInput(_, _) | NCheckout(_, _):
         ({
           gate: G2Graph,
           path: path,
