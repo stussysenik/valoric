@@ -51,6 +51,7 @@ run_test "react"           "tests.TestReact"
 run_test "next"            "tests.TestNext"
 run_test "svelte"          "tests.TestSvelte"
 run_test "vue"             "tests.TestVue"
+run_test "lit"             "tests.TestLit"
 stack_test
 
 # The property that separates a compiler from a code generator: a target that
@@ -88,7 +89,7 @@ if diff -q kernel/ir/Ir.hx "$TEN/kernel/ir/Ir.hx" >/dev/null 2>&1; then
   PASS=0
 else
   TENOK=1
-  for M in tests.TestEmit tests.TestReact tests.TestNext tests.TestSvelte tests.TestVue; do
+  for M in tests.TestEmit tests.TestReact tests.TestNext tests.TestSvelte tests.TestVue tests.TestLit; do
     if haxe --class-path "$TEN" $CLASSPATH --main "$M" --interp >/dev/null 2>&1; then
       echo "FAIL: $M compiled with a role no target renders"
       TENOK=0

@@ -28,6 +28,9 @@ private final reg: Array<Target> = [
   // The WordPress division: the migration on-ramp. A creator meets a user where
   // the user already is — inside WordPress — and the IR holds the canonical
   // structure, so the same document reaches the web target and WP together.
+  // The DOM seam: a custom element that runs anywhere — inside React, Vue,
+  // or a plain HTML page with no framework.
+  new kernel.emit.targets.Lit(),
   new kernel.emit.targets.Wp()
 ];
 

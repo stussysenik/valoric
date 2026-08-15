@@ -155,16 +155,16 @@ class Lit implements Target {
   public function button(id: NodeId, label: String, bound: Null<String>, on: String,
                          row: Bool, st: Style, role: Role): String {
     var handler = row ? '() => this.${on}(${Web.ROW})' : 'this.${on}';
-    return wrap('<button type="button" @click=\${$handler}${sty(id, role, st)}>'
-                + '${slot(label, bound)}</button>', role);
+    return wrap("<button type=\"button\" @click=\${$handler}${sty(id, role, st)}>"
+                + "${slot(label, bound)}</button>", role);
   }
 
   // No `on`: the served page owns the payment POST, so the handler is a call
   // the host wires to its own checkout.
   public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
                            st: Style, role: Role): String {
-    return wrap('<button type="button" @click=\${() => checkout(\'${id}\')}'
-                + '${sty(id, role, st)}>${slot(label, bound)}</button>', role);
+    return wrap("<button type=\"button\" @click=\${() => checkout('${id}')}${sty(id, role, st)}>"
+                + "${slot(label, bound)}</button>", role);
   }
 
   static function wrap(inner: String, role: Role): String {
@@ -172,27 +172,29 @@ class Lit implements Target {
     return e == "" ? inner : '<$e>\n' + Web.pad(inner, 1) + '\n</$e>';
   }
 
+  // A slot is a Lit template expression when bound, plain text otherwise.
+  // The double-quoted string produces a literal `${...}` in the output.
   static function slot(content: String, bound: Null<String>): String {
-    return bound != null ? '${$bound}' : content;
+    return bound != null ? "\${$bound}" : content;
   }
 
   public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
                         role: Role): String {
-    return wrap('<input .value=\${${read(cell)}} placeholder="${Web.attr(placeholder)}" '
-      + '@input=\${(e) => this.${ident(cell)} = e.target.value}'
-      + '${sty(id, role, st)} />', role);
+    return wrap("<input .value=\${${read(cell)}} placeholder=\"${Web.attr(placeholder)}\" "
+      + "@input=\${(e) => this.${ident(cell)} = e.target.value}"
+      + "${sty(id, role, st)} />", role);
   }
 
   public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style,
                        role: Role): String {
     var rows = [for (k in kids) Web.pad(k.body, 3)].join("\n");
-    return '<div${sty(id, role, st)}>\n'
-      + '  ${${src}.map((${Web.ROW}) => html`\n'
-      + '    <div>\n'
-      + rows + '\n'
-      + '    </div>\n'
-      + '  `)}\n'
-      + '</div>';
+    return "<div${sty(id, role, st)}>\n"
+      + "  \${${src}.map((${Web.ROW}) => html`\n"
+      + "    <div>\n"
+      + rows + "\n"
+      + "    </div>\n"
+      + "  `)}\n"
+      + "</div>";
   }
 
   // Nested ternaries: each screen is a test on the router cell, and the
@@ -201,7 +203,7 @@ class Lit implements Target {
   public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     if (kids.length == 0) return "";
     var expr = foldScreens(kids, at);
-    return '<div${sty(id, RNone, st)}>\n  $expr\n</div>\n';
+    return "<div${sty(id, RNone, st)}>\n  $expr\n</div>\n";
   }
 
   static function foldScreens(kids: Array<Screen>, at: CellId): String {
@@ -209,13 +211,13 @@ class Lit implements Target {
     for (k in kids) {
       var cond = '${read(at)} === ${lit(k.name)}';
       var padded = Web.pad(k.body, 2);
-      out = '\${$cond ? html`\n$padded\n` : $out}';
+      out = "\${$cond ? html`\n$padded\n` : $out}";
     }
     return out;
   }
 
   public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String {
-    return wrap('<img src="${Web.attr(src)}" alt="${Web.attr(alt)}"${sty(id, role, st)} />', role);
+    return wrap("<img src=\"${Web.attr(src)}\" alt=\"${Web.attr(alt)}\"${sty(id, role, st)} />", role);
   }
 
   // --- actions ----------------------------------------------------------
@@ -263,9 +265,7 @@ class Lit implements Target {
     }
   }
 
-  // A key step rebuilds the list with the addressed row swapped in. The `at`
-  // rebuilds the row the way `nextExpr` rebuilds a field — the row is the
-  // container and its fields are the steps below this one.
+  // A key step rebuilds the list with the addressed row swapped in.
   static function at(cur: String, k: String, steps: Array<Step>, i: Int,
                      next: String -> String): String {
     return '$cur.map((r) => (r.key === $k ? ${nextExpr('r', steps, i + 1, next)} : r))';
@@ -298,7 +298,8 @@ class Lit implements Target {
       out.push('this.$toIdent = moving === undefined ? kept : ${insert("kept", before)};');
     } else {
       out.push('this.$fromIdent = kept;');
-      out.push('this.$toIdent = moving === undefined ? this.$toIdent : ${insert("this." + toIdent, before)}');
+      out.push('this.$toIdent = moving === undefined ? this.$toIdent'
+        + ' : ${insert("this." + toIdent, before)}');
     }
     return out.join("\n");
   }
