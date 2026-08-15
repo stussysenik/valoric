@@ -6,11 +6,13 @@ import golem.Golem;
 // same core the scorecard measures — no second loop, no second bound.
 //
 //   haxe -cp . --main golem.Gen --interp -- "a todo list" [out.json]
+
+
 class Gen {
   static function main() {
     var args = Sys.args();
     if (args.length == 0) {
-      Sys.println("usage: golem.Gen <prompt> [out.json]");
+      Sys.println("usage: golem.Gen <prompt> [out.json]"); // ?? what kind of sys println is that
       Sys.exit(2);
     }
     var shot = Golem.shots(["kernel/corpus/todos.json", "kernel/corpus/tracker.json"]);

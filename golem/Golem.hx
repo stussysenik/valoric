@@ -25,6 +25,9 @@ import kernel.golem.Provider;
 
 // One turn of the conversation. Kept as a record so `turns` stays pure and the
 // history is inspectable in a test.
+
+
+
 @:structInit class Msg {
   public var role: String;
   public var content: String;
@@ -33,6 +36,9 @@ import kernel.golem.Provider;
 // What one round trip produced: the text, and whether the model stopped because
 // it ran out of room. Truncation is not wrongness — the body is unfinished — so
 // the two need different repair turns.
+
+
+
 @:structInit class Said {
   public var text: String;
   public var cut: Bool;
