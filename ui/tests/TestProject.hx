@@ -113,6 +113,7 @@ class TestProject {
         out;
       case DText(_, _, _, _, color): [color];
       case DLine(_, _, _, _, color): [color];
+      case DCubic(_, _, _, _, _, _, _, _, color): [color];
       case DAlpha(_): [];
     }
   }
@@ -252,6 +253,7 @@ class TestProject {
       case DText(_, _, _, _, _): words++;
       case DRect(_, _, _, _, fill, _, _): if (fill == CDot) lattice++;
       case DLine(_, _, _, _, _):
+      case DCubic(_, _, _, _, _, _, _, _, _):
       case DAlpha(_):
     }
     assert(words == 0, "an empty document draws no word in the graph");

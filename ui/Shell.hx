@@ -120,7 +120,8 @@ class Shell {
     "Trigger", "Effect", "Track",
     "Run", "Play", "Insert", "Desktop", "Tablet", "Phone",
     "Code",
-    "Inspector", "Palette", "Commands", "History", "Half", "Preview",
+    "Inspector", "Palette", "Commands", "History", "Half", "Preview", "Tree",
+    "Document", "AI", "Chat",
     "Zoom In", "Zoom Out", "Pan", "100%", "Zoom Selection", "Rulers", "Guides",
     "Device", "Screen", "Wireframe",
     "Column", "Row", "Label", "Button", "Field", "Each", "Image", "Grid", "Screens",
@@ -361,7 +362,7 @@ class Shell {
       case PLogic: "Logic";
       case PMotion: "Motion";
       case PDocument: "Document";
-      case PChat: "Chat";
+      case PChat: "AI";
     }
   }
 
@@ -390,6 +391,8 @@ class Shell {
       case "Design": '<rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M2.5 6.5h11"/>';
       case "Logic": '<rect x="1.5" y="3.5" width="5" height="4" rx="1"/><rect x="9.5" y="8.5" width="5" height="4" rx="1"/><path d="M6.5 5.5h1.5v5h1.5"/>';
       case "Motion": '<path d="M2 13c4 0 6-10 12-10"/><circle cx="2" cy="13" r="1"/><circle cx="14" cy="3" r="1"/>';
+      case "Document": '<rect x="3.5" y="2.5" width="9" height="11" rx="1"/><path d="M5.5 5.5h5"/><path d="M5.5 8.5h5"/><path d="M5.5 11.5h3"/>';
+      case "Chat": '<path d="M3 4.5h10a1 1 0 011 1v5a1 1 0 01-1 1H8l-3 3v-3H3a1 1 0 01-1-1v-5a1 1 0 011-1z"/>';
       case "Publish": '<path d="M8 10.5V3"/><path d="M4.5 6.5L8 3l3.5 3.5"/><path d="M2.5 13.5h11"/>';
       case "Layers": '<path d="M8 2.5l5.5 3-5.5 3-5.5-3z"/><path d="M2.5 8.5l5.5 3 5.5-3"/>';
       case "Inspector": '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M9.5 2.5v11"/>';
@@ -403,9 +406,8 @@ class Shell {
       case "Reset": '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3h-3"/>';
       case "Zoom Out": '<circle cx="7" cy="7" r="4.5"/><path d="M4.5 7h5"/><path d="M10.5 10.5l3 3"/>';
       case "Rulers": '<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 6h3"/><path d="M2.5 9.5h2"/><path d="M2.5 13h3"/><path d="M6 2.5v3"/><path d="M9.5 2.5v2"/><path d="M13 2.5v3"/>';
-      case "Document": '<rect x="3" y="2" width="10" height="12" rx="1"/><path d="M5 5h6"/><path d="M5 8h6"/><path d="M5 11h4"/>';
       case "Tree": '<circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M5.5 4.5L10.5 8"/><path d="M5.5 4.5L10.5 12"/>';
-      case "Chat": '<path d="M3 3h10v7H7l-4 3z"/>';
+      case "AI": '<path d="M3 3h10v7H7l-4 3z"/>';
       case "Accept": '<path d="M3 8l4 4 6-7"/>';
       case "Reject": '<path d="M4 4l8 8M12 4l-8 8"/>';
       case "Wireframe": '<rect x="3" y="3" width="10" height="10" rx="1"/><path d="M3 8h10"/><path d="M8 3v10"/>';
@@ -659,6 +661,7 @@ class Shell {
     all.push({id: "edit.redo", name: "Redo"});
     for (d in devs()) all.push({id: "dev." + d, name: cap(d)});
     for (r in renders()) all.push({id: "render." + r, name: cap(r)});
+    all.push({id: "view.wireframe", name: "Wireframe"});
     all.push({id: "preview", name: "Preview"});
     all.push({id: "zoom.in", name: "Zoom In"});
     all.push({id: "zoom.out", name: "Zoom Out"});
@@ -729,6 +732,7 @@ class Shell {
     out.push({name: "Redo", key: "⌘⇧z", menu: "Edit"});
     for (d in devs()) out.push({name: cap(d), key: "", menu: "View"});
     for (r in renders()) out.push({name: cap(r), key: "", menu: "View"});
+    out.push({name: "Wireframe", key: "", menu: "View"});
     out.push({name: "Preview", key: "", menu: "View"});
     out.push({name: "Zoom In", key: "=", menu: "View"});
     out.push({name: "Zoom Out", key: "-", menu: "View"});
@@ -1329,7 +1333,7 @@ class Shell {
       case "page.logic": st = go(st, PLogic); buildPage();
       case "page.motion": st = go(st, PMotion); buildPage();
       case "page.document": st = go(st, PDocument); buildPage();
-      case "page.chat": st = go(st, PChat); buildPage();
+      case "page.ai": st = go(st, PChat); buildPage();
       case "reset": into(Eval.init(rt.app), "reset"); fill();
       case "edit.undo": undo();
       case "edit.redo": redo();
@@ -1360,7 +1364,7 @@ class Shell {
       case "palette": openPal();
       case "history": Dev.toggle(Browser.document.querySelector(".top"), hist);
       case "publish": toggle();
-      case "stack.html" | "stack.react" | "stack.next" | "stack.svelte" | "stack.vue" | "stack.wordpress":
+      case "stack.html" | "stack.react" | "stack.next" | "stack.svelte" | "stack.vue" | "stack.lit" | "stack.wordpress":
         st = stk(st, id.substr(6)); syncStack();
       case "panel.inspector" | "panel.layers" | "panel.palette":
         throw 'panel "$id" is a view, not an act';
@@ -3156,6 +3160,28 @@ class Shell {
   }
 
   static function populateCreations(box: Element): Void {
+    // The template picker — a new creation derives from a template, it does not
+    // start from a blank slate. Each template mounts its doc as an untitled
+    // creation through deriveFromTemplate, which never mutates the source.
+    var templates = templateList();
+    if (templates.length > 0) {
+      var tp = el("div", "template-picker");
+      var tpTitle = el("div", "template-picker-title");
+      tpTitle.textContent = "New from template";
+      tp.appendChild(tpTitle);
+      for (t in templates) {
+        var tid: String = Reflect.field(t, "id");
+        var tname: String = Reflect.field(t, "name");
+        var tc = el("button", "ctl template-row");
+        tc.setAttribute("data-template", tid);
+        tc.setAttribute("aria-label", short(tname));
+        tc.textContent = short(tname);
+        tc.onclick = function(_) deriveFromTemplate(tid, tname);
+        tp.appendChild(tc);
+      }
+      box.appendChild(tp);
+    }
+
     var raw = creationList();
     var expanded = false;
     for (entry in raw) {
@@ -3191,6 +3217,34 @@ class Shell {
   static function creationList(): Array<Dynamic> {
     try return cast haxe.Json.parse(haxe.Resource.getString("creations"))
     catch (_: Dynamic) return [];
+  }
+
+  // The template library, read the same way creations are: the embedded
+  // `templates` resource is bin/templates.json, written by tasks/Templates.hx.
+  // A template is a finished document a new creation is *derived* from — it
+  // seeds the ledger and is never mounted in place and never mutated, so opening
+  // the same template twice yields two independent creations.
+  static function templateList(): Array<Dynamic> {
+    try return cast haxe.Json.parse(haxe.Resource.getString("templates"))
+    catch (_: Dynamic) return [];
+  }
+
+  // Derive a new creation from a template: parse the template's doc, mount it as
+  // an untitled creation, and leave the source template untouched. The mount is
+  // the same seam openCreation uses, so the derived doc enters the ledger through
+  // the one path every creation travels.
+  static function deriveFromTemplate(id: String, title: String): Void {
+    for (entry in templateList()) {
+      if (Reflect.field(entry, "id") != id) continue;
+      var bytes: String = Reflect.field(entry, "doc");
+      switch Parse.parseApp(bytes) {
+        case PApp(app):
+          activeCreation = null; // a fresh derivation, not an existing creation
+          mount(app, Main.UNTITLED, Browser.window.performance.now());
+        case PRefusal(r): say(r);
+      }
+      return;
+    }
   }
 
   static function openCreation(id: String, title: String): Void {

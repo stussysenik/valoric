@@ -323,7 +323,7 @@ class TestShell {
   }
 
   static function modes() {
-    assert(Shell.pages.length == 3, "the page set is closed at three");
+    assert(Shell.pages.length == 5, "the page set is closed at five");
     for (p in Shell.pages) {
       var name = Shell.pageName(p);
       assert(name.length > 1, 'page "$name" is a word, not an initial');

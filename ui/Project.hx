@@ -62,7 +62,7 @@ class Project {
   // with live slot values, not a still picture of its source. Rt is a value,
   // so the fold stays pure and golden-testable.
   public static function project(rt: Rt, sel: Null<NodeId>, vw: Int, vh: Int,
-      m: Measure, wireframe: Bool): {frame: Frame, hits: Array<Hit>} {
+      m: Measure, wireframe: Bool = false): {frame: Frame, hits: Array<Hit>} {
     var pad = Tok.space(Sections);
     var inner = Tok.space(GroupPad);
     var root = lay(rt, rt.app.root, pad + inner, pad + inner, m);
