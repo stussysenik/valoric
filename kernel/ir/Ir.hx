@@ -1,6 +1,6 @@
 package kernel.ir;
 
-import kernel.canonical.Canonical;
+import kernel.canonical.*;
 import kernel.scale.Scale.Style;
 
 // [a-z][a-z0-9-]{0,63}; unique per tree
@@ -197,6 +197,14 @@ enum NodeKind {
   // Absent by default, so a document without motion carries the bytes it
   // carried before the field existed.
   public var clock: Null<CellId> = null;
+  // Provenance: the creation this one was forked from and the version folded to
+  // make this genesis. Inert to the evaluator — it names the document's origin,
+  // never its behavior — but it is part of the document, so it round-trips
+  // through parse/serialize, travels with clone/pull, and makes every fork's
+  // genesis hash distinct from its parent's (a parent never carries this key).
+  // Absent by default, so an original creation carries the bytes it carried
+  // before the field existed.
+  public var fork: Null<JsonValue> = null;
 }
 
 enum Gate { G1Shape; G2Graph; }
@@ -1059,7 +1067,8 @@ class Ir {
       cells: [for (c in a.cells) copyCell(c)],
       edges: [for (e in a.edges) copyEdge(e)],
       root: copyNode(a.root),
-      clock: a.clock
+      clock: a.clock,
+      fork: a.fork
     };
   }
 
@@ -1073,7 +1082,8 @@ class Ir {
       cells: [for (c in a.cells) copyCell(c)],
       edges: [for (e in a.edges) copyEdge(e)],
       root: copyNode(root),
-      clock: a.clock
+      clock: a.clock,
+      fork: a.fork
     };
   }
 
@@ -1081,13 +1091,14 @@ class Ir {
   // App out, deep-copied like every other boundary so nothing the caller keeps
   // is aliased by the result. A caller with five parts rebuilds here, never in
   // a structInit literal at its own seat.
-  public static function app(v: Int, cells: Array<Cell>, edges: Array<EdgeData>, root: Node, ?clock: Null<String>): App {
+  public static function app(v: Int, cells: Array<Cell>, edges: Array<EdgeData>, root: Node, ?clock: Null<String>, ?fork: Null<JsonValue>): App {
     return {
       v: v,
       cells: [for (c in cells) copyCell(c)],
       edges: [for (e in edges) copyEdge(e)],
       root: copyNode(root),
-      clock: clock
+      clock: clock,
+      fork: fork
     };
   }
 

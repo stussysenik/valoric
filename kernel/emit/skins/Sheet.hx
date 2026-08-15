@@ -37,7 +37,7 @@ class Sheet implements kernel.emit.Skin {
     var css = kernel.emit.Skin.decls(st, lead);
     // Nothing to say about this node: no rule, and no class to reference one.
     if (css == "") return {css: "", cls: ""};
-    var key = Ir.roleName(role) + " " + css;
+    var key = Ir.roleName(role) + " " + css; // + CSS
     var have = seen.get(key);
     if (have != null) return {css: "", cls: have};
     // The name is the part plus its ordinal — read off the document, so the

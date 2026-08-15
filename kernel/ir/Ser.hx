@@ -20,6 +20,9 @@ class Ser {
     // Emitted iff the document names a clock: absence is the canonical form,
     // so every clockless fixture keeps the bytes it had before the field.
     if (a.clock != null) m.set("clock", new JsonString(a.clock));
+    // Emitted iff the document carries provenance: an original creation has
+    // none, so it keeps the bytes it had before the field existed.
+    if (a.fork != null) m.set("fork", a.fork);
     return new JsonObject(m);
   }
 

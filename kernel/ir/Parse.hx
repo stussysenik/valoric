@@ -59,7 +59,7 @@ class Parse {
   // returned is the first one in document order.
   static function app(v: JsonValue): App {
     var o = obj(v, "$");
-    keys(o, "", ["cells", "edges", "root", "v"], ["clock"]);
+    keys(o, "", ["cells", "edges", "root", "v"], ["clock", "fork"]);
     var cellsJson = arr(o.get("cells"), "cells");
     var cells = [for (i in 0...cellsJson.length) cell(cellsJson[i], 'cells[$i]')];
     var edgesJson = arr(o.get("edges"), "edges");
@@ -69,7 +69,8 @@ class Parse {
     var root = node(o.get("root"), "root", cellTy);
     var ver = int(o.get("v"), "v");
     var clock = o.get("clock") == null ? null : str(o.get("clock"), "clock");
-    return {v: ver, cells: cells, edges: edges, root: root, clock: clock};
+    var fork = o.get("fork");
+    return {v: ver, cells: cells, edges: edges, root: root, clock: clock, fork: fork};
   }
 
   // Gate 2 is meaning: declared once, references resolved, every edge typed at

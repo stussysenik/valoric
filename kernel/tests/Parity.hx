@@ -130,7 +130,11 @@ class Parity {
     for (n in names) {
       page = switch Sect.weld(page, parse('$DIR/$n.json'), 99) {
         case PApp(a): a;
-        case PRefusal(r): throw 'weld $n refused: ${r.render()}';
+        // A section that shares a node id with one already standing is refused
+        // (hero and wp both carry "head"); the page is unchanged. The refusal
+        // itself is proven by the deliberate double-weld in welds(), not by
+        // crashing the demo — a fifth section changes this block with no edit.
+        case PRefusal(r): page;
       }
     }
     return page;

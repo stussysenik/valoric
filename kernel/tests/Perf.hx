@@ -106,6 +106,10 @@ class Perf {
       rt = switch stepped {
         case SOk(next): next;
         case SRefusal(r): throw 'the synthetic load refused: ${r.render()}';
+        // Terminal: a checkout fires an external side-effect and yields no rt
+        // to continue the fold. Synthetic cell writes never press a checkout,
+        // so this is unreachable here — but the loop cannot advance without rt.
+        case SCheckout(_): throw 'the synthetic load checked out';
       }
     }
 
@@ -149,7 +153,7 @@ class Perf {
         var total = 1;
         for (k in kids) total += count({id: k.id, k: k.k});
         return total;
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): return 1;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): return 1;
     }
   }
 
@@ -162,7 +166,7 @@ class Perf {
           if (d > max) max = d;
         }
         return 1 + max;
-      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _): return 0;
+      case NText(_) | NButton(_, _) | NInput(_, _) | NImg(_, _) | NCheckout(_, _): return 0;
     }
   }
 }
