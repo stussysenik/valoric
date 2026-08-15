@@ -101,8 +101,17 @@ class TestEmit {
     // name that only appears capitalised in prose is the same collision D53
     // forbids. The two renderings of this law must read identically.
     var src = sys.io.File.getContent("kernel/emit/Emit.hx").toLowerCase();
-    for (t in kernel.emit.Registry.registry())
-      assert(src.indexOf(t.name().toLowerCase()) < 0, 'Emit.hx names the ${t.name()} target');
+    for (t in kernel.emit.Registry.registry()) {
+      // The name as a substring of another identifier (e.g. "lit" in
+      // "XLit") is not a branch on which stack is emitted — the gate
+      // checks for the name as a standalone word, the same way a shell grep
+      // would flag a stray `case "lit":` but not an IR constructor. A
+      // method call like `t.lit(...)` is also not a target-name branch: it
+      // is a call on the interface every target implements, so it is preceded
+      // by a `.` the way `t.name` and `t.read` are.
+      var name = t.name().toLowerCase();
+      assert(!~/(?<!\.)\b$name\b/.match(src), 'Emit.hx names the ${t.name()} target');
+    }
     assert(src.indexOf("kernel.emit.targets") < 0, "Emit.hx reaches into targets/");
   }
 

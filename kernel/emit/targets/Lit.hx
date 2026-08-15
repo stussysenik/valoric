@@ -201,10 +201,10 @@ class Lit implements Target {
     return '<div' + sty(id, RNone, st) + '>\n  ' + body + '\n</div>\n';
   }
 
-  static function foldScreens(kids: Array<Screen>, at: CellId): String {
+  function foldScreens(kids: Array<Screen>, at: CellId): String {
     var out = "html``";
     for (k in kids) {
-      var cond = read(at) + ' === ' + lit(k.name);
+      var cond = read(at) + ' === ' + Web.str(k.name);
       var padded = Web.pad(k.body, 2);
       out = expr(cond + ' ? html`\n' + padded + '\n` : ' + out);
     }
@@ -234,27 +234,27 @@ class Lit implements Target {
     return put(p, function(_) return lit(to));
   }
 
-  static function put(p: Path, next: String -> String): String {
+  function put(p: Path, next: String -> String): String {
     var root = ident(p.root);
     var rebuilt = nextExpr('this.$root', p.steps, 0, next);
     return 'this.$root = $rebuilt;';
   }
 
-  static function nextExpr(cur: String, steps: Array<Step>, i: Int,
-                           next: String -> String): String {
+  function nextExpr(cur: String, steps: Array<Step>, i: Int,
+                    next: String -> String): String {
     if (i >= steps.length) return next(cur);
     return switch steps[i] {
       case PField(n):
         '{...$cur, ${Web.key(n)}: ${nextExpr(cur + Web.member(n), steps, i + 1, next)}}';
       case PKey(k):
-        at(cur, lit(k), steps, i, next);
+        at(cur, Web.str(k), steps, i, next);
       case PRow:
         at(cur, Web.ROW + '.key', steps, i, next);
     }
   }
 
-  static function at(cur: String, k: String, steps: Array<Step>, i: Int,
-                     next: String -> String): String {
+  function at(cur: String, k: String, steps: Array<Step>, i: Int,
+              next: String -> String): String {
     return '$cur.map((r) => (r.key === $k ? ${nextExpr('r', steps, i + 1, next)} : r))';
   }
 
@@ -270,11 +270,11 @@ class Lit implements Target {
   }
 
   public function drop(list: CellId, key: String): String {
-    return 'this.${ident(list)} = this.${ident(list)}.filter((r) => r.key !== ${lit(key)});';
+    return 'this.${ident(list)} = this.${ident(list)}.filter((r) => r.key !== ${Web.str(key)});';
   }
 
   public function move(from: CellId, to: CellId, key: String, before: Null<String>): String {
-    var k = lit(key);
+    var k = Web.str(key);
     var fromIdent = ident(from);
     var toIdent = ident(to);
     var out = [
@@ -294,6 +294,6 @@ class Lit implements Target {
   static function insert(into: String, before: Null<String>): String {
     return before == null
       ? '[...$into, moving]'
-      : '$into.flatMap((r) => (r.key === ${lit(before)} ? [moving, r] : [r]))';
+      : '$into.flatMap((r) => (r.key === ${Web.str(before)} ? [moving, r] : [r]))';
   }
 }
