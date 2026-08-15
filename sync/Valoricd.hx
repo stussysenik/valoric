@@ -141,6 +141,7 @@ class Valoricd {
       case Projects: json(Proj.json(Store.list(store)));
       case Page(c):  page(store, tokens, c);
       case Seed:     seed(store, body);
+      case Fork:     fork(store, body);
       case Checkout: checkout(body);
       case Golem(pre): handleGolem(
         new Req(method, path, query, heads == null ? new Map() : heads, body), pre, KEY, UP);
@@ -291,11 +292,32 @@ class Valoricd {
     var ack = Store.append(store, b.c, [b.pack]);
     if (ack.refused.length > 0)
       return new Res(400, Bytes.ofString(Wire.ser(ack)));
-    Ledger.saveHead(Store.dir(store, b.c) + "/HEAD", b.c);
+    // Through Store.setHead — the one writer of a stored ledger — so the head is
+    // validated against the versions the append stored. A direct save of the
+    // head here would be a second path that moves it unchecked by the append.
+    Store.setHead(store, b.c, b.pack.v.v);
     var m = new Map<String, JsonValue>();
     m.set("c", JsonValue.stringV(b.c));
     m.set("n", JsonValue.intV(ack.stored.length));
     return json(JsonValue.objectV(m));
+  }
+
+  // POST /v0/fork — fold a stored creation to a version (its serving head when
+  // `version` is omitted) and re-seed that state as a fresh, independent,
+  // servable creation carrying a provenance pointer. The body is a flat object
+  // {parent, version?}. The response is the new creation id and the pointer.
+  static function fork(store: String, body: Bytes): Res {
+    var o = try Canonical.parse(body.toString()) catch (e: Dynamic)
+      return new Res(400, Bytes.ofString(Std.string(e)));
+    var m: JsonObject = cast o;
+    var parent = Wire.str(m.get("parent"), "parent");
+    var version = m.map.exists("version") ? Wire.str(m.get("version"), "version") : null;
+    var c = Store.fork(store, parent, version);
+    var prov = new Map<String, JsonValue>();
+    prov.set("c", JsonValue.stringV(c));
+    prov.set("parent", JsonValue.stringV(parent));
+    prov.set("version", JsonValue.stringV(version == null ? Store.head(store, parent) : version));
+    return json(JsonValue.objectV(prov));
   }
 
   // POST /v0/checkout — turn the posted cart into a Stripe Checkout Session and

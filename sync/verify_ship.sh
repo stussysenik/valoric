@@ -39,6 +39,7 @@ run_test "http"  "sync.tests.TestHttp"
 run_test "serve"  "sync.tests.TestServe"
 run_test "client" "sync.tests.TestClient"
 run_test "step"   "sync.tests.TestStep"
+run_test "fork"   "sync.tests.TestFork"
 
 # The kernel is the store's only dependency, never the reverse: a sync module
 # on the kernel's classpath would let the server dictate the ledger's shape.

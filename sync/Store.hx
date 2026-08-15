@@ -150,6 +150,36 @@ class Store {
     return Ledger.loadHead(dir(root, c) + "/HEAD");
   }
 
+  // Fork: a creation is fully reconstructable from its event log (Ledger.state
+  // folds an empty object through the ops), so a fork is a pure transformation —
+  // fold the parent's ledger to a version, stamp a provenance pointer onto the
+  // resulting document, and re-seed that document as a fresh genesis. The new
+  // creation is independent (its own id, its own head, its own events) and
+  // servable. The provenance is baked into the document, not a sidecar: it
+  // travels with clone/pull, and it guarantees the fork's genesis hash differs
+  // from every version the parent ever had (no parent version carries `fork`).
+  // `version` nulls to the parent's serving head. Returns the new creation id.
+  public static function fork(root: String, parent: String, ?version: String): String {
+    var led = dir(root, parent);
+    var versions = Ledger.loadVersions(led + "/versions.jsonl");
+    if (versions.length == 0) throw 'fork: creation $parent not stored';
+    var target = version == null ? head(root, parent) : version;
+    var evs = kernel.events.Events.load(led + "/events.jsonl").events;
+    var snap = Ledger.state(JsonValue.objectV(new Map()), versions, Ops.coalesce(evs), target);
+    var prov = new Map<String, JsonValue>();
+    prov.set("parent", JsonValue.stringV(parent));
+    prov.set("version", JsonValue.stringV(target));
+    var m = new Map<String, JsonValue>();
+    for (k in snap.state.oval.keys()) m.set(k, snap.state.oval.get(k));
+    m.set("fork", JsonValue.objectV(prov));
+    var doc = JsonValue.objectV(m);
+    var b = sync.tests.Seed.build(doc);
+    var ack = append(root, b.c, [b.pack]);
+    if (ack.refused.length > 0) throw 'fork: append refused ${Wire.ser(ack)}';
+    Ledger.saveHead(dir(root, b.c) + "/HEAD", b.c);
+    return b.c;
+  }
+
   public static function setHead(root: String, c: String, h: String): Void {
     var known = byId(versionsOf(root, c));
     if (!known.exists(h)) throw 'head: $h not stored';
