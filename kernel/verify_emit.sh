@@ -425,11 +425,11 @@ else
   LEAD=""
   PAINT=1
   for k in $SKINS; do
-    # Tailwind relies on external CSS (CDN/CLI), so its computed
-    # appearance differs from skins that generate local CSS.
-    if [ "$k" = "tailwind" ]; then
-      continue
-    fi
+    # Utility-class skins (Tailwind, Uno, Tachyons) rely on external CSS
+    # (CDN/CLI or one shared stylesheet), so their computed appearance
+    # differs from skins that generate local CSS. The appearance leg only
+    # compares skins whose bytes carry the whole of their own paint.
+    case "$k" in tailwind|uno|tachyons) continue ;; esac
     if ! haxe -cp kernel --run tests.Emitted ship static "$k" "$PP/$k" >/dev/null 2>&1; then
       echo "FAIL: emitting the $k tree under the static ship threw"
       PAINT=0

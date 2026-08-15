@@ -47,7 +47,11 @@ private final skinReg: Array<Void -> Skin> = [
   function() return new kernel.emit.skins.Sheet(),
   function() return new kernel.emit.skins.Util(),
   // Tailwind CSS: real utility classes, no local sheet (CDN/CLI)
-  function() return new kernel.emit.skins.Tailwind()
+  function() return new kernel.emit.skins.Tailwind(),
+  // Uno CSS: a Tailwind-compatible engine, so it reuses Tailwind's classes
+  function() return new kernel.emit.skins.Uno(),
+  // Tachyons: real utility classes, no local sheet (one shared stylesheet)
+  function() return new kernel.emit.skins.Tachyons()
 ];
 
 // The ships, the third list and the same shape. Instances rather than
