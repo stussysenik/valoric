@@ -45,7 +45,9 @@ private final reg: Array<Target> = [
 private final skinReg: Array<Void -> Skin> = [
   function() return new kernel.emit.skins.Inline(),
   function() return new kernel.emit.skins.Sheet(),
-  function() return new kernel.emit.skins.Util()
+  function() return new kernel.emit.skins.Util(),
+  // Tailwind CSS: real utility classes, no local sheet (CDN/CLI)
+  function() return new kernel.emit.skins.Tailwind()
 ];
 
 // The ships, the third list and the same shape. Instances rather than
