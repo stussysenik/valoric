@@ -75,7 +75,7 @@ export default {
   server: {
     port: 8011,
     host: "127.0.0.1",
-    open: false,
+    open: "/bin/dom.html",
     // canvas.js is the artifact; Vite must not pre-bundle it.
     fs: { allow: [".."] },
   },
