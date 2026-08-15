@@ -3003,7 +3003,7 @@ class Shell {
     var lengthRow = el("div", "chat-length");
     var lengthLabel = el("span", "chat-length-label");
     lengthLabel.textContent = "Length: " + chatLength;
-    var lengthSlider = Browser.document.createElement("input");
+    var lengthSlider: js.html.InputElement = cast Browser.document.createElement("input");
     lengthSlider.className = "chat-length-slider";
     lengthSlider.setAttribute("type", "range");
     lengthSlider.setAttribute("min", "1");
