@@ -34,9 +34,6 @@ class Lit implements Target {
   }
 
   // --- names ------------------------------------------------------------
-  // A cell id is [a-z0-9-]; a JS identifier admits no hyphen, so a hyphen joins
-  // the next word by capitalising it. Lit reads `this.cellName` in the
-  // template, so the read is the field access and the write is the assignment.
 
   static function ident(id: CellId): String {
     return Web.ident(id);
@@ -44,6 +41,20 @@ class Lit implements Target {
 
   static function up(s: String): String {
     return s.charAt(0).toUpperCase() + s.substr(1);
+  }
+
+  // --- template expression builder -------------------------------------
+  // Lit template expressions use `${expr}` syntax. Haxe strings cannot produce
+  // a literal `${` (no `\$` escape), so we build them from a constant and
+  // concatenation. `$` is the dollar sign, `{` and `}` are the braces.
+
+  static final DOLLAR = "$";
+  static final LBRACE = "{";
+  static final RBRACE = "}";
+
+  // One template expression: `${expr}`.
+  static function expr(e: String): String {
+    return DOLLAR + LBRACE + e + RBRACE;
   }
 
   // --- expressions ------------------------------------------------------
@@ -54,25 +65,18 @@ class Lit implements Target {
 
   // --- unit assembly ----------------------------------------------------
 
-  // A cell is a reactive property: `@property() cellName = initValue;`.
   public function state(id: CellId, ty: Ty, init: Val): String {
     return '@property() ${ident(id)} = ${lit(init)};';
   }
 
-  // A derived cell is a getter: the evaluator refuses a write to one, and a
-  // getter has no setter — the same contract, expressed in the output.
   public function derive(id: CellId, ty: Ty, from: String): String {
     return 'get ${ident(id)}() {\n  return $from;\n}';
   }
 
-  // A press inside a repeater is a method of the row's item: the row is the
-  // argument, so the handler stays one method of the component.
   public function handler(name: String, body: String, row: Bool): String {
     return '${name}(${row ? Web.ROW : ""}) {\n${Web.pad(body, 1)}\n}';
   }
 
-  // One component file: imports, class with decorators, properties, getters,
-  // render method, and handler methods.
   public function tree(unit: String): Array<Unit> {
     return [{path: "App" + ext(), body: unit}];
   }
@@ -103,15 +107,11 @@ class Lit implements Target {
     return b.toString();
   }
 
-  // An empty stylesheet: a skin that writes declarations fills it through
-  // `paint`. The host can also override the sheet after the fact.
   static function stylesheet(): String {
     return '';
   }
 
   // --- paint ------------------------------------------------------------
-  // Lit reads `class` and `style` as attributes on the element, the same way
-  // the served page does. The skin's answer is spelled as those attributes.
 
   function sty(id: NodeId, role: Role, st: Style, ?lead: String): String {
     var p = sk.paint(id, role, st, lead == null ? "" : lead);
@@ -150,21 +150,17 @@ class Lit implements Target {
     return '<$e${sty(id, role, st)}>${slot(content, bound)}</$e>';
   }
 
-  // A button with an `@click` handler. The handler is a method of the
-  // component, so `this.handlerName` is the binding.
   public function button(id: NodeId, label: String, bound: Null<String>, on: String,
                          row: Bool, st: Style, role: Role): String {
     var handler = row ? '() => this.${on}(${Web.ROW})' : 'this.${on}';
-    return wrap("<button type=\"button\" @click=\${$handler}${sty(id, role, st)}>"
-                + "${slot(label, bound)}</button>", role);
+    return wrap('<button type="button" @click=' + expr(handler) + sty(id, role, st) + '>'
+      + slot(label, bound) + '</button>', role);
   }
 
-  // No `on`: the served page owns the payment POST, so the handler is a call
-  // the host wires to its own checkout.
   public function checkout(id: NodeId, label: String, list: CellId, bound: Null<String>,
                            st: Style, role: Role): String {
-    return wrap("<button type=\"button\" @click=\${() => checkout('${id}')}${sty(id, role, st)}>"
-                + "${slot(label, bound)}</button>", role);
+    return wrap('<button type="button" @click=' + expr("() => checkout('" + id + "')")
+      + sty(id, role, st) + '>' + slot(label, bound) + '</button>', role);
   }
 
   static function wrap(inner: String, role: Role): String {
@@ -173,28 +169,27 @@ class Lit implements Target {
   }
 
   // A slot is a Lit template expression when bound, plain text otherwise.
-  // The double-quoted string produces a literal `${...}` in the output.
   static function slot(content: String, bound: Null<String>): String {
-    return bound != null ? "\${$bound}" : content;
+    return bound != null ? expr(bound) : content;
   }
 
   public function input(id: NodeId, cell: CellId, placeholder: String, st: Style,
                         role: Role): String {
-    return wrap("<input .value=\${${read(cell)}} placeholder=\"${Web.attr(placeholder)}\" "
-      + "@input=\${(e) => this.${ident(cell)} = e.target.value}"
-      + "${sty(id, role, st)} />", role);
+    return wrap('<input .value=' + expr(read(cell)) + ' placeholder="' + Web.attr(placeholder)
+      + '" @input=' + expr('(e) => this.' + ident(cell) + ' = e.target.value')
+      + sty(id, role, st) + ' />', role);
   }
 
   public function each(id: NodeId, src: String, kids: Array<Kid>, st: Style,
                        role: Role): String {
     var rows = [for (k in kids) Web.pad(k.body, 3)].join("\n");
-    return "<div${sty(id, role, st)}>\n"
-      + "  \${${src}.map((${Web.ROW}) => html`\n"
-      + "    <div>\n"
-      + rows + "\n"
-      + "    </div>\n"
-      + "  `)}\n"
-      + "</div>";
+    return '<div' + sty(id, role, st) + '>\n'
+      + '  ' + expr(src + '.map((' + Web.ROW + ') => html`') + '\n'
+      + '    <div>\n'
+      + rows + '\n'
+      + '    </div>\n'
+      + '  `)}\n'
+      + '</div>';
   }
 
   // Nested ternaries: each screen is a test on the router cell, and the
@@ -202,29 +197,26 @@ class Lit implements Target {
   // list is the outermost test.
   public function screen(id: NodeId, at: CellId, kids: Array<Screen>, st: Style): String {
     if (kids.length == 0) return "";
-    var expr = foldScreens(kids, at);
-    return "<div${sty(id, RNone, st)}>\n  $expr\n</div>\n";
+    var body = foldScreens(kids, at);
+    return '<div' + sty(id, RNone, st) + '>\n  ' + body + '\n</div>\n';
   }
 
   static function foldScreens(kids: Array<Screen>, at: CellId): String {
     var out = "html``";
     for (k in kids) {
-      var cond = '${read(at)} === ${lit(k.name)}';
+      var cond = read(at) + ' === ' + lit(k.name);
       var padded = Web.pad(k.body, 2);
-      out = "\${$cond ? html`\n$padded\n` : $out}";
+      out = expr(cond + ' ? html`\n' + padded + '\n` : ' + out);
     }
     return out;
   }
 
   public function img(id: NodeId, src: String, alt: String, st: Style, role: Role): String {
-    return wrap("<img src=\"${Web.attr(src)}\" alt=\"${Web.attr(alt)}\"${sty(id, role, st)} />", role);
+    return wrap('<img src="' + Web.attr(src) + '" alt="' + Web.attr(alt) + '"'
+      + sty(id, role, st) + ' />', role);
   }
 
   // --- actions ----------------------------------------------------------
-  // A write in Lit is an assignment to `this.cellName`, because a property
-  // assignment is what triggers the renderer. The path rebuilders below assign
-  // the rebuilt value back to the root cell — the same shape as React's
-  // setter calls, but expressed in direct assignment.
 
   public function set(cell: CellId, to: Val): String {
     return 'this.${ident(cell)} = ${lit(to)};';
@@ -242,16 +234,12 @@ class Lit implements Target {
     return put(p, function(_) return lit(to));
   }
 
-  // Rebuild the path and assign the result back to the root cell.
   static function put(p: Path, next: String -> String): String {
     var root = ident(p.root);
     var rebuilt = nextExpr('this.$root', p.steps, 0, next);
     return 'this.$root = $rebuilt;';
   }
 
-  // Rebuild the value at the path, one step at a time. Each step creates a new
-  // container that shares the unaddressed parts — the same shape Ir.patchIn
-  // holds one layer down.
   static function nextExpr(cur: String, steps: Array<Step>, i: Int,
                            next: String -> String): String {
     if (i >= steps.length) return next(cur);
@@ -265,7 +253,6 @@ class Lit implements Target {
     }
   }
 
-  // A key step rebuilds the list with the addressed row swapped in.
   static function at(cur: String, k: String, steps: Array<Step>, i: Int,
                      next: String -> String): String {
     return '$cur.map((r) => (r.key === $k ? ${nextExpr('r', steps, i + 1, next)} : r))';
