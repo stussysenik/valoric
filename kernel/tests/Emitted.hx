@@ -158,9 +158,11 @@ class Emitted {
   // filesystem is.
   static function save(path: String, body: String) {
     var cut = path.lastIndexOf("/");
-    var cur = "";
-    for (part in path.substring(0, cut).split("/")) {
-      cur = cur == "" ? part : cur + "/" + part;
+    var parts = path.substring(0, cut).split("/");
+    var cur = parts[0] == "" ? "/" : "";
+    for (part in parts) {
+      if (part == "") continue;
+      cur = cur == "/" ? "/" + part : (cur == "" ? part : cur + "/" + part);
       if (!sys.FileSystem.exists(cur)) sys.FileSystem.createDirectory(cur);
     }
     sys.io.File.saveContent(path, body);
