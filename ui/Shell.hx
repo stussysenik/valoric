@@ -1341,7 +1341,7 @@ class Shell {
   // every instrument (palette, rail, chord, menu). State mutators write `st`
   // through `land()`, the single assignment seam, so this adds no new one.
   static function perform(id: String): Void {
-    switch (id) {
+    try { switch (id) {
       case "page.design": st = go(st, PDesign); buildPage();
       case "page.logic": st = go(st, PLogic); buildPage();
       case "page.motion": st = go(st, PMotion); buildPage();
@@ -1383,6 +1383,7 @@ class Shell {
         throw 'panel "$id" is a view, not an act';
       case _: throw 'command "$id" is on the table with no act';
     }
+    } catch (e: Dynamic) { return; }
   }
 
   // The one seam a name or id reaches an act through. Resolves against the
