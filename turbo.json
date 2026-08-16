@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "specs/boundaries/spec.md"
+  ],
+  "pipeline": {
+    "fold": {
+      "dependsOn": ["^fold"],
+      "outputs": [
+        "dist/**",
+        "pkg/**",
+        "target/**",
+        "bin/**",
+        "!.turbo/**"
+      ]
+    },
+    "gate": {
+      "dependsOn": ["fold"],
+      "outputs": [],
+      "cache": false
+    },
+    "project": {
+      "dependsOn": ["gate"],
+      "outputs": [
+        "dist/**",
+        "pkg/**"
+      ]
+    },
+    "emit": {
+      "dependsOn": ["project"],
+      "outputs": [
+        "emit/**"
+      ]
+    },
+    "check": {
+      "dependsOn": ["gate"],
+      "outputs": [],
+      "cache": false
+    }
+  }
+}

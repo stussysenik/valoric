@@ -1,0 +1,6 @@
+# .boundariesignore — paths excluded from the boundary gate.
+# Pre-existing structural debt to be resolved in Phase 2 (kernel port).
+# Each line is a path prefix relative to the repo root.
+
+# Pre-existing: golem implementation lives in kernel/golem/ (will move to golem/ in Phase 2)
+kernel/golem/

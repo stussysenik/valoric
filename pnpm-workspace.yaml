@@ -1,0 +1,9 @@
+allowBuilds:
+  esbuild: true
+packages:
+  - b2b
+  - seam/*
+  - lab/*
+  - gui/ds
+  - bus
+  - golem
