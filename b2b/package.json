@@ -1,0 +1,30 @@
+{
+  "name": "@valoric/b2b-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "dev:ui": "vite",
+    "build": "vite build",
+    "test": "node --test src/b2b.test.ts ../api/checkout.test.js && node --experimental-strip-types --test src/extension/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "verify": "pnpm test && pnpm collab:stress && pnpm collab:replay && pnpm collab:auth && pnpm typecheck && pnpm build",
+    "collab:server": "node server/collaboration-server.mjs",
+    "collab:stress": "node server/stress.mjs",
+    "collab:capacity": "node server/capacity.mjs",
+    "collab:replay": "node server/replay.mjs",
+    "collab:auth": "node server/auth.mjs"
+  },
+  "dependencies": {
+    "@unocss/reset": "^66.1.0",
+    "lit": "^3.3.1",
+    "tachyons": "^4.12.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@unocss/preset-uno": "^66.1.0",
+    "@unocss/vite": "^66.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.2"
+  }
+}
