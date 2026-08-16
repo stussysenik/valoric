@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chrome Store Designer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">⟐</div>
+        <div class="title">
+          <h1>Store Designer</h1>
+          <span class="subtitle">Chrome Web Store listing</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="export-btn" class="btn btn-primary">Export</button>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="listing">Listing</button>
+      <button class="tab" data-tab="assets">Assets</button>
+      <button class="tab" data-tab="preview">Preview</button>
+    </nav>
+
+    <!-- Content -->
+    <main class="content">
+      <!-- Listing Tab -->
+      <section id="listing" class="tab-content active">
+        <form id="listing-form">
+          <!-- Name -->
+          <div class="field">
+            <label for="ext-name">Extension Name <span class="required">*</span></label>
+            <input type="text" id="ext-name" maxlength="45" placeholder="My Awesome Extension" required>
+            <div class="counter"><span id="name-count">0</span>/45</div>
+            <div class="hint">The name displayed in the Chrome Web Store. Max 45 characters.</div>
+          </div>
+
+          <!-- Short Description -->
+          <div class="field">
+            <label for="short-desc">Short Description <span class="required">*</span></label>
+            <input type="text" id="short-desc" maxlength="132" placeholder="A one-line summary of what your extension does" required>
+            <div class="counter"><span id="short-count">0</span>/132</div>
+            <div class="hint">Shown in search results and the listing header. Max 132 characters.</div>
+          </div>
+
+          <!-- Detailed Description -->
+          <div class="field">
+            <label for="detail-desc">Detailed Description <span class="required">*</span></label>
+            <textarea id="detail-desc" rows="4" placeholder="Describe your extension in detail. What does it do? Why should users install it?" required></textarea>
+            <div class="hint">Full description shown on the listing page. Markdown supported in the store.</div>
+          </div>
+
+          <!-- Single Purpose -->
+          <div class="field">
+            <label for="single-purpose">Single Purpose <span class="required">*</span></label>
+            <input type="text" id="single-purpose" maxlength="132" placeholder="This extension adds a dark mode toggle to every website." required>
+            <div class="counter"><span id="purpose-count">0</span>/132</div>
+            <div class="hint">Chrome requires each extension to have a single, clear purpose. Max 132 characters.</div>
+          </div>
+
+          <!-- Category -->
+          <div class="field">
+            <label for="category">Category <span class="required">*</span></label>
+            <select id="category" required>
+              <option value="">Select a category...</option>
+              <option value="accessibility">Accessibility</option>
+              <option value="blogging">Blogging</option>
+              <option value="developer-tools">Developer Tools</option>
+              <option value="fun">Fun</option>
+              <option value="news">News</option>
+              <option value="photos">Photos</option>
+              <option value="productivity">Productivity</option>
+              <option value="search-tools">Search Tools</option>
+              <option value="shopping">Shopping</option>
+              <option value="social">Social</option>
+              <option value="sports">Sports</option>
+              <option value="weather">Weather</option>
+            </select>
+            <div class="hint">Choose the category that best fits your extension.</div>
+          </div>
+
+          <!-- Website -->
+          <div class="field">
+            <label for="website">Support Website</label>
+            <input type="url" id="website" placeholder="https://example.com">
+            <div class="hint">Optional. Link to your support site or homepage.</div>
+          </div>
+
+          <!-- Privacy Policy -->
+          <div class="field">
+            <label for="privacy-url">Privacy Policy URL</label>
+            <input type="url" id="privacy-url" placeholder="https://example.com/privacy">
+            <div class="hint">Required if you collect user data.</div>
+          </div>
+
+          <!-- Data Collection -->
+          <div class="field">
+            <label>Data Collection <span class="required">*</span></label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" name="data-collection" value="none" checked>
+                <span>No personal data collected</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="data-collection" value="some">
+                <span>Collects some data</span>
+              </label>
+            </div>
+            <div class="hint">Chrome requires disclosure of data collection practices.</div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Assets Tab -->
+      <section id="assets" class="tab-content">
+        <div class="field">
+          <label>Extension Icon</label>
+          <div class="icon-upload" id="icon-upload">
+            <div class="icon-preview" id="icon-preview">
+              <span>128×128</span>
+            </div>
+            <div class="upload-info">
+              <p>Upload a 128×128 PNG icon.</p>
+              <p class="hint">This appears in the Chrome Web Store and toolbar.</p>
+              <input type="file" id="icon-input" accept="image/png" hidden>
+              <button class="btn btn-secondary" id="icon-btn">Choose File</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Screenshots <span class="required">*</span></label>
+          <div class="screenshot-grid" id="screenshot-grid">
+            <!-- Screenshots added here -->
+          </div>
+          <button class="btn btn-secondary" id="add-screenshot-btn">+ Add Screenshot</button>
+          <div class="hint">1-5 screenshots. Recommended: 1280×800 or 640×400 PNG/JPG.</div>
+        </div>
+
+        <div class="field">
+          <label>Promotional Images</label>
+          <div class="promo-grid">
+            <div class="promo-card">
+              <div class="promo-preview">440×280</div>
+              <span>Small Tile</span>
+            </div>
+            <div class="promo-card">
+              <div class="promo-preview">920×680</div>
+              <span>Large Tile</span>
+            </div>
+            <div class="promo-card">
+              <div class="promo-preview">1400×560</div>
+              <span>Marquee</span>
+            </div>
+          </div>
+          <div class="hint">Optional. Promotional images for featured placements.</div>
+        </div>
+      </section>
+
+      <!-- Preview Tab -->
+      <section id="preview" class="tab-content">
+        <div class="preview-frame">
+          <div class="preview-header">
+            <div class="preview-icon" id="preview-icon">
+              <span>⟐</span>
+            </div>
+            <div class="preview-info">
+              <h2 id="preview-name">Extension Name</h2>
+              <div class="preview-meta">
+                <span class="preview-rating">★★★★☆ 4.2</span>
+                <span class="preview-users">50,000+ users</span>
+              </div>
+              <p class="preview-short" id="preview-short">Your short description appears here.</p>
+            </div>
+            <button class="btn btn-add">Add to Chrome</button>
+          </div>
+          <div class="preview-screenshots" id="preview-screenshots">
+            <div class="preview-screenshot-placeholder">Screenshot preview</div>
+          </div>
+          <div class="preview-detail">
+            <h3>About</h3>
+            <p id="preview-detail">Your detailed description appears here.</p>
+          </div>
+          <div class="preview-footer">
+            <div class="preview-meta-item">
+              <span class="meta-label">Category</span>
+              <span id="preview-category">—</span>
+            </div>
+            <div class="preview-meta-item">
+              <span class="meta-label">Updated</span>
+              <span id="preview-date">—</span>
+            </div>
+            <div class="preview-meta-item">
+              <span class="meta-label">Size</span>
+              <span>—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="status-bar">
+      <span id="status-text">Ready</span>
+      <span id="validation-status" class="validation-ok">✓ Valid</span>
+    </footer>
+  </div>
+
+  <script src="lib/validation.js"></script>
+  <script src="lib/storage.js"></script>
+  <script src="lib/preview.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
