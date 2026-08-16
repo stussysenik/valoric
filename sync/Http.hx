@@ -36,6 +36,8 @@ enum Route {
   Publish;
   GeneratePage;
   SitesPage;
+  Corpus;
+  CorpusName(name: String);
 }
 
 class Fail {
@@ -151,12 +153,13 @@ class Http {
       case ["GET", "/v0/sites"]: Sites;
       case ["GET", "/bin/generate.html"]: GeneratePage;
       case ["GET", "/bin/sites.html"]: SitesPage;
+      case ["GET", "/v0/corpus"]: Corpus;
       case ["POST", "/v0/publish"]: Publish;
       case ["DELETE", _]: seg(path, "/c/", Delete);
       case ["GET", "/"]: Home;
       case ["POST", _]: seg(path, "/c/", Lang);
       case ["GET", _]: seg(path, "/v0/pull/", Pull) ?? seg(path, "/c/", Page)
-        ?? seg(path, "/edit/", Edit);
+        ?? seg(path, "/v0/corpus/", CorpusName) ?? seg(path, "/edit/", Edit);
       default: null;
     };
   }

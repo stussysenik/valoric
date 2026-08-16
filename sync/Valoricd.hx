@@ -22,6 +22,7 @@ import sync.Wire;
 import kernel.golem.Provider.Reg;
 import kernel.golem.Wire.Wired;
 import kernel.golem.Wire.Wires;
+import kernel.corpus.Corpus as Archetype;
 
 // valoricd — the sync server. One connection at a time, no threading, no TLS,
 // no keep-alive. Each creation persists as an unmodified three-file ledger at
@@ -202,6 +203,8 @@ class Valoricd {
       case Lang(c):  langSave(store, body, c);
       case Gen: generate(store, body, UP);
       case Sites:    sites(store);
+      case Corpus:   corpus();
+      case CorpusName(name): corpusName(name);
       case Delete(c): deleteSite(store, c);
       case Publish:  publish(store, body);
       case GeneratePage: generatePage();
@@ -548,6 +551,23 @@ class Valoricd {
     m.set("c", JsonValue.stringV(b.c));
     m.set("n", JsonValue.intV(ack.stored.length));
     return json(JsonValue.objectV(m));
+  }
+
+  // GET /v0/corpus — list archetype names. The UI reads this to offer templates.
+  static function corpus(): Res {
+    var names: Array<String> = Archetype.names();
+    var arr: Array<JsonValue> = [];
+    for (n in names) arr.push(JsonValue.stringV(n));
+    return json(JsonValue.arrayV(arr));
+  }
+
+  // GET /v0/corpus/<name> — return the raw IR JSON for an archetype. The UI posts
+  // this to /v0/seed to create a servable page without an LLM key.
+  static function corpusName(name: String): Res {
+    var json = Archetype.load(name);
+    if (json == null)
+      return new Res(404, Bytes.ofString('no archetype "$name"'));
+    return new Res(200, Bytes.ofString(json), "application/json");
   }
 
   // POST /v0/fork — fold a stored creation to a version (its serving head when
