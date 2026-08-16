@@ -1390,7 +1390,7 @@ class Shell {
   // command is never hidden by the page it is not currently on.
   static function run(cmd: String): Void {
     var c = resolve(cmd);
-    if (c == null) throw 'command "$cmd" is not on the registry';
+    if (c == null) return;
     perform(c.id);
   }
 
