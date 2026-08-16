@@ -476,6 +476,18 @@ class Valoricd {
   public static function generate(store: String, body: Bytes, up: String -> kernel.golem.Wire): Res {
     var o = try haxe.Json.parse(body.toString()) catch (e)
       return new Res(400, Bytes.ofString('body is not JSON'));
+    // Template path: load a corpus archetype and seed it directly — no LLM key
+    // needed. The UI sends {template: "restaurant"} to generate a working page
+    // from the committed IR prior. Face Law: the result is real and servable.
+    var template = Reflect.field(o, "template");
+    if (template != null) {
+      var json = Archetype.load(Std.string(template));
+      if (json == null)
+        return new Res(400, Bytes.ofString('no archetype "$template"'));
+      var doc = try Canonical.parse(json) catch (e: Dynamic)
+        return new Res(400, Bytes.ofString('archetype parse failed: $e'));
+      return seed(store, Bytes.ofString(json));
+    }
     var prompt = Reflect.field(o, "prompt");
     if (prompt == null) return new Res(400, Bytes.ofString('body missing "prompt"'));
     var key = Std.string(Reflect.field(o, "key") ?? KEY);
