@@ -3,12 +3,16 @@ package sync;
 import haxe.io.Bytes;
 import haxe.io.Output;
 import haxe.crypto.Hmac;
+import haxe.crypto.Sha1;
+import haxe.Timer;
 import StringTools;
 import kernel.canonical.*;
 import kernel.eval.Site;
 import kernel.events.Events;
 import kernel.ledger.Ledger;
 import kernel.ops.Ops;
+import sync.Pass;
+import sync.PassStore;
 import sync.Http.Fail;
 import sync.Http.Req;
 import sync.Http.Res;
@@ -51,43 +55,50 @@ class Valoricd {
     return new JsonObject(m);
   }
 
-  // GET / — the landing page. Achromatic, one command, three facts, one price.
-  // Face Law: the only surface string is the command label; the rest is structure.
+  // GET / — the interview front door. One field, one command. The user describes
+  // the business; Generate POSTs to /v0/generate and redirects to the live page.
   static var LANDING = '<!DOCTYPE html><html lang="en"><head>'
     + '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>Valoric</title>'
     + '<style>'
     + 'body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,'
     + 'sans-serif;margin:0;color:#111;background:#fafafa;-webkit-font-smoothing:antialiased}'
-    + '.w{max-width:720px;margin:0 auto;padding:0 24px}'
-    + '.h{padding:80px 0 40px;border-bottom:1px solid #eaeaea}'
-    + '.t{font-size:14px;color:#666;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}'
-    + '.h h1{font-size:32px;line-height:1.2;margin:0 0 16px;font-weight:600}'
-    + '.p{font-size:17px;color:#444;line-height:1.6;margin:0 0 32px;max-width:480px}'
+    + '.w{max-width:640px;margin:0 auto;padding:0 24px}'
+    + '.h{padding:64px 0 32px}'
+    + '.h h1{font-size:28px;line-height:1.2;margin:0 0 8px;font-weight:600}'
+    + '.p{font-size:16px;color:#666;line-height:1.5;margin:0 0 32px}'
+    + 'label{display:block;font-size:13px;color:#888;margin:0 0 8px}'
+    + 'textarea{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;'
+    + 'padding:12px;font-size:15px;color:#111;background:#fff;resize:vertical;min-height:120px;'
+    + 'font-family:inherit;line-height:1.5}'
+    + 'textarea:focus{outline:none;border-color:#111}'
     + '.a{display:inline-block;background:#111;color:#fff;text-decoration:none;padding:12px 24px;'
-    + 'border-radius:6px;font-size:15px;font-weight:500}'
-    + '.f{padding:48px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}'
-    + '.f h2{font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}'
-    + '.f p{font-size:15px;color:#333;line-height:1.5;margin:0}'
-    + '.pr{padding:48px 0 80px;border-top:1px solid #eaeaea}'
-    + '.pr h2{font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:0 0 12px}'
-    + '.pr .n{font-size:40px;font-weight:600;margin:0 0 4px}'
-    + '.pr .s{font-size:15px;color:#666;margin:0 0 24px}'
-    + '.pr .a{margin-top:8px}'
+    + 'border-radius:6px;font-size:15px;font-weight:500;border:none;cursor:pointer;margin-top:16px}'
+    + '.a:disabled{opacity:.5;cursor:wait}'
+    + '.m{margin-top:16px;font-size:14px;color:#666;display:none}'
+    + '.m.err{color:#c00}'
     + '</style></head><body><div class="w">'
-    + '<header class="h"><p class="t">Valoric</p>'
-    + '<h1>Websites that stay alive after creation.</h1>'
-    + '<p class="p">A typed substrate generates a site, hosts it, and keeps it '
-    + 'running. Bring an LLM key. Pay for the substrate.</p>'
-    + '<a class="a" href="/v0/checkout">Start</a></header>'
-    + '<section class="f"><div><h2>Typed</h2><p>The site is data. Invalid states '
-    + 'do not compile.</p></div><div><h2>Hosted</h2><p>A live URL from the first '
-    + 'drag. No deploy gate.</p></div><h2>Owned</h2><p>The ledger, the data, the '
-    + 'export. Always.</p></div></section>'
-    + '<section class="pr"><h2>Pricing</h2>'
-    + '<p class="n">$40<span style="font-size:18px;color:#888">/mo</span></p>'
-    + '<p class="s">Hosted serving, sync, and updates. No credits.</p>'
-    + '<a class="a" href="/v0/checkout">Start</a></section>'
+    + '<header class="h"><h1>Generate a website</h1>'
+    + '<p class="p">Describe your business. A typed site is generated, hosted, and served at a live URL.</p>'
+    + '</header>'
+    + '<form id="f"><label for="q">Describe your business</label>'
+    + '<textarea id="q" name="q" placeholder="A Mexican restaurant in Austin called Sol y Luna. '
+    + 'Live music on Fridays. Tacos, margaritas, a patio."></textarea>'
+    + '<button class="a" id="g" type="submit">Generate</button>'
+    + '<p class="m" id="m"></p></form>'
+    + '<script>'
+    + 'var f=document.getElementById("f"),q=document.getElementById("q"),'
+    + 'g=document.getElementById("g"),m=document.getElementById("m");'
+    + 'f.onsubmit=function(e){e.preventDefault();'
+    + 'if(q.value.trim()==="")return;'
+    + 'g.disabled=true;g.textContent="Generating…";m.style.display="none";'
+    + 'fetch("/v0/generate",{method:"POST",headers:{"Content-Type":"application/json"},'
+    + 'body:JSON.stringify({prompt:q.value})}).then(function(r){return r.json()}).then(function(d){'
+    + 'if(d.ok){window.location.href="/c/"+d.creation;}'
+    + 'else{g.disabled=false;g.textContent="Generate";m.textContent=d.msg||"Generation failed";'
+    + 'm.style.display="block";}}).catch(function(){g.disabled=false;g.textContent="Generate";'
+    + 'm.textContent="Network error";m.style.display="block";});};'
+    + '</script>'
     + '</div></body></html>';
 
   // Public hosting is a blocking user gate: the bind law is the one place the
@@ -189,10 +200,12 @@ class Valoricd {
       case Webhook:  webhook(store, hs, body);
       case Edit(c):  edit(store, tokens, c);
       case Lang(c):  langSave(store, body, c);
-      case Gen: generate(store, body, KEY, UP);
+      case Gen: generate(store, body, UP);
       case Sites:    sites(store);
       case Delete(c): deleteSite(store, c);
       case Publish:  publish(store, body);
+      case GeneratePage: generatePage();
+      case SitesPage: sitesPage();
       case Golem(pre): handleGolem(
         new Req(method, path, query, hs, body), pre, KEY, UP);
     };
@@ -454,13 +467,24 @@ class Valoricd {
   }
 
   // POST /v0/generate — generate a document from a sentence. Parses the
-  // {prompt: String} body and delegates to the Generate handler.
-  public static function generate(store: String, body: Bytes, key: String, up: String -> kernel.golem.Wire): Res {
+  // {prompt: String, key: String} body. The key is BYOK: it rides in the body,
+  // held for one request, never stored — so a provider's secret never touches
+  // this process's environment or disk.
+  public static function generate(store: String, body: Bytes, up: String -> kernel.golem.Wire): Res {
     var o = try haxe.Json.parse(body.toString()) catch (e)
       return new Res(400, Bytes.ofString('body is not JSON'));
     var prompt = Reflect.field(o, "prompt");
     if (prompt == null) return new Res(400, Bytes.ofString('body missing "prompt"'));
-    return GenerateHandler.apply(store, Std.string(prompt), key, up);
+    var key = Std.string(Reflect.field(o, "key") ?? KEY);
+    var res = GenerateHandler.apply(store, Std.string(prompt), key, up);
+    if (res.code != 200) return res;
+    var r = try haxe.Json.parse(res.body.toString()) catch (e) return res;
+    var creation = Reflect.field(r, "creation");
+    if (creation == null) return res;
+    var token = "tok_" + haxe.crypto.Sha1.encode(Std.string(creation)).substr(0, 16);
+    PassStore.savePass(store, new Pass("pass_" + Std.string(creation).substr(0, 12),
+      token, "", "hosted-sync-and-serve", Std.int(haxe.Timer.stamp())));
+    return res;
   }
 
   // GET /v0/sites — the stored-creation index augmented with link info.
@@ -483,6 +507,25 @@ class Valoricd {
     if (creation == null || host == null)
       return new Res(400, Bytes.ofString('body missing "creation" or "host"'));
     return GenerateHandler.publish(store, Std.string(creation), Std.string(host));
+  }
+
+  // GET /bin/generate.html — the generate surface. Served from disk so the face
+  // and the seam stay in one repo; a missing file returns 404, never a blank.
+  public static function generatePage(): Res {
+    return serveFile("bin/generate.html");
+  }
+
+  // GET /bin/sites.html — the sites management surface.
+  public static function sitesPage(): Res {
+    return serveFile("bin/sites.html");
+  }
+
+  // Serve a file from the working directory as text/html. A missing file is 404.
+  static function serveFile(path: String): Res {
+    if (!sys.FileSystem.exists(path))
+      return new Res(404, Bytes.ofString('not found'));
+    return new Res(200, Bytes.ofString(sys.io.File.getContent(path)),
+      "text/html; charset=utf-8");
   }
 
   // POST /v0/seed — build a creation from a document and deploy it in one

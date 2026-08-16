@@ -50,7 +50,7 @@ class TestGenerate {
     sys.FileSystem.createDirectory(root);
 
     // 1. PNone — no key → 400 naming the env vars.
-    var r1 = Valoricd.generate(root, Bytes.ofString('{"prompt":"a ramen bar"}'), "",
+    var r1 = Valoricd.generate(root, Bytes.ofString('{"prompt":"a ramen bar"}'),
       function(key) return Wire.Wires.taped([]));
     var b1 = r1.bytes().toString();
     ok("PNone refuses 400", r1.code == 400);
@@ -81,7 +81,7 @@ class TestGenerate {
     ok("taped wire spawns without error", true);
 
     // 3. Taped refusal → 400 with path.
-    var r3 = Valoricd.generate(root, Bytes.ofString('{"prompt":"a ramen bar"}'), "k",
+    var r3 = Valoricd.generate(root, Bytes.ofString('{"prompt":"a ramen bar","key":"k"}'),
       function(key) return Wire.Wires.taped([WFault(Net, "timeout")]));
     var b3 = r3.bytes().toString();
     ok("taped refusal returns 400", r3.code == 400);

@@ -34,6 +34,8 @@ enum Route {
   Sites;
   Delete(c: String);
   Publish;
+  GeneratePage;
+  SitesPage;
 }
 
 class Fail {
@@ -147,6 +149,8 @@ class Http {
       case ["POST", "/v0/fork"]: Fork;
       case ["POST", "/v0/generate"]: Gen;
       case ["GET", "/v0/sites"]: Sites;
+      case ["GET", "/bin/generate.html"]: GeneratePage;
+      case ["GET", "/bin/sites.html"]: SitesPage;
       case ["POST", "/v0/publish"]: Publish;
       case ["DELETE", _]: seg(path, "/c/", Delete);
       case ["GET", "/"]: Home;
