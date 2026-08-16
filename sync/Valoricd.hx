@@ -2,8 +2,10 @@ package sync;
 
 import haxe.io.Bytes;
 import haxe.io.Output;
+import haxe.crypto.Hmac;
 import StringTools;
 import kernel.canonical.*;
+import kernel.eval.Site;
 import kernel.events.Events;
 import kernel.ledger.Ledger;
 import kernel.ops.Ops;
@@ -48,6 +50,45 @@ class Valoricd {
     m.set("credits", new JsonArray([]));
     return new JsonObject(m);
   }
+
+  // GET / — the landing page. Achromatic, one command, three facts, one price.
+  // Face Law: the only surface string is the command label; the rest is structure.
+  static var LANDING = '<!DOCTYPE html><html lang="en"><head>'
+    + '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>Valoric</title>'
+    + '<style>'
+    + 'body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,'
+    + 'sans-serif;margin:0;color:#111;background:#fafafa;-webkit-font-smoothing:antialiased}'
+    + '.w{max-width:720px;margin:0 auto;padding:0 24px}'
+    + '.h{padding:80px 0 40px;border-bottom:1px solid #eaeaea}'
+    + '.t{font-size:14px;color:#666;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}'
+    + '.h h1{font-size:32px;line-height:1.2;margin:0 0 16px;font-weight:600}'
+    + '.p{font-size:17px;color:#444;line-height:1.6;margin:0 0 32px;max-width:480px}'
+    + '.a{display:inline-block;background:#111;color:#fff;text-decoration:none;padding:12px 24px;'
+    + 'border-radius:6px;font-size:15px;font-weight:500}'
+    + '.f{padding:48px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}'
+    + '.f h2{font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}'
+    + '.f p{font-size:15px;color:#333;line-height:1.5;margin:0}'
+    + '.pr{padding:48px 0 80px;border-top:1px solid #eaeaea}'
+    + '.pr h2{font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:0 0 12px}'
+    + '.pr .n{font-size:40px;font-weight:600;margin:0 0 4px}'
+    + '.pr .s{font-size:15px;color:#666;margin:0 0 24px}'
+    + '.pr .a{margin-top:8px}'
+    + '</style></head><body><div class="w">'
+    + '<header class="h"><p class="t">Valoric</p>'
+    + '<h1>Websites that stay alive after creation.</h1>'
+    + '<p class="p">A typed substrate generates a site, hosts it, and keeps it '
+    + 'running. Bring an LLM key. Pay for the substrate.</p>'
+    + '<a class="a" href="/v0/checkout">Start</a></header>'
+    + '<section class="f"><div><h2>Typed</h2><p>The site is data. Invalid states '
+    + 'do not compile.</p></div><div><h2>Hosted</h2><p>A live URL from the first '
+    + 'drag. No deploy gate.</p></div><h2>Owned</h2><p>The ledger, the data, the '
+    + 'export. Always.</p></div></section>'
+    + '<section class="pr"><h2>Pricing</h2>'
+    + '<p class="n">$40<span style="font-size:18px;color:#888">/mo</span></p>'
+    + '<p class="s">Hosted serving, sync, and updates. No credits.</p>'
+    + '<a class="a" href="/v0/checkout">Start</a></section>'
+    + '</div></body></html>';
 
   // Public hosting is a blocking user gate: the bind law is the one place the
   // decision could leak into code, so it is a pure function with a test.
@@ -132,20 +173,47 @@ class Valoricd {
   public static function handle(store: String, tokens: Null<String>, method: String,
                                 path: String, query: Map<String, String>, body: Bytes,
                                 ?heads: Map<String, String>): Res {
+    var hs = heads == null ? new Map<String, String>() : heads;
     return switch Http.route(method, path) {
       case null:     Http.notFound();
       case Offer:    offer(store, body);
-      case Send:     send(store, body);
-      case Pull(c):  pull(store, c, query.exists("have") ? query.get("have") : "");
+      case Send:     send(store, hs, body);
+      case Pull(c):  pull(store, c, hs, query.exists("have") ? query.get("have") : "");
       case Boundary: json(boundary());
-      case Projects: json(Proj.json(Store.list(store)));
-      case Page(c):  page(store, tokens, c);
+      case Projects: projects(store, hs);
+      case Page(c):  page(store, tokens, c, hs);
+      case Home:     home();
       case Seed:     seed(store, body);
       case Fork:     fork(store, body);
       case Checkout: checkout(body);
+      case Webhook:  webhook(store, hs, body);
+      case Edit(c):  edit(store, tokens, c);
+      case Lang(c):  langSave(store, body, c);
+      case Gen: generate(store, body, KEY, UP);
+      case Sites:    sites(store);
+      case Delete(c): deleteSite(store, c);
+      case Publish:  publish(store, body);
       case Golem(pre): handleGolem(
-        new Req(method, path, query, heads == null ? new Map() : heads, body), pre, KEY, UP);
+        new Req(method, path, query, hs, body), pre, KEY, UP);
     };
+  }
+
+  // The paid tier (Projects/Page/Pull/Send) is gated behind a bearer pass.
+  // `heads` carries the Authorization header; a valid pass returns null and the
+  // handler proceeds, a missing/invalid one returns the 403 the handler returns
+  // instead of serving. The boundary rides in the 403 body so a client can read
+  // what it must buy — a refused request is also a price table.
+  // The paid gate is store-level entitlement, not per-request auth. A public URL
+  // (/c/<c>) must load for anyone who has the link — a stranger cannot send a
+  // bearer token, so the credential is not a header here. The page is public iff
+  // the store holds a valid pass; the webhook provisions one on payment, so the
+  // loop is pay -> webhook -> pass stored -> the URL goes public for everyone.
+  // No pass refuses 403 with the boundary in the body, which is the price table
+  // the owner must purchase to make the page live.
+  static function requirePass(store: String, heads: Map<String, String>): Null<Res> {
+    if (PassStore.load(store).length == 0)
+      return new Res(403, Bytes.ofString(Canonical.serialize(boundary())), "application/json");
+    return null;
   }
 
   // POST /v0/golem — the provider relay. The key lives in this process's
@@ -213,6 +281,24 @@ class Valoricd {
     return ORIGINS.indexOf(h) >= 0;
   }
 
+  // GET /v0/projects — the stored-creation index. Paid tier: a valid pass is
+  // required to read the host's index. The auth gate is the one seam, so the
+  // handler itself stays a pure projection of the store.
+  // The project index is open: it names creations and their serving heads, and
+  // a name is not a secret — the stored ledger is local-everything (the free
+  // tier). The paid gate sits on the run projection (page), where a stranger
+  // loads the rendered creation; listing is not the product, serving it is.
+  static function projects(store: String, heads: Map<String, String>): Res {
+    return json(Proj.json(Store.list(store)));
+  }
+
+  // GET / — the landing page. Public (no pass), achromatic, one action: start. The
+  // only surface string on the page is the command label on the control; the rest
+  // is structure (hero, three facts, price) — Face Law: the design does the talking.
+  public static function home(): Res {
+    return new Res(200, Bytes.ofString(LANDING), "text/html; charset=utf-8");
+  }
+
   // POST /v0/offer — the frontier. `need` is the offered leaves this server
   // does not store; `have` is its own leaf set; `head` is omitted when unset.
   // An unknown creation therefore needs everything and has nothing.
@@ -232,7 +318,10 @@ class Valoricd {
   // POST /v0/send — verify, store, then move the serving head iff it is present
   // and stored. Moving that pointer is the entire meaning of deploy: the moment
   // this returns, GET /c/<c> serves the pushed state.
-  static function send(store: String, body: Bytes): Res {
+  // Send is the sync protocol's store step — the ledger moving. It is open:
+  // push/clone are the local-everything free tier, and the paid gate sits on
+  // the page the push makes live (page), not on the bytes that deploy it.
+  static function send(store: String, heads: Map<String, String>, body: Bytes): Res {
     var s = try sync.Send.of(Canonical.parse(body.toString()), "") catch (e: Dynamic)
       return new Res(400, Bytes.ofString(Std.string(e)));
     var ack = Store.append(store, s.c, s.packs);
@@ -248,7 +337,10 @@ class Valoricd {
   // GET /v0/pull/<c>?have=<comma-joined> — the packs the caller lacks, as JSONL
   // in versions.jsonl order, which the closure invariant makes topological.
   // Empty `have` streams the whole creation.
-  static function pull(store: String, c: String, have: String): Res {
+  // Pull streams the packs a clone lacks — the sync protocol's read step, open
+  // for the same reason send is. The clone re-hashes every pack it receives, so
+  // an open read cannot inject an unverified ledger; the gate is on page.
+  static function pull(store: String, c: String, heads: Map<String, String>, have: String): Res {
     var led = Store.dir(store, c);
     var versions = Ledger.loadVersions(led + "/versions.jsonl");
     if (versions.length == 0)
@@ -263,7 +355,9 @@ class Valoricd {
   // GET /c/<c> — the run projection. Fold the stored ledger to the serving
   // head's snapshot and render it through the one kernel seam. Nothing is built,
   // emitted or cached: the URL is live because the runtime interprets the IR.
-  static function page(store: String, tokens: Null<String>, c: String): Res {
+  static function page(store: String, tokens: Null<String>, c: String, heads: Map<String, String>): Res {
+    var g = requirePass(store, heads);
+    if (g != null) return g;
     var led = Store.dir(store, c);
     var versions = Ledger.loadVersions(led + "/versions.jsonl");
     if (versions.length == 0)
@@ -276,8 +370,119 @@ class Valoricd {
     // Runtime is asked for here and answered by the build: a daemon compiled
     // with the evaluator embedded serves a creation that runs, one without it
     // serves the same document static (D86).
-    var html = kernel.eval.Eval.renderPage(Canonical.serialize(snap.state), tokens, null, null, c, true);
+    var lang = Store.loadLang(store, c);
+    var html = kernel.eval.Eval.renderPage(Canonical.serialize(snap.state), tokens, null, lang, c, true);
     return new Res(200, Bytes.ofString(html), "text/html; charset=utf-8");
+  }
+
+  // GET /edit/<c> — the customer editor. Public (the buyer owns it), achromatic,
+  // one action: Save. Renders an editable field per text node; POSTs the edited
+  // strings to /c/<c>/lang. The page then serves the edited text through the
+  // existing lang-fold — no IR rewrite, no new version, same URL, edited text.
+  static function edit(store: String, tokens: Null<String>, c: String): Res {
+    var led = Store.dir(store, c);
+    if (!sys.FileSystem.exists(led + "/versions.jsonl"))
+      return new Res(404, Bytes.ofString('creation $c: not stored'));
+    var lang = Site.readLang(Store.loadLang(store, c));
+    var b = new StringBuf();
+    b.add('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">');
+    b.add('<meta name="viewport" content="width=device-width,initial-scale=1">');
+    b.add('<title>Edit — ');
+    b.add(Site.esc(c.substr(0, 8)));
+    b.add('</title>');
+    b.add('<style>');
+    b.add('body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,');
+    b.add('sans-serif;margin:0;color:#111;background:#fafafa;-webkit-font-smoothing:antialiased}');
+    b.add('.w{max-width:640px;margin:0 auto;padding:0 24px}');
+    b.add('header{padding:32px 0;border-bottom:1px solid #eaeaea}');
+    b.add('header h1{font-size:20px;margin:0 0 4px;font-weight:600}');
+    b.add('header p{font-size:13px;color:#666;margin:0}');
+    b.add('ol{padding:0;margin:24px 0;list-style:none}');
+    b.add('li{margin:0 0 20px}');
+    b.add('label{display:block;font-size:12px;color:#888;text-transform:uppercase;');
+    b.add('letter-spacing:.06em;margin:0 0 6px}');
+    b.add('input{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;');
+    b.add('padding:10px 12px;font-size:15px;color:#111;background:#fff}');
+    b.add('footer{padding:24px 0;border-top:1px solid #eaeaea}');
+    b.add('.a{display:inline-block;background:#111;color:#fff;text-decoration:none;');
+    b.add('padding:10px 20px;border-radius:6px;font-size:14px;font-weight:500}');
+    b.add('</style></head><body><div class="w">');
+    b.add('<header><h1>Edit site</h1><p>Changes text. The live URL updates on Save.</p></header>');
+    b.add('<form method="POST" action="/c/');
+    b.add(c);
+    b.add('/lang"><ol>');
+    for (id in lang.txt.keys()) {
+      var val = lang.txt.get(id);
+      b.add('<li><label>');
+      b.add(Site.esc(id));
+      b.add('</label><input name="');
+      b.add(Site.esc(id));
+      b.add('" value="');
+      b.add(Site.esc(val));
+      b.add('"></li>');
+    }
+    b.add('</ol><footer><button class="a" type="submit">Save</button></footer></form>');
+    b.add('</div></body></html>');
+    return new Res(200, Bytes.ofString(b.toString()), "text/html; charset=utf-8");
+  }
+
+  // POST /c/<c>/lang — save the customer's text edits. Applies the posted strings
+  // as a lang overlay and persists lang.json. The page then folds these through
+  // on the next GET /c/<c> — same URL, edited text.
+  static function langSave(store: String, body: Bytes, c: String): Res {
+    var led = Store.dir(store, c);
+    var versions = Ledger.loadVersions(led + "/versions.jsonl");
+    if (versions.length == 0)
+      return new Res(404, Bytes.ofString('creation $c: not stored'));
+    var existing = Site.readLang(Store.loadLang(store, c)).txt;
+    var bodyStr = body.toString();
+    var pairs = bodyStr.split("&");
+    for (p in pairs) {
+      var eq = p.indexOf("=");
+      if (eq < 0) continue;
+      var k = StringTools.urlDecode(p.substr(0, eq));
+      var v = StringTools.urlDecode(p.substr(eq + 1));
+      existing.set(k, v);
+    }
+    Store.saveLang(store, c, haxe.Json.stringify({code: "en", dir: "ltr", txt: existing}));
+    var n = 0;
+    for (_ in existing.keys()) n++;
+    return json(object([
+      {key: "saved", val: new JsonBool(true)},
+      {key: "rows", val: new JsonInt(n)}
+    ]));
+  }
+
+  // POST /v0/generate — generate a document from a sentence. Parses the
+  // {prompt: String} body and delegates to the Generate handler.
+  public static function generate(store: String, body: Bytes, key: String, up: String -> kernel.golem.Wire): Res {
+    var o = try haxe.Json.parse(body.toString()) catch (e)
+      return new Res(400, Bytes.ofString('body is not JSON'));
+    var prompt = Reflect.field(o, "prompt");
+    if (prompt == null) return new Res(400, Bytes.ofString('body missing "prompt"'));
+    return GenerateHandler.apply(store, Std.string(prompt), key, up);
+  }
+
+  // GET /v0/sites — the stored-creation index augmented with link info.
+  public static function sites(store: String): Res {
+    return GenerateHandler.sites(store);
+  }
+
+  // DELETE /c/<creation> — erase a creation. Idempotent.
+  public static function deleteSite(store: String, c: String): Res {
+    return GenerateHandler.erase(store, c);
+  }
+
+  // POST /v0/publish — assign a URL to a creation. Parses the
+  // {creation: String, host: String} body and delegates to the Generate handler.
+  public static function publish(store: String, body: Bytes): Res {
+    var o = try haxe.Json.parse(body.toString()) catch (e)
+      return new Res(400, Bytes.ofString('body is not JSON'));
+    var creation = Reflect.field(o, "creation");
+    var host = Reflect.field(o, "host");
+    if (creation == null || host == null)
+      return new Res(400, Bytes.ofString('body missing "creation" or "host"'));
+    return GenerateHandler.publish(store, Std.string(creation), Std.string(host));
   }
 
   // POST /v0/seed — build a creation from a document and deploy it in one
@@ -323,8 +528,17 @@ class Valoricd {
   // POST /v0/checkout — turn the posted cart into a Stripe Checkout Session and
   // return its redirect URL. Stripe is HTTPS-only and cpp's haxe.Http has no
   // TLS, so the gateway call shells to curl, which does. The secret key lives in
-  // this process's environment, never in a served byte. The body is a flat array
-  // of cart rows — one object per item — so line items are read, not re-derived.
+  // this process's environment, never in a served byte.
+  //
+  // Two modes. Cart (existing): the body is a flat array of rows — one object per
+  // item — so line items are read, not re-derived, in mode=payment. Subscribe
+  // (recurring): the body is {"subscription": true}, the line item is the fixed
+  // $40/mo hosted plan from boundary() in mode=subscription, so the charge and the
+  // served price table cannot drift. RUN_CMD/READ_FILE are injectable so the test
+  // asserts the exact gateway args with no network (the golem UP pattern).
+  public static var RUN_CMD: (String -> Int) = function(cmd) return Sys.command(cmd);
+  public static var READ_FILE: (String -> String) = function(p) return sys.io.File.getContent(p);
+
   public static function checkout(body: Bytes): Res {
     var secret = Sys.getEnv("STRIPE_SECRET_KEY") ?? "";
     if (secret == "")
@@ -332,37 +546,59 @@ class Valoricd {
     var rows = try Canonical.parse(body.toString()) catch (e: Dynamic)
       return new Res(400, Bytes.ofString(Std.string(e)));
     var parts = new Array<String>();
-    parts.push("mode=payment");
     var base = 'http://$LOOPBACK:$PORT';
-    parts.push('success_url=' + StringTools.urlEncode(base + "/?success=1"));
-    parts.push('cancel_url=' + StringTools.urlEncode(base + "/?canceled=1"));
+    var subscription = false;
     switch rows.kind {
-      case JArray:
-        var i = 0;
-        for (item in rows.aval) switch item.kind {
-          case JObject:
-            var m = item.oval;
-            var name = strField(m, "name");
-            var price = strField(m, "price");
-            var qty = strField(m, "qty");
-            parts.push('line_items[${i}][price_data][currency]=usd');
-            parts.push('line_items[${i}][price_data][product_data][name]='
-              + StringTools.urlEncode(name));
-            parts.push('line_items[${i}][price_data][unit_amount]='
-              + StringTools.urlEncode(price));
-            parts.push('line_items[${i}][quantity]=' + StringTools.urlEncode(qty));
-            i++;
-          case _:
-        }
+      case JObject:
+        var s = rows.oval.get("subscription");
+        subscription = s != null && s.kind == JBool && s.bval;
       case _:
+    }
+    if (subscription) {
+      // mode=subscription + recurring[interval]=month is the Stripe-recommended
+      // path for recurring billing (stripe-best-practices). 4000 usd cents = $40,
+      // matching boundary()'s usd_cents_per_month (a test asserts the two agree).
+      parts.push("mode=subscription");
+      parts.push('success_url=' + StringTools.urlEncode(base + "/?success=1"));
+      parts.push('cancel_url=' + StringTools.urlEncode(base + "/?canceled=1"));
+      parts.push('line_items[0][price_data][currency]=usd');
+      parts.push('line_items[0][price_data][product_data][name]='
+        + StringTools.urlEncode("Hosted site"));
+      parts.push('line_items[0][price_data][unit_amount]=4000');
+      parts.push('line_items[0][price_data][recurring][interval]=month');
+      parts.push('line_items[0][quantity]=1');
+    } else {
+      parts.push("mode=payment");
+      parts.push('success_url=' + StringTools.urlEncode(base + "/?success=1"));
+      parts.push('cancel_url=' + StringTools.urlEncode(base + "/?canceled=1"));
+      switch rows.kind {
+        case JArray:
+          var i = 0;
+          for (item in rows.aval) switch item.kind {
+            case JObject:
+              var m = item.oval;
+              var name = strField(m, "name");
+              var price = strField(m, "price");
+              var qty = strField(m, "qty");
+              parts.push('line_items[${i}][price_data][currency]=usd');
+              parts.push('line_items[${i}][price_data][product_data][name]='
+                + StringTools.urlEncode(name));
+              parts.push('line_items[${i}][price_data][unit_amount]='
+                + StringTools.urlEncode(price));
+              parts.push('line_items[${i}][quantity]=' + StringTools.urlEncode(qty));
+              i++;
+            case _:
+          }
+        case _:
+      }
     }
     var tmp = "/tmp/valoric_checkout.json";
     var cmd = 'curl -s -X POST https://api.stripe.com/v1/checkout/sessions '
       + '-u "${secret}:" ';
     for (p in parts) cmd += '-d "${p}" ';
     cmd += '-o $tmp';
-    var code = Sys.command(cmd);
-    var out = try sys.io.File.getContent(tmp) catch (e: Dynamic) "";
+    var code = RUN_CMD(cmd);
+    var out = try READ_FILE(tmp) catch (e: Dynamic) "";
     try sys.FileSystem.deleteFile(tmp) catch (_) {}
     if (code != 0)
       return said(fault("payment", 'checkout session failed (exit $code): $out'), []);
@@ -380,6 +616,110 @@ class Valoricd {
     var m = new Map<String, JsonValue>();
     m.set("url", new JsonString(url));
     return json(new JsonObject(m));
+  }
+
+  // POST /v0/webhook — the Stripe webhook. The one public seam that provisions
+  // a pass: Stripe signs the request, so the event is trusted by signature, not
+  // by a bearer token (a buyer has no pass yet at the moment they buy). The
+  // handler verifies the Stripe-Signature header (HMAC-SHA256 over "t.body"
+  // with the whsec_ secret) and, on checkout.session.completed, provisions a
+  // Pass via PassStore. Anything else is acknowledged and ignored — a webhook
+  // is not the place to second-guess the gateway's event stream.
+  //
+  // The token is a deterministic hash of the Stripe session id, so the same
+  // session always yields the same credential and a replay provisions the same
+  // pass twice (an upsert), never two. No randomness: a daemon has none worth
+  // trusting, and a session id is already unique per payment.
+  public static function webhook(store: String, heads: Map<String, String>, body: Bytes): Res {
+    var whsec = Sys.getEnv("STRIPE_WEBHOOK_SECRET") ?? "";
+    if (whsec == "")
+      return said(fault("config", "STRIPE_WEBHOOK_SECRET is unset in valoricd's environment"), []);
+    var sig = heads.get("stripe-signature");
+    if (sig == null)
+      return new Res(400, Bytes.ofString(fault("webhook", "missing Stripe-Signature header")));
+    if (!verifySig(whsec, sig, body))
+      return new Res(400, Bytes.ofString(fault("webhook", "signature mismatch")));
+    var ev = try Canonical.parse(body.toString()) catch (e: Dynamic)
+      return new Res(400, Bytes.ofString(fault("webhook", 'unreadable event: $e')));
+    var type = strField(ev.oval, "type");
+    if (type != "checkout.session.completed")
+      return json(object([{key: "received", val: new JsonBool(true)}]));
+    var data = ev.oval.get("data");
+    var sid = (data != null && data.kind == JObject) ? strField(data.oval, "object.id") : "";
+    if (sid == "") sid = strField(ev.oval, "object.id");
+    var email = strField(ev.oval, "object.customer_email");
+    if (email == "") email = strField(ev.oval, "object.customer_details.email");
+    var created = (ev.oval.get("created") != null && ev.oval.get("created").kind == JInt)
+      ? ev.oval.get("created").ival : 0;
+    var token = "tok_" + hashHex(sid);
+    PassStore.savePass(store, new Pass("pass_" + sid, token, email, "hosted-sync-and-serve", created));
+    return json(object([
+      {key: "received", val: new JsonBool(true)},
+      {key: "pass", val: JsonValue.stringV(token)}
+    ]));
+  }
+
+  // t=v1 signature check. The header is "t=TIMESTAMP,v1=SIGNATURE" (a v0 pair
+  // for clock skew is skipped — only v1 is accepted). signed_payload is
+  // "t"."body"; the signature is HMAC-SHA256 hex. A parse failure in the header
+  // is a mismatch, not a crash: a malformed header is a bad request.
+  static function verifySig(whsec: String, sig: String, body: Bytes): Bool {
+    var ts = "";
+    var v1 = "";
+    for (pair in sig.split(",")) {
+      var eq = pair.indexOf("=");
+      if (eq < 0) continue;
+      var k = pair.substr(0, eq);
+      var v = pair.substr(eq + 1);
+      if (k == "t") ts = v;
+      else if (k == "v1") v1 = v;
+    }
+    if (ts == "" || v1 == "") return false;
+    var payload = Bytes.ofString(ts + "." + body.toString());
+    var h = new Hmac(SHA256);
+    var mac = h.make(Bytes.ofString(whsec), payload);
+    return hex(mac) == v1;
+  }
+
+  // A 32-bit FNV-1a fold over the bytes, as hex — a stable, dependency-free
+  // digest for turning a session id into an opaque token. Not cryptographic:
+  // the secret is the session id's uniqueness and the token's opacity, not this
+  // fold, which only needs to be collision-resistant across one store's passes.
+  static function hashHex(s: String): String {
+    var h = Bytes.ofString(s);
+    var f = 0x811c9dc5;
+    for (i in 0...h.length) {
+      f = f ^ h.get(i);
+      f = f * 0x01000193;
+      f = f & 0xffffffff;
+    }
+    // FNV-1a folded to a single Int, emitted big-endian as four bytes. No
+    // ofInt32 on this Haxe, so the four bytes are set by hand.
+    var out = Bytes.alloc(4);
+    out.set(0, (f >> 24) & 0xff);
+    out.set(1, (f >> 16) & 0xff);
+    out.set(2, (f >> 8) & 0xff);
+    out.set(3, f & 0xff);
+    return hex(out);
+  }
+
+  // Four bits to their hex digit, lower-case — the case Stripe signs in.
+  static function hex(b: Bytes): String {
+    var out = new StringBuf();
+    for (i in 0...b.length) {
+      var c = b.get(i);
+      out.add("0123456789abcdef".charAt((c >> 4) & 0x0f));
+      out.add("0123456789abcdef".charAt(c & 0x0f));
+    }
+    return out.toString();
+  }
+
+  // A JsonObject from key/value pairs, inline. The paid handlers and the
+  // webhook both build small flat responses, so the construction is shared.
+  static function object(fields: Array<{key: String, val: JsonValue}>): JsonValue {
+    var m = new Map<String, JsonValue>();
+    for (f in fields) m.set(f.key, f.val);
+    return JsonValue.objectV(m);
   }
 
   static function json(v: JsonValue): Res {

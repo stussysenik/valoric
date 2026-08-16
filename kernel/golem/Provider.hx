@@ -75,4 +75,16 @@ class Reg {
   public static function env(k: ProviderKind): String {
     return name(k).toUpperCase() + "_API_KEY";
   }
+
+  // Pick the first provider whose key is present in the environment, walking
+  // `order`. `read` is a map of env-name -> value; a missing/empty value means
+  // the key is unset. Returns null when no provider has a key — the caller
+  // renders the PNone refusal naming every variable in `order`.
+  public static function pick(read: Map<String, String>): Null<Provider> {
+    for (k in order()) {
+      var v = read.get(env(k));
+      if (v != null && v != "") return of(k);
+    }
+    return null;
+  }
 }

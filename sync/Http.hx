@@ -16,6 +16,7 @@ import haxe.io.Input;
 // requests would be a second HTTP that drifts from this one.
 
 enum Route {
+  Home;
   Offer;
   Send;
   Pull(c: String);
@@ -25,7 +26,14 @@ enum Route {
   Golem(pre: Bool);
   Seed;
   Checkout;
+  Webhook;
   Fork;
+  Edit(c: String);
+  Lang(c: String);
+  Gen;
+  Sites;
+  Delete(c: String);
+  Publish;
 }
 
 class Fail {
@@ -105,6 +113,7 @@ class Http {
     "POST /v0/golem",
     "POST /v0/seed",
     "POST /v0/checkout",
+    "POST /v0/webhook",
     "POST /v0/fork",
   ];
 
@@ -134,8 +143,16 @@ class Http {
       case ["GET", "/v0/boundary"]: Boundary;
       case ["POST", "/v0/seed"]: Seed;
       case ["POST", "/v0/checkout"]: Checkout;
+      case ["POST", "/v0/webhook"]: Webhook;
       case ["POST", "/v0/fork"]: Fork;
-      case ["GET", _]: seg(path, "/v0/pull/", Pull) ?? seg(path, "/c/", Page);
+      case ["POST", "/v0/generate"]: Gen;
+      case ["GET", "/v0/sites"]: Sites;
+      case ["POST", "/v0/publish"]: Publish;
+      case ["DELETE", _]: seg(path, "/c/", Delete);
+      case ["GET", "/"]: Home;
+      case ["POST", _]: seg(path, "/c/", Lang);
+      case ["GET", _]: seg(path, "/v0/pull/", Pull) ?? seg(path, "/c/", Page)
+        ?? seg(path, "/edit/", Edit);
       default: null;
     };
   }
@@ -162,13 +179,18 @@ class Http {
 
   // The request a client sends, framed in fixed header order so the bytes are
   // a function of (method, target, host, body). Content-Length is written only
-  // with a body, which is what makes a GET's frame identical every time.
-  public static function ask(method: String, target: String, host: String, body: Null<Bytes>): Bytes {
+  // with a body, which is what makes a GET's frame identical every time. Extra
+  // headers (the Authorization bearer token the paid tier gates on) are written
+  // verbatim and in order after Content-Length, so a framed request is still a
+  // function of its inputs.
+  public static function ask(method: String, target: String, host: String, body: Null<Bytes>,
+                             ?heads: Array<String>): Bytes {
     var b = new StringBuf();
     b.add('$method $target HTTP/1.1\r\n');
     b.add('Host: $host\r\n');
     b.add("Connection: close\r\n");
     if (body != null) b.add('Content-Length: ${body.length}\r\n');
+    if (heads != null) for (h in heads) b.add('$h\r\n');
     b.add("\r\n");
     var headB = Bytes.ofString(b.toString());
     if (body == null) return headB;

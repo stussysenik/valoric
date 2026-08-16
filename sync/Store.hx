@@ -87,6 +87,25 @@ class Store {
     return root + "/" + c + "/ledger";
   }
 
+  // Per-creation text overrides (lang pack), keyed by node id. A customer edits
+  // these instead of the IR: the page folds them through Eval.fold(rt, lang.txt),
+  // so the served page shows the edited text without the emitter changing. A
+  // missing file means no overrides — the document's own text shows.
+  public static function langPath(root: String, c: String): String {
+    return root + "/" + c + "/lang.json";
+  }
+
+  public static function loadLang(root: String, c: String): Null<String> {
+    var p = langPath(root, c);
+    return sys.FileSystem.exists(p) ? sys.io.File.getContent(p) : null;
+  }
+
+  public static function saveLang(root: String, c: String, json: String): Void {
+    var dir = root + "/" + c;
+    if (!sys.FileSystem.exists(dir)) sys.FileSystem.createDirectory(dir);
+    sys.io.File.saveContent(langPath(root, c), json);
+  }
+
   // The index: every creation the root holds, ascending by id. Derived at read
   // time from the stored ledgers — a manifest file would be a second source of
   // truth for which projects exist, and it would drift from the ledgers that
@@ -178,6 +197,66 @@ class Store {
     if (ack.refused.length > 0) throw 'fork: append refused ${Wire.ser(ack)}';
     Ledger.saveHead(dir(root, b.c) + "/HEAD", b.c);
     return b.c;
+  }
+
+  // A creation's human-readable name: the name.json file in the creation dir,
+  // or "" if unset. A name is not a secret — it labels the site in the manage
+  // list. The file is written by the client after generation; until then a
+  // creation lists with the empty string.
+  public static function name(root: String, c: String): String {
+    var p = root + "/" + c + "/name.json";
+    if (!sys.FileSystem.exists(p)) return "";
+    var s = sys.io.File.getContent(p);
+    var o = try haxe.Json.parse(s) catch (e) "";
+    var n = Reflect.field(o, "name");
+    return n == null ? "" : Std.string(n);
+  }
+
+  // Write the name.json file for a creation. A missing creation is refused.
+  public static function saveName(root: String, c: String, name: String): Void {
+    if (!sys.FileSystem.exists(dir(root, c))) throw 'saveName: creation $c not stored';
+    var d = root + "/" + c;
+    sys.io.File.saveContent(d + "/name.json", haxe.Json.stringify({name: name}));
+  }
+
+  // The hosts this creation is published to: reads links.json in the creation
+  // dir, returns the array of hosts. A missing file returns [].
+  public static function links(root: String, c: String): Array<String> {
+    var p = root + "/" + c + "/links.json";
+    if (!sys.FileSystem.exists(p)) return [];
+    var s = sys.io.File.getContent(p);
+    var o = try haxe.Json.parse(s) catch (e) return [];
+    var a = Reflect.field(o, "hosts");
+    if (a == null) return [];
+    return try cast a catch (e) [];
+  }
+
+  // Publish: map a bare host to a creation by writing links.json. One host maps
+  // to one creation; a second publish of the same host overwrites (the operator
+  // is renaming, not multihoming). A missing creation is refused.
+  public static function link(root: String, host: String, c: String): Void {
+    if (!sys.FileSystem.exists(dir(root, c))) throw 'link: creation $c not stored';
+    var hosts = [host];
+    for (h in links(root, c)) if (h != host) hosts.push(h);
+    var d = root + "/" + c;
+    sys.io.File.saveContent(d + "/links.json", haxe.Json.stringify({hosts: hosts}));
+  }
+
+  // Erase a creation: remove the entire <root>/<c> directory tree. A missing
+  // creation is a no-op (idempotent delete).
+  public static function erase(root: String, c: String): Void {
+    var d = root + "/" + c;
+    if (!sys.FileSystem.exists(d)) return;
+    var walk = null;
+    walk = function(p: String) {
+      for (e in sys.FileSystem.readDirectory(p)) {
+        var f = p + "/" + e;
+        if (sys.FileSystem.isDirectory(f)) walk(f);
+        else sys.FileSystem.deleteFile(f);
+      }
+      sys.FileSystem.deleteDirectory(p);
+    };
+    walk(d);
   }
 
   public static function setHead(root: String, c: String, h: String): Void {

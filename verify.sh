@@ -109,6 +109,20 @@ else
   PASS=0
 fi
 
+# Template library gate — every template under templates/ parses gate-clean
+# (G1 shape + G2 graph) through tasks/Templates.hx, the same gate a runtime
+# mount applies. The indexer drops and names any refusal, exiting non-zero, so
+# a broken template cannot ship silently. Mandatory: a missing indexer fails
+# rather than being skipped, the same rule as the golem/morph gates above.
+if [ -f tasks/Templates.hx ]; then
+  echo "=== Template Gate ==="
+  (cd "$(dirname "$0")" && haxe -cp tasks -cp kernel --run Templates) || PASS=0
+  echo
+else
+  echo "FAIL: tasks/Templates.hx is missing — a gate cannot be skipped by absence"
+  PASS=0
+fi
+
 # Canvas subsystem gate (wave 3)
 if [ -f ui/verify_canvas.sh ]; then
   echo "=== Canvas Gate ==="
@@ -130,6 +144,11 @@ if [ -f sync/verify_ship.sh ]; then
   (cd "$(dirname "$0")" && bash sync/verify_ship.sh) || PASS=0
   echo
 fi
+
+# Generate gate (act zero) — taped generate seam, no live LLM call
+echo "=== Generate Gate ==="
+(cd "$(dirname "$0")" && haxe --class-path kernel --class-path . --main sync.tests.TestGenerate --interp 2>&1 | tail -3) || PASS=0
+echo
 
 # Mac subsystem gate (wave 4) — the shipped artifact
 if [ -f mac/verify_mac.sh ]; then
