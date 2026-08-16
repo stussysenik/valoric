@@ -978,6 +978,19 @@ class Shell {
     return Eval.pulse(r, [{cell: id, val: VInt(cur + ms)}]);
   }
 
+  // Scrub: write the clock cell to an absolute time through the same pulse
+  // seam `advance` uses, so a scrub is an ordinary delta — coalesced by the
+  // same ledger rules, recorded in the same history, undoable the same way.
+  // The ruler maps its width to [0, Project.span], so a drag to the quarter
+  // point of a 0->2000 animation lands the clock at ~500. A document naming no
+  // clock has nothing to scrub, which is the only reason the ruler is inert.
+  public static function scrubTo(r: Rt, t: Int): Null<Stepped> {
+    var id = r.app.clock;
+    if (id == null) return null;
+    if (t < 0) t = 0;
+    return Eval.pulse(r, [{cell: id, val: VInt(t)}]);
+  }
+
   // The daemon relays; the page holds no key. A served byte cannot carry a
   // secret, and the answer is still the provider's own, so `Golem.answer`
   // stays the single parser on both sides of the relay.
@@ -2859,10 +2872,37 @@ class Shell {
     tl.style.height = st.tl + "px";
 
     var ru = el("div", "tl-ruler");
+    ru.setAttribute("tabindex", "0");
+    ru.setAttribute("aria-label", "Timeline");
     for (t in ruler(rt)) {
       var k = el("span", "tl-tick");
       k.textContent = t;
       ru.appendChild(k);
+    }
+    var span = Project.span(rt);
+    var clockId: String = rt.app.clock;
+    if (clockId != null) {
+      var set = function(t: Int) {
+        if (t < 0) t = 0;
+        if (t > span) t = span;
+        switch (scrubTo(rt, t)) {
+          case null:
+          case SOk(next): into(next, "scrub");
+          case SRefusal(rf): say(rf);
+          case SCheckout(_): rt;
+        }
+      };
+      var cur = function() return switch (Eval.cellVal(rt, clockId)) {
+        case VInt(n): n; case _: 0;
+      };
+      var pos = function(e: js.html.PointerEvent) {
+        var w = ru.clientWidth;
+        if (w <= 0) return 0;
+        var x = e.offsetX;
+        if (x < 0) x = 0; else if (x > w) x = w;
+        return Std.int(x / w * span);
+      };
+      drag(ru, set, cur, pos);
     }
     tl.appendChild(ru);
 
@@ -3598,16 +3638,16 @@ class Shell {
     tap("inc");
     tap("inc");
     // The rail is the one region a page switch may not touch: same node, same
-    // four controls, while everything above it is rebuilt.
+    // controls (one per page + Publish), while everything above it is rebuilt.
     var railNode = Browser.document.querySelector(".rail");
     var swap = railNode != null;
-    for (m in [PLogic, PMotion, PDesign]) {
+    for (m in [PLogic, PMotion, PDesign, PDocument, PChat]) {
       var above = workspace.innerHTML;
       run(pageName(m));
       swap = swap
         && dbg("sw.sel", st.sel != null && (st.sel : String) == "inc")
         && dbg("sw.node", Browser.document.querySelector(".rail") == railNode)
-        && dbg("sw.ctl" + railNode.querySelectorAll(".ctl").length, railNode.querySelectorAll(".ctl").length == 4)
+        && dbg("sw.ctl" + railNode.querySelectorAll(".ctl").length, railNode.querySelectorAll(".ctl").length == 6)
         && dbg("sw.html", workspace.innerHTML != above);
     }
     // Right-click collapses the rail to its icons. Both heights are measured
@@ -3624,7 +3664,7 @@ class Shell {
       && dbg("dn.short" + short + "/" + Tok.rail("icon-only"), short == Tok.rail("icon-only"))
       && dbg("dn.hidden", hidden) && dbg("dn.gone", !gone) && dbg("dn.word", word(railNode))
       && dbg("dn.back", Math.round(Cam.box(railNode).height) == tall)
-      && dbg("dn.svg" + railNode.querySelectorAll(".ico svg").length, railNode.querySelectorAll(".ico svg").length == 4);
+      && dbg("dn.svg" + railNode.querySelectorAll(".ico svg").length, railNode.querySelectorAll(".ico svg").length == 6);
 
     // Panel visibility belongs to the page. Closing Layers on Design must not
     // reach Logic, must still be closed on the way back, and must cross
