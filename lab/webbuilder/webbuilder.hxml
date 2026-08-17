@@ -1,0 +1,5 @@
+--class-path lab/webbuilder
+--main Main
+--js bin/webbuilder.js
+-D dev
+-D no-debug
