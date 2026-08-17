@@ -4,6 +4,7 @@ import kernel.canonical.JsonValue;
 import kernel.ir.Ir;
 import kernel.ir.Parse;
 import kernel.ir.Ser;
+import ui.File.Loaded;
 
 #if js
 import js.Browser;
@@ -81,26 +82,78 @@ class Main {
       bytes = load();
     }
 
-    switch open(bytes) {
-      case PApp(app):
-        #if slowrender
-        // Gate instrumentation: a build that deliberately blows the 100ms
-        // law, so the gate can be shown to reject one instead of only ever
-        // having accepted one.
-        while (Browser.window.performance.now() - t0 < 150) {}
-        #end
-        keep();
-        Shell.mount(app, name, t0);
-      case PRefusal(r):
-        // refusal surface: inline, plain language, never the word "error"
+    // Recovery: an autosave from a previous session that did not close cleanly
+    // offers a shadow copy. The user chooses — recover the draft, or discard it
+    // and open the committed document as usual. The prompt is only offered when
+    // an autosave exists; a clean session boots straight through.
+    var recovered = tryRecover(t0);
+    if (!recovered) {
+      switch open(bytes) {
+        case PApp(app):
+          #if slowrender
+          // Gate instrumentation: a build that deliberately blows the 100ms
+          // law, so the gate can be shown to reject one instead of only ever
+          // having accepted one.
+          while (Browser.window.performance.now() - t0 < 150) {}
+          #end
+          keep();
+          Shell.mount(app, name, t0);
+        case PRefusal(r):
+          // refusal surface: inline, plain language, never the word "error"
+          var box = Browser.document.getElementById("wb");
+          box.innerHTML = "";
+          var p = Browser.document.createElement("p");
+          p.className = "refuse";
+          p.textContent = "This document was refused before it could be drawn — " + r.render();
+          box.appendChild(p);
+      }
+    }
+    #end
+  }
+
+  // Check localStorage for an autosave shadow copy. If one exists, prompt the
+  // user to recover it. Returns true if a recovery was performed (whether the
+  // user accepted or the autosave parsed); false when there was no autosave.
+  static function tryRecover(t0: Float): Bool {
+    var bytes = try Browser.window.localStorage.getItem("vlr.autosave:untitled") catch (_) null;
+    if (bytes == null) return false;
+    var accept = try js.Syntax.code("confirm('A previously unsaved document was recovered. Open it?')") catch (_) false;
+    if (!accept) {
+      // Discard the shadow copy; the committed document opens as usual.
+      try Browser.window.localStorage.removeItem("vlr.autosave:untitled") catch (_) {}
+      try Browser.window.localStorage.removeItem("vlr.autosave:path") catch (_) {}
+      return false;
+    }
+    switch File.load(bytes) {
+      case LDoc(next, nextHist, meta):
+        Shell.rt = next;
+        Shell.hist = nextHist;
+        Shell.name = meta.name;
+        Shell.created = meta.created;
+        Shell.dirty = true;
+        FilePerform.boundPath = "";
+        FilePerform.fromAutosave = true;
+        var root = Browser.document.getElementById("wb");
+        root.innerHTML = "";
+        Shell.workspace = Browser.document.createDivElement();
+        root.appendChild(Shell.workspace);
+        root.appendChild(Shell.rail());
+        Shell.buildPage();
+        Shell.loop();
+        return true;
+      case LRefusal(r):
+        // Corrupt autosave: surface the refusal, discard the shadow, open the
+        // committed document as usual.
+        try Browser.window.localStorage.removeItem("vlr.autosave:untitled") catch (_) {}
+        try Browser.window.localStorage.removeItem("vlr.autosave:path") catch (_) {}
         var box = Browser.document.getElementById("wb");
         box.innerHTML = "";
         var p = Browser.document.createElement("p");
         p.className = "refuse";
-        p.textContent = "This document was refused before it could be drawn — " + r.render();
+        p.textContent = "The recovered document was refused — " + r.render();
         box.appendChild(p);
+        return true;
     }
-    #end
   }
 
   // The corpus documents this page may be pointed at by hand. A closed list:

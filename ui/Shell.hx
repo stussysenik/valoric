@@ -88,6 +88,7 @@ typedef Cmd = { id: String, name: String };
 @:structInit class St {
   public var page: PageKind;
   public var sel: Null<NodeId>;
+  public var hovered: Null<NodeId>;
   public var left: Int;
   public var right: Int;
   public var lopen: Array<Bool>; // left panel shown, one entry per page
@@ -146,7 +147,7 @@ class Shell {
 
   public static function start(): St {
     return {
-      page: PDesign, sel: null,
+      page: PDesign, sel: null, hovered: null,
       left: Tok.dock("default"), right: Tok.dock("default"),
       lopen: [for (p in pages) true], ropen: [for (p in pages) true],
       lhalf: [for (p in pages) false], rhalf: [for (p in pages) false],
@@ -168,7 +169,7 @@ class Shell {
   // are copied too: a returned state is never a view onto the previous one.
   static function dup(s: St): St {
     return {
-      page: s.page, sel: s.sel, left: s.left, right: s.right,
+      page: s.page, sel: s.sel, hovered: s.hovered, left: s.left, right: s.right,
       lopen: s.lopen.copy(), ropen: s.ropen.copy(),
       lhalf: s.lhalf.copy(), rhalf: s.rhalf.copy(),
       frame: s.frame, render: s.render, words: s.words, peek: s.peek, playing: s.playing,
@@ -778,6 +779,13 @@ class Shell {
     // other act is reached. It renders and navigates and writes no op.
     out.push({name: "History", key: "", menu: "View"});
     out.push({name: "Publish", key: "", menu: "File"});
+    // File I/O: Save writes the bound path, Save As rebinds it, Open loads a
+    // .valoric file. Chords: ⌘S, ⌘⇧S, ⌘O. The three are the platform's file
+    // verbs, declared here once so the menu, the palette and the chord dispatch
+    // read one list.
+    out.push({name: "Save", key: "s", menu: "File"});
+    out.push({name: "Save As", key: "⌘⇧s", menu: "File"});
+    out.push({name: "Open", key: "o", menu: "File"});
     // One entry per registered stack, off the same read the picker makes, so
     // the menu item, the option and the command are three renderings of one
     // list rather than three lists that can disagree.
@@ -1095,10 +1103,21 @@ class Shell {
   // gestures and whenever the point names no receiving stack — the same
   // refusal the release makes, shown while there is still time to move.
   static var landBar: Null<ui.Project.Hit> = null;
-  static var rt: Rt;
-  static var hist: Hist;
-  static var name: String;
-  static var back: Backend;
+   public static var rt: Rt;
+   public static var hist: Hist;
+   public static var name: String;
+   static var back: Backend;
+   // Document-dirty flag: true when the document has unsaved changes. Distinct
+   // from contentDirty/overlayDirty, which are render-frame flags. Set by into()
+   // on every document step; cleared by save/load/revert. Drives the title-bar
+   // dot, the beforeunload guard and the open-over-unsaved confirm.
+   public static var dirty = false;
+   // The path the document is bound to, or "" when it has never been saved. Save
+   // writes to this path; Save As rebinds it.
+   static var filePath: String = "";
+   // The document's created timestamp (ms), set by mount/load, preserved across
+   // save so a file keeps its original birth date.
+   public static var created: Float = 0;
   static var hits: Array<Hit> = [];
   static var ghits: Array<Hit> = [];
   static var contentDirty = true;
@@ -1111,8 +1130,8 @@ class Shell {
   #end
   static var cachedFrame: Frame = null;
   
-  static var root: Element;
-  static var workspace: Element;
+   static var root: Element;
+   public static var workspace: Element;
   static var body: Element;
   static var center: Element;
   static var stage: Element;
@@ -1186,6 +1205,10 @@ class Shell {
     hist = ui.Hist.Doc.start(rt);
     hasClock = rt.app.clock != null;
     name = appName;
+    created = started;
+    dirty = false;
+    FilePerform.boundPath = "";
+    FilePerform.fromAutosave = false;
     t0 = started;
     st = start();
     // `first` is armed at declaration and consumed by the first paint: the
@@ -1237,6 +1260,21 @@ class Shell {
         if (e.key == " ") spaceHeld = false;
       });
       Browser.window.addEventListener("pointerdown", away);
+      // The beforeunload guard: a document with unsaved changes prompts the
+      // browser's native leave-site dialog. It is the last line of defence — the
+      // in-app confirm covers Open; this covers navigation and tab close.
+      Browser.window.addEventListener("beforeunload", function(e: js.html.Event) {
+        if (dirty) {
+          e.preventDefault();
+          untyped e.returnValue = "";
+        }
+      });
+      // Autosave every 30s while the document is dirty. The timer is the only
+      // recurring side effect the shell owns; it writes a shadow copy the
+      // recovery path reads on the next boot.
+      Browser.window.setInterval(function() {
+        if (dirty) FilePerform.autosave();
+      }, 30000);
       loop();
       // The self-test drives dozens of gestures through the surface, so it runs
       // behind the first frame: `loop` registered its callback above and fires
@@ -1377,6 +1415,9 @@ class Shell {
       case "palette": openPal();
       case "history": Dev.toggle(Browser.document.querySelector(".top"), hist);
       case "publish": toggle();
+      case "save": FilePerform.save();
+      case "saveAs": FilePerform.saveAs();
+      case "open": FilePerform.open();
       case "stack.html" | "stack.react" | "stack.next" | "stack.svelte" | "stack.vue" | "stack.lit" | "stack.wordpress":
         st = stk(st, id.substr(6)); syncStack();
       case "panel.inspector" | "panel.layers" | "panel.palette":
@@ -1418,7 +1459,7 @@ class Shell {
     return b;
   }
 
-  static function rail(): Element {
+   public static function rail(): Element {
     var r = el("footer", "rail");
     var seg = el("nav", "seg");
     seg.setAttribute("aria-label", pageName(PDesign));
@@ -1781,7 +1822,21 @@ class Shell {
         fill();
         return;
       }
-      if (dragNode == null) return;
+      if (dragNode == null) {
+        var at = to(e);
+        var hitNode: Null<NodeId> = null;
+        for (h in p.list()) {
+          if (at.x >= h.x && at.x <= h.x + h.w && at.y >= h.y && at.y <= h.y + h.h) {
+            hitNode = h.id;
+            break;
+          }
+        }
+        if (hitNode != st.hovered) {
+          st.hovered = hitNode;
+          overlayDirty = true;
+        }
+        return;
+      }
       var at = to(e);
       var u = Tok.unit();
       if (Edit.moved(dragNode.sx, dragNode.sy, at.x, at.y, u)) dragNode.moved = true;
@@ -2088,7 +2143,7 @@ class Shell {
     return (cx - r.left) < w || (cy - r.top) < w;
   }
 
-  static function buildPage(): Void {
+   public static function buildPage(): Void {
     builds++;
     // A popover is anchored to the toolbar, so the toolbar's rebuild takes it
     // with it — closed here, never left standing as a node off the page.
@@ -2106,7 +2161,7 @@ class Shell {
     var t = el("header", "top " + key);
 
     var brand = el("div", "appname");
-    brand.textContent = name;
+    brand.textContent = (dirty ? "● " : "") + name;
     t.appendChild(brand);
 
     // One walk of the declaration, in its order. The page's toolbar is what
@@ -2735,6 +2790,7 @@ class Shell {
       // never takes the proposal it is landing.
       if (st.bid.match(BHold(_))) st = bade(st, BNone);
       contentDirty = true;
+      dirty = true;
       // A refusal named a step that did not land; one that did takes the
       // sentence with it. Only the sentence — a wait or a proposal standing
       // in the same region is a value, not a refusal, and is left alone.
@@ -2816,11 +2872,11 @@ class Shell {
   // sentence the person reads, and the corpus, where it is the record of a
   // place the grammar pinched. It takes the refusal rather than its rendering
   // so the record keeps the path the sentence only says.
-  static function say(r: Refusal): Void {
-    Log.emit(Reject, r.path, r.render());
-    var bar = Browser.document.getElementById("note");
-    if (bar != null) { bar.className = ""; bar.textContent = r.render(); }
-  }
+   public static function say(r: Refusal): Void {
+     Log.emit(Reject, r.path, r.render());
+     var bar = Browser.document.getElementById("note");
+     if (bar != null) { bar.className = ""; bar.textContent = r.render(); }
+   }
 
   static function gripV(dock: Element, mirror: Bool, side: String): Element {
     // The separator carries the side it divides, so it can be taken to the
@@ -2961,7 +3017,6 @@ class Shell {
   static function tree(): Void {
     if (layers == null) return;
     layers.innerHTML = "";
-    layers.appendChild(creationTree());
     var flat: Array<{n: Node, d: Int}> = [];
     depth(rt.app.root, 0, flat);
     for (r in flat) {
@@ -3159,7 +3214,6 @@ class Shell {
   static function renderDocTree(): Void {
     if (docTree == null) return;
     docTree.innerHTML = "";
-    docTree.appendChild(creationTree());
     var flat: Array<{n: Node, d: Int}> = [];
     depth(rt.app.root, 0, flat);
     for (r in flat) {
@@ -3450,9 +3504,9 @@ class Shell {
     if (cnt != null) cnt.textContent = Std.string(Project.order(rt.app).length);
   }
 
-  static function loop(): Void {
-    Browser.window.requestAnimationFrame(function(_) {
-      paint();
+   public static function loop(): Void {
+     Browser.window.requestAnimationFrame(function(_) {
+       paint();
       if (st.playing && st.page == PMotion && hasClock) {
         var f = span(pulse0, Browser.window.performance.now());
         pulse0 = f.mark;
@@ -3513,7 +3567,7 @@ class Shell {
             var ghost = (dragNode != null && dragNode.moved && dragNode.move)
               ? dragNode : null;
             var over = Project.overlay(rt, hits, st.sel, ghost,
-              ghost == null ? null : landBar, w, h, back.measure);
+              ghost == null ? null : landBar, w, h, back.measure, st.hovered);
             // Live creation preview: while a draw tool is held the part does not
             // yet exist, so the scene has nothing to highlight — draw the
             // in-flight rect itself, snapped to the same lattice the release
@@ -3550,7 +3604,6 @@ class Shell {
               }
               flashCount--;
               if (flashCount == 0) flashId = null;
-              overlayDirty = true;
             }
             // Guides are drawn into the scene, so the camera carries them the
             // way it carries the work: a guide at scene 64 stands at 64
@@ -3617,6 +3670,11 @@ class Shell {
     // ledger, so an indexed document cannot be a read-only preview.
     var creation = Browser.document.querySelector('[data-creation="tape/003"]');
     if (creation == null) creation = Browser.document.querySelector("[data-creation]");
+    if (creation == null) {
+      var ct = creationTree();
+      creation = ct.querySelector('[data-creation="tape/003"]');
+      if (creation == null) creation = ct.querySelector("[data-creation]");
+    }
     var creationOk = creation != null;
     if (creationOk) {
       var before = Ser.serializeApp(rt.app);
