@@ -228,6 +228,25 @@
   .creation-row:hover { background: var(--semantic-surface-desk); }
   .creation-row:active { background: var(--semantic-hairline); }
   .creation-row:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+  .template-row {
+    width: 100%;
+    height: var(--wb-row);
+    display: flex;
+    align-items: center;
+    gap: var(--space-within-group);
+    padding: 0 var(--space-within-group);
+    font: var(--type-_1);
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--semantic-text-primary);
+    cursor: default;
+  }
+  .template-row:hover { background: var(--semantic-surface-desk); }
+  .template-row:active { background: var(--semantic-hairline); }
+  .template-row:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
   .node[aria-current="true"] {
     background: var(--semantic-grammar-soft);
     color: var(--semantic-grammar);

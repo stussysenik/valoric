@@ -1,5 +1,5 @@
 package tasks;
-import sync.Store;
+import svc.Store;
 class ListStore {
   static function main() {
     var ps = Store.list("./store");

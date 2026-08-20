@@ -1,0 +1,28 @@
+# deploy/infra/fly.toml — Fly.io free tier.
+# The public-hosting user gate is crossed (2026-08-19); Fly terminates TLS at
+# the edge and forwards plain HTTP to valoricd on 4640.
+
+app = "valoric"
+primary_region = "iad"
+
+[build]
+  dockerfile = "deploy/infra/Dockerfile"
+
+[env]
+  VALORIC_ORIGIN = "valoric.fly.dev"
+
+[http_service]
+  internal_port = 4640
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256
+
+[mounts]
+  source = "valoric_store"
+  destination = "/home/valoric/store"

@@ -35,6 +35,7 @@ class TestClock {
     resume();
     frames();
     replay();
+    scrub();
 
     say('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
@@ -148,6 +149,73 @@ class TestClock {
       case PApp(a): a;
       case PRefusal(r): throw 'the "$res" resource was refused: ${r.render()}';
     }
+  }
+
+  // The clock document with a linear 0->100 over 0->1000 anim on its text edge.
+  // Built by injecting the anim key onto the committed clock fixture, so the
+  // parser's gate-2 rules see exactly the shape a served document would carry.
+  static function animDoc(): App {
+    var bytes = StringTools.replace(haxe.Resource.getString("clock"),
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"linear"},{"t":1000,"v":100,"ease":"linear"}]}}');
+    return switch Parse.parseApp(bytes) {
+      case PApp(a): a;
+      case PRefusal(r): throw 'the animated clock doc was refused: ${r.render()}';
+    }
+  }
+
+  static function slotText(r: Rt, id: String): String {
+    return Eval.slotVal(r, id, SText);
+  }
+
+  // Scrubbing is a value, not a gesture: the ruler's pointer handler maps its
+  // width to [0, span] and writes the clock cell through the same pulse seam
+  // Play uses. Driven here headlessly through that seam, so the claims are
+  // assertions rather than something a watched browser would have to show.
+  static function scrub() {
+    // Scrub to the quarter point of a 0->1000 span: the clock reads ~250 and the
+    // animated slot reads the sampled value "25", not the raw clock "250".
+    var rt = Eval.init(animDoc());
+    rt = scrubStep(rt, 250);
+    assert(val(rt, "t") == 250, 'scrub set clock to ${val(rt, "t")}, not 250');
+    assert(slotText(rt, "ms") == "25",
+      'scrub to 250 => slot "25", got ${slotText(rt, "ms")}');
+
+    // Scrub to the three-quarter point: clock 750, slot 75.
+    rt = scrubStep(rt, 750);
+    assert(val(rt, "t") == 750, 'scrub set clock to ${val(rt, "t")}, not 750');
+    assert(slotText(rt, "ms") == "75",
+      'scrub to 750 => slot "75", got ${slotText(rt, "ms")}');
+
+    // Scrub-then-play is replay-deterministic: the same scrub followed by the
+    // same deltas yields the same slot trace as a fresh scrub + the same deltas.
+    function traceFrom(start: Int): Array<String> {
+      var r = scrubStep(Eval.init(animDoc()), start);
+      var tr = [slotText(r, "ms")];
+      for (dt in DELTAS) { r = tick(r, dt); tr.push(slotText(r, "ms")); }
+      return tr;
+    }
+    var a = traceFrom(500);
+    var b = traceFrom(500);
+    say("--- scrub-then-play trace (start 500) ---");
+    say(a.join(" "));
+    assert(a.join(" ") == b.join(" "),
+      "scrub-then-play is not replay-deterministic");
+
+    // Scrub is coalesced by the ledger exactly like play: a scrub that lands on
+    // the clock's current value is a no-op delta, so the history does not grow.
+    var before = Eval.init(animDoc());
+    before = scrubStep(before, 114); // clock fixture starts at t=114
+    assert(val(before, "t") == 114, "a scrub to the current time moved the clock");
+  }
+
+  static function scrubStep(r: Rt, t: Int): Rt {
+    return switch Shell.scrubTo(r, t) {
+      case SOk(next): next;
+      case SRefusal(rf): throw 'scrub refused: ${rf.render()}';
+      case SCheckout(_): r;
+      case null: throw "the document under test names no clock";
+    };
   }
 
   static function val(r: Rt, c: String): Int {

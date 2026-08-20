@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My sites — Valoric</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="w">
+  <header>
+    <h1>My sites</h1>
+    <p class="sub">Your generated pages. Click to visit, or edit text.</p>
+  </header>
+
+  <div id="sites" class="sites">
+    <p class="loading">Loading…</p>
+  </div>
+
+  <footer>
+    <a href="/">← Generate another</a>
+  </footer>
+</div>
+
+<script>
+(function() {
+  var container = document.getElementById('sites');
+  fetch('/api/sites')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data.sites || data.sites.length === 0) {
+        container.innerHTML = '<p class="empty">No sites yet. <a href="/">Generate one</a>.</p>';
+        return;
+      }
+      container.innerHTML = '';
+      data.sites.forEach(function(s) {
+        var a = document.createElement('a');
+        a.className = 'site-card';
+        a.href = '/c/' + s.c;
+        a.innerHTML = '<strong>' + esc(s.name) + '</strong>' +
+          '<span>' + s.n + ' version' + (s.n > 1 ? 's' : '') + '</span>' +
+          '<small>/c/' + s.c.substr(0, 8) + '…</small>';
+        container.appendChild(a);
+      });
+    })
+    .catch(function() {
+      container.innerHTML = '<p class="empty">Failed to load sites.</p>';
+    });
+
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+})();
+</script>
+
+<style>
+.sites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.site-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-16);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.15s;
+}
+
+.site-card:hover {
+  border-color: var(--accent);
+}
+
+.site-card strong {
+  font: var(--type-heading);
+  font-weight: 500;
+}
+
+.site-card span {
+  font: var(--type-caption);
+  color: var(--text-faint);
+}
+
+.site-card small {
+  font: var(--type-caption);
+  color: var(--text-faint);
+  font-family: ui-monospace, "SF Mono", monospace;
+}
+
+.empty {
+  color: var(--text-dim);
+  text-align: center;
+  padding: var(--sp-32);
+}
+
+.empty a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.loading {
+  color: var(--text-faint);
+  text-align: center;
+  padding: var(--sp-32);
+}
+</style>
+</body>
+</html>

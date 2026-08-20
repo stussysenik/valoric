@@ -18,11 +18,13 @@ function build() {
   try {
     execSync(
       `haxe -cp tasks --run Creations && ` +
+        `haxe -cp tasks -cp kernel --run Templates && ` +
         `haxe --resource ds/tokens.json@tokens ` +
         `--resource kernel/tests/golden/counter.json@counter ` +
         `--resource kernel/corpus/clock.json@clock ` +
         `--resource kernel/corpus/menu.json@menu ` +
         `--resource bin/creations.json@creations ` +
+        `--resource bin/templates.json@templates ` +
         `--main ui.Main --js bin/canvas.js`,
       { stdio: "inherit", cwd: root }
     );
@@ -50,14 +52,16 @@ function haxeBuild() {
     },
     configureServer(server) {
       const { watcher } = server;
+      // Watch source dirs only. bin/ is build output — watching it creates
+      // an infinite loop: build writes bin/*.json -> watcher fires -> rebuild.
       ["ui", "kernel", "ds", "tasks"].forEach((dir) => watcher.add(`${root}/${dir}`));
-      watcher.add(`${root}/bin/creations.json`);
-      // Rebuild on any .hx / .json / .css touch, then reload. Debounced so a
-      // batch of edits triggers one build, not one per file.
+      // Rebuild on .hx / source-json / .css touch. Skip bin/*.json (generated)
+      // but still pick up embedded resources in ds/, kernel/, kernel/tests/.
       let timer = null;
       watcher.on("change", (p) => {
         if (!ready) return;
         if (!/\.(hx|json|css)$/.test(p)) return;
+        if (p.startsWith(`${root}/bin/`)) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
           if (build()) server.ws.send({ type: "full-reload" });

@@ -1,0 +1,264 @@
+/* Valoric — the face. Achromatic, dense, one action. Face Law applies. */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Color — neutral base + one accent */
+  --bg: #0E0E10;
+  --surface: #17171C;
+  --surface-2: #1F1F26;
+  --border: #2C2C35;
+  --border-strong: #3A3A45;
+  --text: #EDEDF0;
+  --text-dim: #9A9AA6;
+  --text-faint: #63636E;
+  --accent: #5C7CFF;
+  --accent-hover: #7192FF;
+  --accent-pressed: #4665E0;
+  --danger: #FF5C5C;
+
+  /* Type — strict integer px */
+  --type-display: 28px/34px;
+  --type-title: 20px/26px;
+  --type-heading: 15px/20px;
+  --type-body: 13px/18px;
+  --type-label: 12px/16px;
+  --type-caption: 11px/14px;
+
+  /* Spacing — 8-point grid */
+  --sp-2: 2px;
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --sp-48: 48px;
+  --sp-64: 64px;
+
+  /* Radius */
+  --radius-control: 2px;
+  --radius-card: 4px;
+  --radius-panel: 6px;
+  --radius-dialog: 8px;
+  --radius-pill: 999px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font: var(--type-body);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-24);
+}
+
+.w {
+  max-width: 560px;
+  width: 100%;
+}
+
+/* Header */
+header {
+  margin-bottom: var(--sp-48);
+}
+
+h1 {
+  font: var(--type-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--sp-8);
+}
+
+.sub {
+  font: var(--type-body);
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* Form */
+form {
+  margin-bottom: var(--sp-32);
+}
+
+label {
+  display: block;
+  font: var(--type-label);
+  color: var(--text-dim);
+  margin-bottom: var(--sp-8);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--sp-16);
+  font: var(--type-body);
+  color: var(--text);
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.6;
+  font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(92, 124, 255, 0.15);
+}
+
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
+button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: var(--sp-12) var(--sp-24);
+  border-radius: var(--radius-card);
+  font: var(--type-body);
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: var(--sp-16);
+  width: 100%;
+  transition: background 0.15s;
+}
+
+button:hover {
+  background: var(--accent-hover);
+}
+
+button:active {
+  background: var(--accent-pressed);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+/* Error message */
+.m {
+  color: var(--danger);
+  font: var(--type-caption);
+  margin-top: var(--sp-8);
+  display: none;
+}
+
+.m.show {
+  display: block;
+}
+
+/* Examples */
+.examples {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-24);
+}
+
+.examples p {
+  font: var(--type-label);
+  color: var(--text-faint);
+  margin-bottom: var(--sp-8);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.examples a {
+  display: inline-block;
+  color: var(--accent);
+  text-decoration: none;
+  font: var(--type-caption);
+  margin-right: var(--sp-12);
+  padding: var(--sp-4) var(--sp-8);
+  border-radius: var(--radius-control);
+  transition: background 0.15s;
+}
+
+.examples a:hover {
+  background: var(--surface-2);
+}
+
+/* Key section */
+.key-section {
+  margin-top: var(--sp-24);
+}
+
+details {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-16);
+}
+
+summary {
+  font: var(--type-caption);
+  color: var(--text-faint);
+  cursor: pointer;
+  user-select: none;
+}
+
+summary:hover {
+  color: var(--text-dim);
+}
+
+details[open] summary {
+  margin-bottom: var(--sp-8);
+}
+
+details label {
+  margin-top: var(--sp-8);
+}
+
+input[type="password"] {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--sp-8) var(--sp-12);
+  font: var(--type-body);
+  color: var(--text);
+  font-family: inherit;
+}
+
+input[type="password"]:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Footer */
+footer {
+  margin-top: var(--sp-48);
+  padding-top: var(--sp-16);
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+footer a {
+  color: var(--text-faint);
+  text-decoration: none;
+  font: var(--type-caption);
+}
+
+footer a:hover {
+  color: var(--text-dim);
+}
+
+/* Generation loading state */
+body.generating {
+  opacity: 0.7;
+  pointer-events: none;
+}

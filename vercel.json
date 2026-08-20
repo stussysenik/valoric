@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "bash deploy/build.sh",
+  "outputDirectory": "dist",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/index.js" },
+    { "src": "/c/(.*)", "dest": "/api/index.js" },
+    { "src": "/edit/(.*)", "dest": "/api/index.js" }
+  ]
+}

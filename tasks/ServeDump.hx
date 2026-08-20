@@ -1,7 +1,7 @@
 package tasks;
 import kernel.canonical.*;
 import haxe.io.Bytes;
-import sync.Valoricd;
+import svc.Valoricd;
 class ServeDump {
   static function main() {
     var store = "./store";

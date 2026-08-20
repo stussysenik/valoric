@@ -119,10 +119,12 @@ run_test "history"      "ui.tests.TestHist"
 run_test "edit"         "ui.tests.TestEdit"
 run_test "corpus"       "ui.tests.TestLog"
 run_test "camera"       "ui.tests.TestCam"
+run_test "wheel"        "ui.tests.TestWheel"
 run_test "snap"         "ui.tests.TestSnap"
 run_test "clock"        "ui.tests.TestClock"
 run_test "stack"        "ui.tests.TestStack"
 run_test "bid"          "ui.tests.TestBid"
+run_test "interaction"  "ui.tests.TestInteraction"
 
 # The no-stack law: history is the version DAG, so the workbench holds no
 # collection of undo entries and no second copy of the runtime to roll back to.
@@ -326,6 +328,93 @@ if haxe $RES_CLOCK --main ui.tests.TestClock --cpp bin/clock_cpp >/dev/null 2>&1
   fi
 else
   echo "FAIL: ui.tests.TestClock does not build on cpp"
+  PASS=0
+fi
+echo
+
+# anim
+#
+# Keyframes, easing and springs on the clock edge. The kernel half — the
+# additive-only golden byte-identity, the five gate-2 refusals, the sampled-
+# value leg and the spring-overshoot leg — is asserted by kernel/tests/TestAnim,
+# run here with the kernel on the classpath (the canvas gate's cwd is ui/). The
+# easing curves themselves are TestAnimSmoke. The scrub leg is the `scrub` leg
+# of ui.tests.TestClock, run as "clock" above. The three-target replay of an
+# animated document is TestAnimThree, printed without Sys so eval, node and C++
+# can be diffed.
+echo "--- anim: golden byte-identity, refusals, sampled value, spring overshoot ---"
+if haxe -cp kernel --main tests.TestAnim --interp > bin/anim.txt 2>&1; then
+  echo "PASS: anim kernel (goldens, refusals, sampled value, spring overshoot)"
+else
+  echo "FAIL: anim kernel"
+  PASS=0
+fi
+if haxe -cp kernel --main tests.TestAnimSmoke --interp > bin/anim_smoke.txt 2>&1; then
+  echo "PASS: anim easing curves"
+else
+  echo "FAIL: anim easing curves"
+  PASS=0
+fi
+echo
+
+# Falsified: reverting task 5's sampling branch to raw-clock behaviour must fail
+# the sampled-value leg — proving the assertion is load-bearing and the anim is
+# what feeds the slot, not the raw millisecond count. Done in a throwaway copy
+# of the kernel; no residue in the repo.
+echo "--- anim: sampled value is the anim, not the raw clock (falsified) ---"
+TMP=$(mktemp -d)
+cp -R kernel "$TMP/kernel"
+# Revert the sampling branch: the `if` is dead, so a clock edge with an anim now
+# binds the raw cell value and the slot reads "500" at clock 500, not the
+# sampled "50".
+sed -i '' 's|if (e.anim != null) {|if (false) {|' "$TMP/kernel/eval/Eval.hx"
+RED="$PWD/bin/anim_red.txt"
+if ! grep -q 'if (false)' "$TMP/kernel/eval/Eval.hx"; then
+  echo "FAIL: the sampling branch moved — the revert did not apply"
+  PASS=0
+elif (cd "$TMP" && haxe -cp kernel --main tests.TestAnim --interp > "$RED" 2>&1); then
+  echo "FAIL: raw-clock binding passed the anim test"
+  PASS=0
+elif grep -q 'sampled value 50 at clock 500' "$RED"; then
+  echo "PASS: raw-clock revert is rejected, naming the sampled value"
+else
+  echo "FAIL: the revert failed without naming the sampled value"
+  head -5 "$RED"
+  PASS=0
+fi
+rm -rf "$TMP"
+echo
+
+echo "--- anim: three-target replay of an animated document ---"
+if haxe -cp kernel --main tests.TestAnimThree --cpp bin/anim_cpp >/dev/null 2>&1; then
+  ./bin/anim_cpp/TestAnimThree > bin/anim_cpp.txt 2>&1
+  haxe -cp kernel --main tests.TestAnimThree --interp > bin/anim_interp.txt 2>&1
+  if diff -q bin/anim_interp.txt bin/anim_cpp.txt >/dev/null; then
+    echo "PASS: cpp is byte-identical to interp over the animated replay"
+  else
+    echo "FAIL: the animated replay drifts between cpp and interp"
+    diff bin/anim_interp.txt bin/anim_cpp.txt | head -10
+    PASS=0
+  fi
+  if command -v node >/dev/null 2>&1; then
+    if haxe -cp kernel --main tests.TestAnimThree --js bin/anim.js >/dev/null 2>&1; then
+      node bin/anim.js > bin/anim_js.txt 2>&1
+      if diff -q bin/anim_cpp.txt bin/anim_js.txt >/dev/null; then
+        echo "PASS: js is byte-identical to cpp (animated replay)"
+      else
+        echo "FAIL: the animated replay drifts between js and cpp"
+        diff bin/anim_cpp.txt bin/anim_js.txt | head -10
+        PASS=0
+      fi
+    else
+      echo "FAIL: TestAnimThree does not build on js"
+      PASS=0
+    fi
+  else
+    echo "NOT PROVEN: js animated replay — node not available"
+  fi
+else
+  echo "FAIL: TestAnimThree does not build on cpp"
   PASS=0
 fi
 echo
@@ -946,6 +1035,9 @@ echo "NOT PROVEN: frame-exact clock replay — the advance is proven over a reco
 echo "            delta sequence, not against a browser's real rAF cadence."
 echo "NOT PROVEN: pointer selection under a real font stack — hit regions are golden"
 echo "            tested against the stub ruler, not the browser's text metrics."
+echo "NOT PROVEN: animated geometry — this change animates the clock-to-slot value"
+echo "            (text); position, size, rotation and opacity animation on nodes is"
+echo "            not built."
 echo
 
 if [ "$PASS" -eq 1 ]; then

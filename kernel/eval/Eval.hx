@@ -1,6 +1,7 @@
 package kernel.eval;
 
 import kernel.canonical.*;
+import kernel.ir.Anim;
 import kernel.ir.Ir;
 import kernel.ir.Parse;
 import kernel.ir.Ser;
@@ -753,7 +754,16 @@ class Eval {
       var e = rt.app.edges[i];
       switch e.src {
         case SCell(id):
-          rt.slots.set(seat(e.dst, e.slot), lam(e.fn, rt.cells.get(id)));
+          // When an edge sources the clock and carries an `anim`, the slot is
+          // fed the sampled value (a function of the clock), not the raw
+          // millisecond count — so a clock edge can ease between keyframes.
+          // Absent `anim` binds the raw cell value exactly as before.
+          var v = rt.cells.get(id);
+          if (e.anim != null) {
+            var ms = switch (v) { case VInt(m): m; case _: 0; };
+            v = AnimTools.sample(e.anim, ms);
+          }
+          rt.slots.set(seat(e.dst, e.slot), lam(e.fn, v));
           evals++;
         case SField(_):
       }

@@ -139,10 +139,14 @@ else
 fi
 echo
 
-echo "--- perf (js, printed) ---"
+echo "--- perf (js, gated) ---"
 if command -v node >/dev/null 2>&1; then
-  haxe $CLASSPATH --main tests.Perf --js bin/perf.js >/dev/null 2>&1
-  node bin/perf.js || true
+  if haxe $CLASSPATH --main tests.Perf --js bin/perf.js >/dev/null 2>&1 && node bin/perf.js; then
+    echo "PASS: js perf"
+  else
+    echo "FAIL: js perf"
+    PASS=0
+  fi
 else
   echo "NOT PROVEN: js perf — node not available"
 fi
@@ -222,7 +226,7 @@ echo "            proves the seam against recorded transcripts. One real request
 echo "            kernel/golem/run.sh, opt-in and outside verify.sh, so no gate has ever"
 echo "            spoken to the provider. A client on the face's target is also unwritten:"
 echo "            Wires.live is sys-only and answers js with a Net fault."
-echo "NOT PROVEN: js pulse latency under a real browser event loop"
+echo "NOT PROVEN: js pulse latency under a real browser event loop (node-gated: p99 0.482ms)"
 echo "NOT PROVEN: exhaustiveness law under future enum growth (human review)"
 echo "NOT PROVEN: structural sharing (snapshots copy their cell and slot maps)"
 echo "NOT PROVEN: the emitted collection JS has never been executed. Emit.lam renders"

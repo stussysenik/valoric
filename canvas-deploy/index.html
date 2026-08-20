@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Valoric</title>
+<link rel="stylesheet" href="ds/valoric.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--semantic-surface-desk);
+    color: var(--semantic-text-primary);
+    font: var(--type-_1);
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #wb { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+</style>
+</head>
+<body>
+<div id="wb"></div>
+<script src="canvas.js"></script>
+<script>
+  window.addEventListener("DOMContentLoaded", function() {
+    var s = new ui_Shell();
+    s.run(window.document.querySelector("#wb"));
+  });
+</script>
+</body>
+</html>

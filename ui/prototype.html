@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Valoric B2B Prototype</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: #0a0a0a; color: #e0e0e0; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Top bar */
+    .topbar {
+      height: 48px; background: #1a1a1a; border-bottom: 1px solid #2a2a2a;
+      display: flex; align-items: center; padding: 0 16px; gap: 12px; flex: none;
+    }
+    .topbar .logo { font-weight: 700; font-size: 16px; color: #fff; }
+    .topbar .workspace-selector {
+      background: #2a2a2a; border: 1px solid #3a3a3a; color: #e0e0e0;
+      padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    }
+    .topbar .spacer { flex: 1; }
+    .topbar .deploy-btn {
+      background: #6366f1; color: #fff; border: none; padding: 6px 16px;
+      border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .topbar .deploy-btn:hover { background: #4f46e5; }
+
+    /* Main layout */
+    .main { flex: 1; display: flex; min-height: 0; }
+
+    /* Left panel */
+    .left-panel {
+      width: 280px; background: #141414; border-right: 1px solid #2a2a2a;
+      display: flex; flex-direction: column; flex: none;
+    }
+    .panel-header {
+      padding: 12px 16px; font-size: 12px; font-weight: 600; color: #888;
+      text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #2a2a2a;
+    }
+    .ai-input { padding: 12px; border-bottom: 1px solid #2a2a2a; }
+    .ai-input textarea {
+      width: 100%; height: 80px; background: #1a1a1a; border: 1px solid #3a3a3a;
+      border-radius: 8px; padding: 10px; color: #e0e0e0; font-size: 13px;
+      resize: none; font-family: inherit;
+    }
+    .ai-input textarea:focus { outline: none; border-color: #6366f1; }
+    .ai-input button {
+      width: 100%; margin-top: 8px; padding: 8px; background: #6366f1;
+      color: #fff; border: none; border-radius: 6px; font-size: 13px;
+      font-weight: 500; cursor: pointer;
+    }
+    .ai-input button:hover { background: #4f46e5; }
+    .ai-input button:disabled { background: #3a3a3a; color: #666; cursor: not-allowed; }
+
+    /* Design system section */
+    .design-system { flex: 1; overflow-y: auto; }
+    .ds-section { padding: 12px 16px; border-bottom: 1px solid #2a2a2a; }
+    .ds-section h4 { font-size: 12px; color: #888; margin-bottom: 8px; }
+    .token-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .token-swatch { width: 20px; height: 20px; border-radius: 4px; border: 1px solid #3a3a3a; }
+    .token-name { font-size: 12px; color: #aaa; }
+    .component-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .component-card {
+      background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 6px;
+      padding: 8px; text-align: center; font-size: 11px; color: #888; cursor: pointer;
+    }
+    .component-card:hover { border-color: #6366f1; color: #e0e0e0; }
+
+    /* Canvas area */
+    .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; background: #0a0a0a; position: relative; }
+    #canvas { background: #fff; border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+
+    /* Right panel */
+    .right-panel {
+      width: 260px; background: #141414; border-left: 1px solid #2a2a2a;
+      display: flex; flex-direction: column; flex: none;
+    }
+    .inspector { flex: 1; overflow-y: auto; }
+    .inspector-row { padding: 12px 16px; border-bottom: 1px solid #2a2a2a; }
+    .inspector-row label { font-size: 11px; color: #888; display: block; margin-bottom: 4px; }
+    .inspector-row input, .inspector-row select {
+      width: 100%; background: #1a1a1a; border: 1px solid #3a3a3a;
+      border-radius: 4px; padding: 6px 8px; color: #e0e0e0; font-size: 12px;
+    }
+    .inspector-row input:focus, .inspector-row select:focus { outline: none; border-color: #6366f1; }
+
+    /* Approval workflow */
+    .approval-section { padding: 12px 16px; border-top: 1px solid #2a2a2a; }
+    .approval-section h4 { font-size: 12px; color: #888; margin-bottom: 8px; }
+    .approval-btn {
+      width: 100%; padding: 8px; background: #1a1a1a; border: 1px solid #3a3a3a;
+      border-radius: 6px; color: #e0e0e0; font-size: 12px; cursor: pointer;
+      margin-bottom: 6px; text-align: left;
+    }
+    .approval-btn:hover { border-color: #6366f1; }
+    .approval-btn .status { float: right; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+    .status.pending { background: #f59e0b33; color: #f59e0b; }
+    .status.approved { background: #10b98133; color: #10b981; }
+
+    /* Bottom bar */
+    .bottom-bar {
+      height: 32px; background: #1a1a1a; border-top: 1px solid #2a2a2a;
+      display: flex; align-items: center; padding: 0 16px; gap: 16px; flex: none;
+      font-size: 11px; color: #666;
+    }
+    .bottom-bar .status { display: flex; align-items: center; gap: 4px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px;
+      padding: 24px; width: 400px; max-width: 90vw;
+    }
+    .modal h3 { margin-bottom: 16px; color: #fff; }
+    .modal p { color: #888; font-size: 13px; margin-bottom: 16px; }
+    .modal-close {
+      background: #2a2a2a; color: #e0e0e0; border: none; padding: 8px 16px;
+      border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">Valoric</div>
+    <select class="workspace-selector">
+      <option>Acme Corp Design System</option>
+      <option>Internal Tools</option>
+      <option>Mobile App</option>
+    </select>
+    <div class="spacer"></div>
+    <button class="deploy-btn" onclick="showDeploy()">Deploy ↑</button>
+  </div>
+
+  <div class="main">
+    <!-- Left Panel: AI + Design System -->
+    <div class="left-panel">
+      <div class="ai-input">
+        <textarea id="ai-prompt" placeholder="Describe what you want to design...">A dashboard with a sidebar navigation, header with search, and a grid of metric cards</textarea>
+        <button id="generate-btn" onclick="generateDesign()">Generate Design</button>
+      </div>
+      <div class="design-system">
+        <div class="panel-header">Design System</div>
+        <div class="ds-section">
+          <h4>Tokens</h4>
+          <div class="token-row"><div class="token-swatch" style="background:#6366f1"></div><span class="token-name">Primary</span></div>
+          <div class="token-row"><div class="token-swatch" style="background:#10b981"></div><span class="token-name">Success</span></div>
+          <div class="token-row"><div class="token-swatch" style="background:#f59e0b"></div><span class="token-name">Warning</span></div>
+          <div class="token-row"><div class="token-swatch" style="background:#ef4444"></div><span class="token-name">Danger</span></div>
+        </div>
+        <div class="ds-section">
+          <h4>Components</h4>
+          <div class="component-list">
+            <div class="component-card">Button</div>
+            <div class="component-card">Input</div>
+            <div class="component-card">Card</div>
+            <div class="component-card">Modal</div>
+            <div class="component-card">Table</div>
+            <div class="component-card">Chart</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div class="canvas-area">
+      <canvas id="canvas" width="960" height="680"></canvas>
+    </div>
+
+    <!-- Right Panel: Inspector -->
+    <div class="right-panel">
+      <div class="inspector">
+        <div class="panel-header">Inspector</div>
+        <div class="inspector-row">
+          <label>Element</label>
+          <input type="text" id="ins-element" value="—" disabled>
+        </div>
+        <div class="inspector-row">
+          <label>X</label>
+          <input type="number" id="ins-x" value="0" onchange="updateElement()">
+        </div>
+        <div class="inspector-row">
+          <label>Y</label>
+          <input type="number" id="ins-y" value="0" onchange="updateElement()">
+        </div>
+        <div class="inspector-row">
+          <label>Width</label>
+          <input type="number" id="ins-w" value="0" onchange="updateElement()">
+        </div>
+        <div class="inspector-row">
+          <label>Height</label>
+          <input type="number" id="ins-h" value="0" onchange="updateElement()">
+        </div>
+        <div class="inspector-row">
+          <label>Color</label>
+          <input type="color" id="ins-color" value="#6366f1" onchange="updateElement()">
+        </div>
+      </div>
+      <div class="approval-section">
+        <div class="panel-header">Approval Workflow</div>
+        <button class="approval-btn" onclick="requestReview()">
+          Request Review <span class="status pending">Pending</span>
+        </button>
+        <button class="approval-btn" onclick="approveDesign()">
+          Approve <span class="status approved">Approved</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="status"><div class="status-dot"></div> Self-hosted on AWS us-east-1</div>
+    <span>Team: Acme Corp (12 seats)</span>
+    <span>v0.1.0-prototype</span>
+  </div>
+
+  <!-- Deploy Modal -->
+  <div class="modal-overlay" id="deploy-modal">
+    <div class="modal">
+      <h3>Deploy Design System</h3>
+      <p>Your design system will be deployed to your managed hosting environment. This updates all connected applications.</p>
+      <p><strong>Target:</strong> AWS us-east-1 (Acme Corp VPC)</p>
+      <p><strong>Estimated:</strong> 2 minutes</p>
+      <button class="modal-close" onclick="hideDeploy()">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let elements = [];
+    let selectedId = null;
+    let isDragging = false;
+    let dragOffset = { x: 0, y: 0 };
+
+    // Design generation templates
+    const templates = {
+      'dashboard': () => [
+        { type: 'rect', x: 0, y: 0, w: 960, h: 680, color: '#f8fafc', label: 'Background' },
+        { type: 'rect', x: 0, y: 0, w: 220, h: 680, color: '#1e293b', label: 'Sidebar' },
+        { type: 'text', x: 24, y: 40, w: 180, h: 24, color: '#fff', label: 'Acme Corp', text: 'Acme Corp', fontSize: 18 },
+        { type: 'rect', x: 24, y: 80, w: 172, h: 36, color: '#6366f1', label: 'Nav Item', radius: 6 },
+        { type: 'text', x: 40, y: 102, w: 140, h: 20, color: '#fff', label: 'Dashboard', text: 'Dashboard', fontSize: 13 },
+        { type: 'text', x: 40, y: 148, w: 140, h: 20, color: '#94a3b8', label: 'Analytics', text: 'Analytics', fontSize: 13 },
+        { type: 'text', x: 40, y: 180, w: 140, h: 20, color: '#94a3b8', label: 'Settings', text: 'Settings', fontSize: 13 },
+        { type: 'rect', x: 240, y: 24, w: 696, h: 56, color: '#fff', label: 'Header', radius: 0, border: '#e2e8f0' },
+        { type: 'text', x: 260, y: 56, w: 200, h: 20, color: '#1e293b', label: 'Page Title', text: 'Dashboard Overview', fontSize: 16 },
+        { type: 'rect', x: 820, y: 36, w: 100, h: 32, color: '#6366f1', label: 'Action Btn', radius: 6 },
+        { type: 'text', x: 836, y: 56, w: 70, h: 20, color: '#fff', label: 'Export', text: 'Export', fontSize: 12 },
+        { type: 'rect', x: 240, y: 104, w: 220, h: 120, color: '#fff', label: 'Metric Card', radius: 8, border: '#e2e8f0' },
+        { type: 'text', x: 260, y: 130, w: 180, h: 16, color: '#64748b', label: 'Revenue', text: 'Revenue', fontSize: 12 },
+        { type: 'text', x: 260, y: 170, w: 180, h: 32, color: '#1e293b', label: '$48,294', text: '$48,294', fontSize: 24 },
+        { type: 'text', x: 260, y: 196, w: 180, h: 14, color: '#10b981', label: '+12%', text: '+12.5%', fontSize: 11 },
+        { type: 'rect', x: 480, y: 104, w: 220, h: 120, color: '#fff', label: 'Metric Card', radius: 8, border: '#e2e8f0' },
+        { type: 'text', x: 500, y: 130, w: 180, h: 16, color: '#64748b', label: 'Users', text: 'Users', fontSize: 12 },
+        { type: 'text', x: 500, y: 170, w: 180, h: 32, color: '#1e293b', label: '2,847', text: '2,847', fontSize: 24 },
+        { type: 'text', x: 500, y: 196, w: 180, h: 14, color: '#10b981', label: '+8%', text: '+8.2%', fontSize: 11 },
+        { type: 'rect', x: 720, y: 104, w: 216, h: 120, color: '#fff', label: 'Metric Card', radius: 8, border: '#e2e8f0' },
+        { type: 'text', x: 740, y: 130, w: 180, h: 16, color: '#64748b', label: 'Orders', text: 'Orders', fontSize: 12 },
+        { type: 'text', x: 740, y: 170, w: 180, h: 32, color: '#1e293b', label: '1,429', text: '1,429', fontSize: 24 },
+        { type: 'text', x: 740, y: 196, w: 180, h: 14, color: '#f59e0b', label: '-3%', text: '-3.1%', fontSize: 11 },
+      ],
+      'landing': () => [
+        { type: 'rect', x: 0, y: 0, w: 960, h: 680, color: '#0f172a', label: 'Background' },
+        { type: 'rect', x: 0, y: 0, w: 960, h: 64, color: '#0f172a', label: 'Nav' },
+        { type: 'text', x: 40, y: 40, w: 100, h: 24, color: '#fff', label: 'Logo', text: 'Valoric', fontSize: 16 },
+        { type: 'rect', x: 820, y: 20, w: 100, h: 32, color: '#6366f1', label: 'CTA', radius: 6 },
+        { type: 'text', x: 836, y: 40, w: 70, h: 20, color: '#fff', label: 'Get Started', text: 'Get Started', fontSize: 12 },
+        { type: 'text', x: 280, y: 220, w: 400, h: 48, color: '#fff', label: 'Headline', text: 'Design at the speed of thought', fontSize: 36 },
+        { type: 'text', x: 320, y: 290, w: 320, h: 24, color: '#94a3b8', label: 'Subhead', text: 'AI-native design platform for teams', fontSize: 16 },
+        { type: 'rect', x: 380, y: 350, w: 200, h: 48, color: '#6366f1', label: 'CTA Button', radius: 8 },
+        { type: 'text', x: 430, y: 380, w: 100, h: 24, color: '#fff', label: 'Start Free', text: 'Start Free', fontSize: 14 },
+      ]
+    };
+
+    function generateDesign() {
+      const btn = document.getElementById('generate-btn');
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+
+      setTimeout(() => {
+        const prompt = document.getElementById('ai-prompt').value.toLowerCase();
+        let template = templates['dashboard'];
+        if (prompt.includes('landing') || prompt.includes('hero') || prompt.includes('marketing')) {
+          template = templates['landing'];
+        }
+        elements = template();
+        selectedId = null;
+        renderCanvas();
+        btn.disabled = false;
+        btn.textContent = 'Generate Design';
+      }, 800);
+    }
+
+    function renderCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      elements.forEach((el, i) => {
+        ctx.save();
+        if (el.type === 'rect') {
+          if (el.radius) {
+            roundRect(ctx, el.x, el.y, el.w, el.h, el.radius);
+          } else {
+            ctx.beginPath();
+            ctx.rect(el.x, el.y, el.w, el.h);
+          }
+          ctx.fillStyle = el.color;
+          ctx.fill();
+          if (el.border) {
+            ctx.strokeStyle = el.border;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        } else if (el.type === 'text') {
+          ctx.fillStyle = el.color;
+          ctx.font = `${el.fontSize || 14}px -apple-system, sans-serif`;
+          ctx.fillText(el.text, el.x, el.y);
+        }
+
+        // Selection highlight
+        if (selectedId === i) {
+          ctx.strokeStyle = '#6366f1';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(el.x - 2, el.y - 2, el.w + 4, el.h + 4);
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      });
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      selectedId = null;
+      for (let i = elements.length - 1; i >= 0; i--) {
+        const el = elements[i];
+        if (x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h) {
+          selectedId = i;
+          isDragging = true;
+          dragOffset = { x: x - el.x, y: y - el.y };
+          updateInspector(el);
+          break;
+        }
+      }
+      renderCanvas();
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!isDragging || selectedId === null) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      elements[selectedId].x = Math.round(x - dragOffset.x);
+      elements[selectedId].y = Math.round(y - dragOffset.y);
+      renderCanvas();
+    });
+
+    canvas.addEventListener('mouseup', () => { isDragging = false; });
+    canvas.addEventListener('mouseleave', () => { isDragging = false; });
+
+    function updateInspector(el) {
+      document.getElementById('ins-element').value = el.label;
+      document.getElementById('ins-x').value = el.x;
+      document.getElementById('ins-y').value = el.y;
+      document.getElementById('ins-w').value = el.w;
+      document.getElementById('ins-h').value = el.h;
+      document.getElementById('ins-color').value = el.color;
+    }
+
+    function updateElement() {
+      if (selectedId === null) return;
+      const el = elements[selectedId];
+      el.x = parseInt(document.getElementById('ins-x').value) || 0;
+      el.y = parseInt(document.getElementById('ins-y').value) || 0;
+      el.w = parseInt(document.getElementById('ins-w').value) || 0;
+      el.h = parseInt(document.getElementById('ins-h').value) || 0;
+      el.color = document.getElementById('ins-color').value;
+      renderCanvas();
+    }
+
+    function showDeploy() { document.getElementById('deploy-modal').classList.add('active'); }
+    function hideDeploy() { document.getElementById('deploy-modal').classList.remove('active'); }
+    function requestReview() { alert('Review requested. Team members will be notified.'); }
+    function approveDesign() { alert('Design approved! Ready for deployment.'); }
+
+    // Initial render
+    generateDesign();
+  </script>
+</body>
+</html>

@@ -119,15 +119,15 @@ class Perf {
     var bound = 5.0;
     say('$pulses pulses of $WRITES writes: p50 ${ms(p50)}ms p99 ${ms(p99)}ms (bound: ${bound}ms)');
 
-    #if js
-      say("NOT PROVEN: js pulse latency is printed, not gated");
-    #else
-      if (p99 > bound) {
-        say('FAIL: p99 ${ms(p99)}ms exceeds the ${bound}ms bound');
+    if (p99 > bound) {
+      say('FAIL: p99 ${ms(p99)}ms exceeds the ${bound}ms bound');
+      #if js
+        js.Syntax.code("process.exit(1)");
+      #else
         throw "PERF GATE FAILED";
-      }
-      say('PASS: p99 ${ms(p99)}ms within the ${bound}ms bound');
-    #end
+      #end
+    }
+    say('PASS: p99 ${ms(p99)}ms within the ${bound}ms bound');
   }
 
   static function ms(v: Float): String {

@@ -44,7 +44,7 @@ class Body {
 		"canvas" => {g: "ui/verify_canvas.sh", r: "canvas"},
 		"workspace" => {g: "ui/verify_canvas.sh", r: "workspace_surfaces"},
 		"scale" => {g: "kernel/verify_scale.sh", r: "scale_retarget"},
-		"ship" => {g: "sync/verify_ship.sh", r: "ship_sync"},
+		"ship" => {g: "svc/verify_ship.sh", r: "ship_sync"},
 		"mac" => {g: "mac/verify_mac.sh", r: "mac_shell"},
 		"morph" => {g: "kernel/verify_morph.sh", r: "morph"},
 		"golem" => {g: "kernel/verify_golem.sh", r: "golem_seam"},
@@ -52,7 +52,7 @@ class Body {
 		"nav" => {g: "ui/verify_canvas.sh", r: "nav"},
 		"clock" => {g: "ui/verify_canvas.sh", r: "canvas_clock"},
 		"data" => {g: "kernel/verify_corpus.sh", r: ""},
-		"studio" => {g: "sync/verify_ship.sh", r: "studio"},
+		"studio" => {g: "svc/verify_ship.sh", r: "studio"},
 		"range" => {g: "kernel/verify_range.sh", r: ""},
 		"body" => {g: "DOCS/lint.sh", r: "body_gate"},
 	];

@@ -1,0 +1,15 @@
+{
+  "framework": null,
+  "buildCommand": "cd .. && npm --prefix deploy run build",
+  "outputDirectory": "deploy/dist",
+  "routes": [
+    { "src": "/api/generate", "dest": "/api/index.js" },
+    { "src": "/api/sites", "dest": "/api/index.js" },
+    { "src": "/edit/(.*)", "dest": "/api/index.js" },
+    { "src": "/c/(.*)", "dest": "/api/index.js" },
+    { "src": "/(.*)", "dest": "/public/$1" }
+  ],
+  "env": {
+    "GOLEM_KEY": "@golem-key"
+  }
+}

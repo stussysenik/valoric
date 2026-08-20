@@ -1,6 +1,7 @@
 package kernel.ir;
 
 import kernel.canonical.*;
+import kernel.ir.Anim;
 import kernel.ir.Ir;
 import kernel.scale.Scale;
 import kernel.scale.Scale.Style;
@@ -102,7 +103,38 @@ class Ser {
     m.set("fn", new JsonString(Ir.fnName(e.fn)));
     m.set("dst", new JsonString(e.dst));
     m.set("slot", new JsonString(Ir.slotName(e.slot)));
+    // Emitted iff the edge carries motion: a plain edge keeps the bytes it had
+    // before the field existed, so clock goldens are byte-identical.
+    if (e.anim != null) m.set("anim", animJson(e.anim));
     return new JsonObject(m);
+  }
+
+  static function animJson(a: Anim): JsonValue {
+    var m = new Map<String, JsonValue>();
+    m.set("keys", new JsonArray([for (k in a.keys) keyJson(k)]));
+    return new JsonObject(m);
+  }
+
+  static function keyJson(k: Key): JsonValue {
+    var m = new Map<String, JsonValue>();
+    m.set("t", new JsonInt(k.t));
+    m.set("v", valJson(k.v));
+    m.set("ease", easeJson(k.ease));
+    return new JsonObject(m);
+  }
+
+  static function easeJson(e: Ease): JsonValue {
+    switch (e) {
+      case ELinear: return new JsonString("linear");
+      case EaseIn: return new JsonString("in");
+      case EaseOut: return new JsonString("out");
+      case EaseInOut: return new JsonString("inOut");
+      case ESpring(stiffness, damping):
+        // The canonical parser refuses float literals ('float unrepresentable
+        // in ledger v0'), so the spring's two physical constants ride as a
+        // single comma-joined string and parse back through Std.parseFloat.
+        return new JsonString('spring($stiffness,$damping)');
+    }
   }
 
   public static function actJson(a: ActionData): JsonValue {

@@ -1,0 +1,13 @@
+{
+  "name": "valoric-levelsio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "bash build.sh",
+    "deploy": "vercel deploy --prod",
+    "dev": "vercel dev"
+  },
+  "devDependencies": {
+    "vercel": "^33.0.0"
+  }
+}

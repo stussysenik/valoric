@@ -1,6 +1,7 @@
 package kernel.ir;
 
 import kernel.canonical.*;
+import kernel.ir.Anim;
 import kernel.ir.Ir;
 import kernel.scale.Scale;
 import kernel.scale.Scale.Style;
@@ -166,6 +167,39 @@ class Parse {
       var seat = '$dst\t$slot';
       if (writer.exists(seat)) g2(p, 'slot $slot of node "$dst" already has a writer');
       writer.set(seat, true);
+      // Animation is a function of the document's time: an `anim` is valid
+      // only on a clock-sourced edge, naming a TInt cell, so it is refused
+      // here with the edge's path. The λ must accept TInt too, since every
+      // sampled value is an integer.
+      if (e.anim != null) {
+        switch e.src {
+          case SCell(src):
+            // The λ-input check (the λ must accept the sampled TInt value) is
+            // already enforced by the generic fn-versus-source-type check
+            // above: an animated edge sources the clock, and the clock cell is
+            // TInt (enforced at its own key), so that check refuses any λ that
+            // cannot take an int. Animation is a function of the clock, so an
+            // anim on any other cell source is refused here.
+            var held = cellTy.get(src);
+            var isClock = (a.clock != null && (src : String) == (a.clock : String));
+            if (!isClock) g2('$p.anim', 'animation is a function of the clock; edge "$p" sources cell "$src", not the clock');
+            var ks = e.anim.keys;
+            if (ks.length < 2) g2('$p.anim', 'an animation names two or more keyframes, found ${ks.length}');
+            var prev = ks[0].t;
+            for (i in 1...ks.length) {
+              if (ks[i].t <= prev) g2('$p.anim', 'keyframes are not strictly increasing (${prev} -> ${ks[i].t})');
+              prev = ks[i].t;
+            }
+            for (i in 0...ks.length) {
+              switch (ks[i].v) {
+                case VInt(_):
+                case _: g2('$p.anim[$i].v', 'keyframes hold integer values, found ${Ir.valName(ks[i].v)}');
+              }
+            }
+          case SField(_):
+            g2('$p.anim', 'animation is a function of the clock; edge "$p" sources a field, not the clock');
+        }
+      }
     }
 
     var rs = routers(a);
@@ -769,7 +803,7 @@ class Parse {
 
   static function edge(v: JsonValue, path: String): EdgeData {
     var o = obj(v, path);
-    keys(o, path, ["dst", "fn", "slot", "src"]);
+    keys(o, path, ["dst", "fn", "slot", "src"], ["anim"]);
     var dst = id(str(o.get("dst"), '$path.dst'), '$path.dst');
     var fnName = str(o.get("fn"), '$path.fn');
     var fn = Ir.readFn(fnName);
@@ -779,7 +813,48 @@ class Parse {
     if (slot == null) g1('$path.slot', 'unknown slot "$slotName"');
     var srcRaw = str(o.get("src"), '$path.src');
     var src: Source = if (StringTools.startsWith(srcRaw, ".")) SField(srcRaw.substring(1)) else SCell(id(srcRaw, '$path.src'));
-    return {src: src, fn: fn, dst: dst, slot: slot};
+    var anim = o.get("anim") == null ? null : readAnim(o.get("anim"), '$path.anim');
+    return {src: src, fn: fn, dst: dst, slot: slot, anim: anim};
+  }
+
+  static function readAnim(v: JsonValue, path: String): Anim {
+    var o = obj(v, path);
+    keys(o, path, ["keys"]);
+    var kfs = arr(o.get("keys"), '$path.keys');
+    var out: Array<Key> = [];
+    for (i in 0...kfs.length) {
+      var ko = obj(kfs[i], '$path[$i]');
+      keys(ko, '$path[$i]', ["t", "v", "ease"]);
+      var t = int(ko.get("t"), '$path[$i].t');
+      var kval = val(ko.get("v"), '$path[$i].v');
+      var ease = readEase(ko.get("ease"), '$path[$i].ease');
+      out.push({t: t, v: kval, ease: ease});
+    }
+    return {keys: out};
+  }
+
+  static function readEase(v: JsonValue, path: String): Ease {
+    if (v.kind != JString) g1(path, 'expected an easing string, found ${found(v)}');
+    var s = v.sval;
+    return switch (s) {
+      case "linear": ELinear;
+      case "in": EaseIn;
+      case "out": EaseOut;
+      case "inOut": EaseInOut;
+      default:
+        if (StringTools.startsWith(s, "spring(") && StringTools.endsWith(s, ")")) {
+          var inner = s.substr(7, s.length - 8); // strip "spring(" and trailing ")"
+          var parts = inner.split(",");
+          if (parts.length != 2) g1(path, 'spring expects "spring(stiffness,damping)"');
+          var stiffness = Std.parseFloat(parts[0]);
+          var damping = Std.parseFloat(parts[1]);
+          if (Math.isNaN(stiffness) || Math.isNaN(damping)) g1(path, 'spring stiffness/damping must be numbers');
+          ESpring(stiffness, damping);
+        } else {
+          g1(path, 'unknown easing "$s"');
+          ELinear; // unreachable; total over the error
+        }
+    };
   }
 
   static function node(v: JsonValue, path: String, cellTy: Map<String, Ty>): Node {

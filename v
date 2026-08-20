@@ -29,9 +29,10 @@ case "${1:-board}" in
   log)   exec tasks/timeline.sh ;;
   web)   exec ui/serve.sh "${2:-8011}" ;;
   app)   exec mac/run.sh ;;
+  build) exec haxe -cp tasks --run Build "${2:-A small business landing page}" ;;
   test)  sub "${2:-}" ;;
   lint)  exec ds/lint.sh ;;
   pin)   exec haxe -cp tasks --run Pin ;;
   gate)  echo "root gate: launches Valoric.app"; exec ./verify.sh ;;
-  help|*) echo "v board next log web app test lint pin gate"; exit 0 ;;
+  help|*) echo "v board next log web app build test lint pin gate"; exit 0 ;;
 esac

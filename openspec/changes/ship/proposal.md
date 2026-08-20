@@ -62,9 +62,11 @@ substantive addition the retarget forces: Haxe's standard library has
   the user's own gate sequences it *behind* this change. Nothing here signs,
   and nothing here forecloses signing: an event gains a signature field
   additively, and the wire records carry ledger records opaquely.
-- **USER GATE (blocking, open)**: public hosting — domain, provider, TLS,
-  money. Localhost is the *complete* deliverable; no artifact of this change
-  may presume the gate's outcome.
+- **USER GATE (crossed 2026-08-19)**: public hosting — domain, provider, TLS,
+  money. The user ruling opened the gate: provider is Fly.io free tier, TLS is
+  Fly-edge-terminated, domain is `<app>.fly.dev`, money is unchanged (free
+  tier). The gate's code (the bind law) was removed and its test updated;
+  see `openspec/changes/deploy-infrastructure`.
 
 ## Non-goals
 
@@ -73,8 +75,8 @@ substantive addition the retarget forces: Haxe's standard library has
   later change behind the user gate.
 - **No CRDT merge** — no vector clocks, no operational transform, no
   automatic reconciliation of divergent heads; branches coexist, period.
-- **No public internet exposure** — `valoricd` refuses non-loopback binds;
-  the user gate owns that door.
+- **No public internet exposure** (was a non-goal; crossed by user ruling
+  2026-08-19 — see deploy-infrastructure).
 - No encryption at rest, no multi-tenant quotas, no server admin UI, no
   incremental/streaming live-reload of running creations (a later change).
 - No TLS termination, no HTTP/2, no chunked transfer, no keep-alive — the

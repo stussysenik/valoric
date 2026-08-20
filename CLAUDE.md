@@ -155,22 +155,41 @@ The factory operates on its own. The 150k–200k budget is the constraint. Every
 
 **The loop is the product.** Generation → Gate → Refusal → Repair → Accept. The user sees every step. The ledger records every attempt. The kintsugi (golden seam) of each repair is visible in the version DAG.
 
-## Spec-Driven Workflow
+## Spec-Driven Workflow — OpenSpec is the default
+
+**Every non-trivial change opens an OpenSpec change before code is touched.** This is the default, not an option. A change without a `changes/<name>/` directory with proposal + spec + tasks is unfinished work, not a product slice.
 
 One project = many specs. Each subsystem gets exactly one spec. Specs are the source of truth — the codebase is a projection of them.
 
-Three roles, never mixed in one session:
+### The OpenSpec structure (fission-ai format)
+
+Every change lives at `openspec/changes/<name>/` and contains:
+
+```
+openspec/changes/<name>/
+  proposal.md     # Why, What Changes, Capabilities, Non-goals
+  design.md       # The technical design (optional, for complex changes)
+  specs/<name>/
+    spec.md       # ADDED Requirements with GIVEN/WHEN/THEN scenarios
+  tasks.md        # Checklist of implementable units
+```
+
+- `proposal.md` cites decision dependencies (D-numbers), the vision, and the wave board. It names what changes and what's explicitly out of scope.
+- `spec.md` uses `SHALL` requirements with `GIVEN/WHEN/THEN` scenarios. Each requirement is falsifiable. Token law and Face Law are normative in every spec.
+- `tasks.md` is a checklist of implementable units — each item is a student-session vertical slice.
+
+### Three roles, never mixed in one session
 
 - **Scholar session** — study literature and reference tools → write entries in `DOCS/READINGS.md` (source, mechanism-level takeaway, spec-impact line). No opinions without a source; no spec text. Dispatched whenever a spec would otherwise rest on confident vibes — frontend direction especially.
-- **Teacher session** — brainstorm → converge → write ONE spec. Zero implementation code. Every non-obvious claim cites a READINGS entry.
-- **Student session** — implement exactly one `approved` spec. If the spec is ambiguous, stop and flag it; never improvise around it.
+- **Teacher session** — brainstorm → converge → write ONE change (proposal + spec + tasks). Zero implementation code. Every non-obvious claim cites a READINGS entry.
+- **Student session** — implement exactly one `approved` change, task by task. If the spec is ambiguous, stop and flag it; never improvise around it.
 
 A spec must be self-contained: implementable by a model that never saw the originating conversation. Ambiguity in a spec is a bug in the spec — fix it there, never patch around it in code.
 
-## Specs
+### OpenSpec is the law for this repo
 
 - Managed by **OpenSpec** (`@fission-ai/openspec`): changes in `openspec/changes/`, living specs in `openspec/specs/`, config in `openspec/config.yaml`.
-- Teacher sessions use `/opsx:new` → proposal → spec → tasks. Student sessions use `/opsx:apply`.
+- Teacher sessions create `changes/<name>/` with proposal + spec + tasks. Student sessions implement task-by-task.
 - Only user-approved changes may be implemented. Only the user approves.
 - **Standing approval (user direction 2026-07-29): a change the roadmap already
   implies is approved on sight.** VALORIC.mdx and the wave board are the
@@ -180,6 +199,7 @@ A spec must be self-contained: implementable by a model that never saw the origi
   safeguard: "one without another isn't whole — you'll have to do it eventually
   so just work on it." Stop only for a genuine fork where proceeding either way
   wastes the work.
+- **A change is not "done" until its tasks are green and its spec scenarios pass.** Implementation without a spec is rework. A spec without implementation is paper. Both must close.
 
 ## Decision Model
 

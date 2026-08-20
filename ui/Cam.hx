@@ -112,6 +112,38 @@ package ui;
     return {x: px - rnd((px - c.x) * s), y: py - rnd((py - c.y) * s), z: z};
   }
 
+  // Pan: add the device-pixel delta to the offset, leave the zoom untouched.
+  // Unbounded — a bounded pan cannot frame a part at an edge. This is the
+  // one pan: shift+wheel and middle-mouse drag both call it, so the surface
+  // has a single pan term and the choice of input is invisible to the document.
+  public static function pan(c: Cam, dx: Int, dy: Int): Cam {
+    return {x: c.x + dx, y: c.y + dy, z: c.z};
+  }
+
+  // The wheel gesture, as a pure camera transform. The surface reads a
+  // WheelEvent in a closure bound to the canvas node (Shell.hx); the decision
+  // — zoom or pan, by how much, holding which point — is pulled out here so it
+  // is unit-testable on --interp and identical on every target.
+  //
+  // shift is the ONLY modifier that changes the gesture: shift+wheel pans by
+  // the dominant axis (the larger magnitude, keeping its sign). Every other
+  // modifier (plain, ctrl, alt, meta) zooms by the dominant axis, anchoring
+  // at (px, py) so the scene point under the cursor holds to one device pixel.
+  public static function wheel(c: Cam, dx: Int, dy: Int, shift: Bool, px: Int, py: Int): Cam {
+    var adx = dx < 0 ? -dx : dx;
+    var ady = dy < 0 ? -dy : dy;
+    if (shift) {
+      var delta = adx >= ady ? dx : dy;
+      return pan(c, delta, 0);
+    } else {
+      var delta = adx >= ady ? dx : dy;
+      var factor = Math.exp(-delta * 0.000005);
+      var z1 = Std.int(c.z * factor);
+      if (z1 == c.z) z1 = c.z + (factor > 1 ? 1 : -1);
+      return zoomAt(c, px, py, z1);
+    }
+  }
+
   // The next rung above or below the camera's current zoom. Total from any `z`,
   // including one no key produced: a pinch leaves the zoom between two rungs,
   // and the next press lands on the rung, not on `z` plus a step. At either end

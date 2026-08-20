@@ -139,15 +139,15 @@ if [ -f ui/verify_editor.sh ]; then
 fi
 
 # Sync subsystem gate (wave 5) — wire, store, HTTP surface
-if [ -f sync/verify_ship.sh ]; then
+if [ -f svc/verify_ship.sh ]; then
   echo "=== Ship Gate ==="
-  (cd "$(dirname "$0")" && bash sync/verify_ship.sh) || PASS=0
+  (cd "$(dirname "$0")" && bash svc/verify_ship.sh) || PASS=0
   echo
 fi
 
 # Generate gate (act zero) — taped generate seam, no live LLM call
 echo "=== Generate Gate ==="
-(cd "$(dirname "$0")" && haxe --class-path kernel --class-path . --main sync.tests.TestGenerate --interp 2>&1 | tail -3) || PASS=0
+(cd "$(dirname "$0")" && haxe --class-path kernel --class-path . --main svc.tests.TestGenerate --interp 2>&1 | tail -3) || PASS=0
 echo
 
 # Mac subsystem gate (wave 4) — the shipped artifact

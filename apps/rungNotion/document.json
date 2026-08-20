@@ -1,0 +1,21 @@
+{
+  "cells": [
+    {"id": "blocks", "init": {"items": [
+      {"fields": [{"k": "id", "v": "b1"}, {"k": "type", "v": "heading"}, {"k": "text", "v": "My Notes"}, {"k": "level", "v": "1"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b2"}, {"k": "type", "v": "text"}, {"k": "text", "v": "Welcome to your notion-style editor. Click any block to edit it."}, {"k": "level", "v": "0"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b3"}, {"k": "type", "v": "todo"}, {"k": "text", "v": "Build the block editor"}, {"k": "level", "v": "0"}, {"k": "done", "v": "true"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b4"}, {"k": "type", "v": "todo"}, {"k": "text", "v": "Add slash commands"}, {"k": "level", "v": "0"}, {"k": "done", "v": "false"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b5"}, {"k": "type", "v": "todo"}, {"k": "text", "v": "Implement drag reorder"}, {"k": "level", "v": "0"}, {"k": "done", "v": "false"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b6"}, {"k": "type", "v": "heading"}, {"k": "text", "v": "Features"}, {"k": "level", "v": "2"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b7"}, {"k": "type", "v": "bullet"}, {"k": "text", "v": "Block-based editing"}, {"k": "level", "v": "0"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b8"}, {"k": "type", "v": "bullet"}, {"k": "text", "v": "Multiple block types: text, heading, todo, bullet, toggle"}, {"k": "level", "v": "0"}], "t": "rec"},
+      {"fields": [{"k": "id", "v": "b9"}, {"k": "type", "v": "bullet"}, {"k": "text", "v": "Real-time state via the kernel evaluator"}, {"k": "level", "v": "0"}], "t": "rec"}
+    ], "of": {"fields": [{"name": "id", "ty": "str"}, {"name": "type", "ty": "str"}, {"name": "text", "ty": "str"}, {"name": "level", "ty": "str"}, {"name": "done", "ty": "str"}], "t": "rec"}, "t": "list"}, "ty": {"of": {"fields": [{"name": "id", "ty": "str"}, {"name": "type", "ty": "str"}, {"name": "text", "ty": "str"}, {"name": "level", "ty": "str"}, {"name": "done", "ty": "str"}], "t": "rec"}, "t": "list"}}
+  ],
+  "edges": [
+    {"dst": "root", "fn": "id-str", "slot": "text", "src": ".title"}
+  ],
+  "root": {"dir": "v", "gap": "between", "id": "page", "k": "stack", "kids": [
+    {"content": "My Notes", "id": "title", "k": "text", "pos": "0", "role": "head", "style": {"fg": "ink-100", "step": "4"}}
+  ]}
+}

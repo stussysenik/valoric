@@ -1,0 +1,4 @@
+{"i":0,"k":"key","p":{"p":"cells","t":[]},"t":100,"w":"human"}
+{"i":1,"k":"key","p":{"p":"edges","t":[]},"t":101,"w":"human"}
+{"i":2,"k":"key","p":{"p":"root","t":{"dir":"v","gap":"between-sections","id":"page","k":"stack","kids":[{"dir":"v","gap":"within-group","id":"sec1","k":"stack","kids":[{"content":"Sol y Luna","id":"title","k":"text","pos":"a0","role":"head"},{"content":"A Mexican restaurant in Austin with tacos, margaritas, and a patio.","id":"desc","k":"text","pos":"aG","role":"body"},{"content":"Live music on Fridays.","id":"music","k":"text","pos":"aa","role":"note"}],"pos":"a0"}]}},"t":102,"w":"human"}
+{"i":3,"k":"key","p":{"p":"v","t":0},"t":103,"w":"human"}

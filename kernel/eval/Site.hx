@@ -150,6 +150,9 @@ class Site {
     b.add('" data-valoric-creation="');
     b.add(esc(creation));
     b.add('">\n<meta charset="utf-8">\n');
+    if (run) {
+      b.add('<link rel="stylesheet" href="https://unpkg.com/tachyons@4.12.0/css/tachyons.min.css">\n');
+    }
     b.add(VIEWPORT);
     b.add('<title>');
     b.add(esc(title(folded)));
@@ -158,7 +161,13 @@ class Site {
     b.add(frame());
     if (run) b.add(runtimeCss());
     b.add('</style>\n<body>\n');
-    b.add(page);
+    if (run) {
+      b.add('<valoric-app>\n');
+      b.add(page);
+      b.add('</valoric-app>\n');
+    } else {
+      b.add(page);
+    }
     if (run) {
       b.add(STATUS);
       b.add('<script>\n');
@@ -278,7 +287,10 @@ class Site {
   // and the workbench parses, so a page cannot boot a document that would
   // refuse.
   static function bootstrapJs(rt: Rt): String {
-    return 'window.addEventListener("load",function(){V.init(${jsStr(Ser.serializeApp(rt.app))})});\n';
+    return 'window.addEventListener("load",function(){'
+      + 'var s=document.querySelectorAll("#page>div"),i=0;for(;i<s.length;i++)s[i].style.animationDelay=(i*150)+"ms";'
+      + 'document.body.classList.add("built");'
+      + 'V.init(${jsStr(Ser.serializeApp(rt.app))})});\n';
   }
 
   // A JS string literal safe inside a <script>: JSON quoting handles the
@@ -300,6 +312,23 @@ class Site {
     b.add("button:active{background:var(--semantic-grammar-soft)}\n");
     b.add("input{width:100%}\n");
     b.add("button:focus-visible,input:focus-visible{outline:var(--focus-ring);outline-offset:2px}\n");
+    // Generation build-up (D86: deterministic output, *animated* rendering).
+    // Sections start hidden and stream in on a stagger once .built is set.
+    b.add("#page>div{position:relative;opacity:0;transform:translateY(14px)}\n");
+    b.add("body.built #page>div{animation:valoric-section-in .45s cubic-bezier(.2,.7,.2,1) both}\n");
+    b.add("@keyframes valoric-section-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}\n");
+    // Section reorder (T4): a drag handle at the top edge of each section.
+    // Hidden until the section is hovered — the page is the work, chrome appears
+    // on demand. The handle is the only pointer affordance; the rest of the
+    // section keeps its own clicks (buttons, inputs) working.
+    b.add(".valoric-handle{position:absolute;top:0;left:50%;transform:translateX(-50%);width:48px;height:10px;"
+      + "margin-top:4px;border-radius:var(--radius-s);background:var(--semantic-hairline);"
+      + "cursor:grab;opacity:0;transition:opacity .15s;pointer-events:auto;z-index:2}\n");
+    b.add("#page>div:hover .valoric-handle{opacity:1}\n");
+    b.add(".valoric-handle:active{cursor:grabbing}\n");
+    // The dragged section lifts (shadow = the 10% state band) and is cloned by
+    // a translate; the others keep their place, so the hand reads the gap.
+    b.add(".valoric-dragging{box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:.95}\n");
     return b.toString();
   }
 

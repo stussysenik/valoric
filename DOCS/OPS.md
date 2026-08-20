@@ -36,6 +36,12 @@ deployment needs the network, that decision is the user's act and the law's
 test changes with it. Until then: **if you see this refusal, you asked for
 the wrong host; bind loopback.**
 
+**GATE CROSSED — 2026-08-19 by user ruling**: public hosting is open. The
+bind law and its test were removed from `sync/Valoricd.hx` (the Haxe-era
+home of the law; the Rust paths above are pre-D1 history) and the relay now
+admits the deployed origin via `VALORIC_ORIGIN`. See
+`openspec/changes/deploy-infrastructure`.
+
 ## Run
 
 ```sh

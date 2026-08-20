@@ -1,8 +1,8 @@
 package tasks;
 import kernel.canonical.*;
 import haxe.io.Bytes;
-import sync.Http;
-import sync.Valoricd;
+import svc.Http;
+import svc.Valoricd;
 class ServeCheck {
   static function main() {
     var store = "./store";

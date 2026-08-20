@@ -178,6 +178,12 @@ enum NodeKind {
   public var fn: Fn;
   public var dst: NodeId;
   public var slot: Slot;
+  // Motion over time: how the property moves between keyframes. Absent by
+  // default, so a document without animation carries the bytes it carried
+  // before the field existed. Valid only on clock-sourced edges — animation is
+  // a function of the document's time, so gate 2 refuses an `anim` here on any
+  // other source.
+  public var anim: Null<Anim> = null;
 }
 
 @:structInit class Node {
@@ -752,6 +758,17 @@ class Ir {
     }
   }
 
+  // The wire name of a value's constructor, for refusal text.
+  public static function valName(v: Val): String {
+    return switch v {
+      case VInt(_): "int";
+      case VStr(_): "str";
+      case VBool(_): "bool";
+      case VList(_, _): "list";
+      case VRec(_): "rec";
+    }
+  }
+
   // Resolution is a lookup, not a search: a step that names nothing yields
   // none and stops. No step names a position, so no position is ever
   // substituted for an absent key — an address means the same item or nothing.
@@ -1059,6 +1076,37 @@ class Ir {
     }];
   }
 
+  // Reorder one child of a list to a target index, recomputing positions.
+  // The moved child takes the fractional midpoint of its new neighbours
+  // (Ir.mid); if no room remains between them the whole list is re-spread.
+  // Every other field (kind, style, role, x/y/w/h) is preserved. The list is
+  // read in pos order, so `to` is a visual index, not a raw-array index.
+  public static function reorderKids(kids: Array<ChildEntry>, id: NodeId, to: Int): Array<ChildEntry> {
+    var sorted = [for (e in kids) e];
+    sorted.sort((a, b) -> a.pos < b.pos ? -1 : (a.pos > b.pos ? 1 : 0));
+    var from = -1;
+    for (i in 0...sorted.length) if (sorted[i].id == id) { from = i; break; }
+    if (from < 0 || from == to) return kids;
+    var e = sorted[from];
+    sorted.splice(from, 1);
+    var at = to < 0 ? 0 : (to > sorted.length ? sorted.length : to);
+    sorted.insert(at, e);
+    var prev = at > 0 ? sorted[at - 1].pos : "";
+    var next = at < sorted.length - 1 ? sorted[at + 1].pos : "";
+    var pos = mid(prev, next);
+    if (pos != prev && (next == "" || pos < next)) {
+      sorted[at] = placeAt(e, pos);
+      return sorted;
+    }
+    var even = spread(sorted.length);
+    return [for (j in 0...sorted.length) placeAt(sorted[j], even[j])];
+  }
+
+  // A child with every field carried but pos — the one thing a reorder changes.
+  static function placeAt(e: ChildEntry, pos: String): ChildEntry {
+    return {id: e.id, pos: pos, k: e.k, style: e.style, role: e.role, x: e.x, y: e.y, w: e.w, h: e.h};
+  }
+
   // Haxe classes have no value assignment: no internal reference ever escapes
   // the public API, so every boundary hands out a deep copy.
   public static function copyApp(a: App): App {
@@ -1108,7 +1156,8 @@ class Ir {
   }
 
   public static function copyEdge(e: EdgeData): EdgeData {
-    return {src: switch e.src { case SCell(_): e.src; case SField(_): e.src; }, fn: e.fn, dst: e.dst, slot: e.slot};
+    return {src: switch e.src { case SCell(_): e.src; case SField(_): e.src; }, fn: e.fn, dst: e.dst, slot: e.slot,
+      anim: e.anim == null ? null : {keys: [for (k in e.anim.keys) {t: k.t, v: k.v, ease: k.ease}]}};
   }
 
   public static function edgeSource(e: EdgeData): String {

@@ -31,10 +31,34 @@ class Web {
   static var rt: Rt;
   static var root: Element;
 
+  // Drag state for section reorder. A drag is pointer-driven: press a section's
+  // handle, move, release. The section follows the pointer; on release the
+  // drop lands between whichever two siblings the pointer sits between. The
+  // fields track the dragged section, its pointer offset, and a live index.
+  static var dragId: String = null;
+  static var dragEl: Element = null;
+  static var dragOffsetY: Float = 0;
+  static var dragOrigTop: Float = 0;
+  static var dragIndex: Int = 0;
+
   #if js
   public static function main() {
     // Expose the API to the bootstrap script inlined in the served page.
-    js.Syntax.code("window.V = { init: kernel.eval.Web.init, press: kernel.eval.Web.press, edit: kernel.eval.Web.edit, checkout: kernel.eval.Web.checkout }");
+    // The names are the compiled (underscore-mangled) module paths: raw
+    // js.Syntax.code cannot see dotted Haxe paths, which are not identifiers
+    // in the emitted JS.
+    js.Syntax.code("window.V = { init: kernel_eval_Web.init, press: kernel_eval_Web.press, edit: kernel_eval_Web.edit, checkout: kernel_eval_Web.checkout }");
+    // Expose Eval + Parse on window for browser DevTools debugging and the
+    // bin/eval-test.html parity harness. Read-only references; no behavior.
+    js.Syntax.code("window.Eval = kernel_eval_Eval");
+    js.Syntax.code("window.Parse = kernel_ir_Parse");
+    js.Syntax.code("window.Eval_cellVal = kernel_eval_Eval.cellVal");
+    js.Syntax.code("window.Eval_slotVal = kernel_eval_Eval.slotVal");
+    js.Syntax.code("window.Eval_renderView = kernel_eval_Eval.renderView");
+    js.Syntax.code("window.Eval_init = kernel_eval_Eval.init");
+    js.Syntax.code("window.Eval_pulse = kernel_eval_Eval.pulse");
+    js.Syntax.code("window.Val = kernel_ir_Val");
+    js.Syntax.code("window.Slot = kernel_ir_Slot");
   }
 
   // Initialize the runtime with the document JSON. Called by the bootstrap
@@ -45,6 +69,7 @@ class Web {
         rt = Eval.init(app);
         root = Browser.document.body;
         wire(root, null);
+        wireDrag();
       case PRefusal(r):
         // The page already shows the refusal; nothing to wire.
     }
@@ -81,6 +106,112 @@ class Web {
     });
   }
 
+  // Wire section reorder by drag. Each section (`#page > div`) gets a handle;
+  // pressing it starts a pointer drag. Delegated from the page root so handles
+  // added later (none today — the page is static) still land. The drag itself
+  // is tracked with document-level move/up listeners added on pointerdown.
+  static function wireDrag(): Void {
+    var page = Browser.document.getElementById("page");
+    if (page == null) return;
+    var sections = page.children;
+    for (i in 0...sections.length) {
+      var sec = sections[i];
+      var handle = Browser.document.createDivElement();
+      handle.className = "valoric-handle";
+      handle.setAttribute("data-section", sec.id);
+      // The handle sits at the top edge of its section; pointerdown on it
+      // (not on the section's own content) begins the drag.
+      handle.addEventListener("pointerdown", function(e: js.html.PointerEvent) {
+        e.preventDefault();
+        e.stopPropagation();
+        startDrag(sec, e);
+      });
+      sec.classList.add("valoric-section");
+      sec.insertBefore(handle, sec.firstChild);
+    }
+  }
+
+  // Begin dragging a section. Records the section, the pointer's offset within
+  // it, and its current index, then attaches move/up listeners to track it.
+  static function startDrag(sec: Element, e: js.html.PointerEvent): Void {
+    dragId = sec.id;
+    dragEl = sec;
+    // Capture the section's natural top (no transform yet) and the pointer's
+    // offset within it, so the drag tracks the hand without jump.
+    dragOrigTop = sec.getBoundingClientRect().top;
+    dragOffsetY = e.clientY - dragOrigTop;
+    dragIndex = indexOfSection(sec);
+    sec.classList.add("valoric-dragging");
+    sec.style.zIndex = "1";
+    Browser.document.addEventListener("pointermove", onDragMove);
+    Browser.document.addEventListener("pointerup", onDragUp);
+  }
+
+  // While dragging: the section follows the pointer's Y, clamped to the page's
+  // vertical span, and the drop index tracks which gap the pointer sits in.
+  // The translate is relative to the section's natural top (dragOrigTop),
+  // which is stable — reading getBoundingClientRect() mid-drag would include
+  // the very transform we're applying and make the section chase its own tail.
+  static function onDragMove(e: js.html.PointerEvent): Void {
+    if (dragEl == null) return;
+    var page = Browser.document.getElementById("page");
+    if (page == null) return;
+    var pr = page.getBoundingClientRect();
+    var h = dragEl.getBoundingClientRect().height;
+    var y = e.clientY - dragOffsetY;
+    // Clamp so the section can't be dragged past either edge of the page.
+    if (y < pr.top) y = pr.top;
+    if (y > pr.bottom - h) y = pr.bottom - h;
+    dragEl.style.transform = 'translateY(${y - dragOrigTop}px)';
+    dragIndex = dropIndex(page, e.clientY);
+  }
+
+  // On release: commit the reorder to the runtime if the index changed, then
+  // clear the drag state. reorder() re-sequences the DOM, so any transform we
+  // applied here is discarded.
+  static function onDragUp(e: js.html.PointerEvent): Void {
+    if (dragEl != null) {
+      var to = dragIndex;
+      dragEl.classList.remove("valoric-dragging");
+      dragEl.style.transform = "";
+      dragEl.style.zIndex = "";
+      reorder(dragId, to); // no-op when the index is unchanged
+    }
+    Browser.document.removeEventListener("pointermove", onDragMove);
+    Browser.document.removeEventListener("pointerup", onDragUp);
+    dragId = null;
+    dragEl = null;
+  }
+
+  // The visual index of a section among the page's direct children. The handle
+  // counts as a child of the section, not the page, so page.children are the
+  // sections in their current DOM order (which matches pos order on screen).
+  static function indexOfSection(sec: Element): Int {
+    var parent = sec.parentElement;
+    if (parent == null) return 0;
+    var i = 0;
+    for (c in parent.children) {
+      if (c == sec) return i;
+      i++;
+    }
+    return 0;
+  }
+
+  // Which gap the pointer's Y lands in: the index among siblings where the
+  // dragged section would drop. Each sibling's midline is the decision
+  // boundary — above a midline inserts before it, below inserts after.
+  static function dropIndex(page: Element, pointerY: Float): Int {
+    var i = 0;
+    for (c in page.children) {
+      if (c == dragEl) continue;
+      var r = c.getBoundingClientRect();
+      var mid = r.top + r.height / 2;
+      if (pointerY < mid) return i;
+      i++;
+    }
+    return i;
+  }
+
   // Press a button by its node id. Flows through Eval.press, patches the DOM.
   public static function press(id: String): Void {
     if (rt == null) return;
@@ -109,6 +240,61 @@ class Web {
         if (status != null) status.textContent = r.render();
       case SCheckout(list):
         checkout(list);
+    }
+  }
+
+  // Reorder a section on the served page. The section (`#page > div`) keeps
+  // its identity; only its position among its siblings changes. The change is
+  // one structural step: Ir.reorderKids recomputes the moved child's fractional
+  // pos, the runtime's document is updated, and the DOM nodes are re-sequenced
+  // to match. In-memory only — the same seam press/edit use (the served page
+  // carries no ledger). `to` is the target visual index among the siblings.
+  public static function reorder(id: String, to: Int): Void {
+    if (rt == null) return;
+    var root = rt.app.root;
+    var kids = kidsOf(root);
+    if (kids == null) return;
+    var moved = Ir.reorderKids(kids, id, to);
+    if (moved == kids) return; // no-op (unknown id or same spot)
+    rt.app = Ir.withRoot(rt.app, withKids(root, moved));
+    reorderDom(moved);
+  }
+
+  // The kids of a container node, or null if the node has none. The page root
+  // is a stack, so this is the list of sections the user drags.
+  static function kidsOf(n: Node): Null<Array<ChildEntry>> {
+    return switch n.k {
+      case NStack(_, _, k): k;
+      case NGrid(_, _, k): k;
+      case NEach(_, k): k;
+      case NScreen(_, k): k;
+      case _: null;
+    }
+  }
+
+  // A copy of a node with its kids replaced. Only the kids change; id, kind,
+  // style and role are carried. The one field a reorder ever touches is pos,
+  // which lives on each ChildEntry, so swapping the array is the whole change.
+  static function withKids(n: Node, kids: Array<ChildEntry>): Node {
+    return switch n.k {
+      case NStack(d, g, _): {id: n.id, k: NStack(d, g, kids), style: n.style, role: n.role};
+      case NGrid(c, g, _): {id: n.id, k: NGrid(c, g, kids), style: n.style, role: n.role};
+      case NEach(s, _): {id: n.id, k: NEach(s, kids), style: n.style, role: n.role};
+      case NScreen(a, _): {id: n.id, k: NScreen(a, kids), style: n.style, role: n.role};
+      case _: n;
+    }
+  }
+
+  // Re-sequence the section DOM nodes to match a reordered kid list. The
+  // sections are the root's direct children (`#page > div`); moving a node
+  // within its parent reorders it without a rebuild, so the build-up animation
+  // state and any in-flight control wiring survive.
+  static function reorderDom(kids: Array<ChildEntry>): Void {
+    var page = Browser.document.getElementById("page");
+    if (page == null) return;
+    for (k in kids) {
+      var el = Browser.document.getElementById(k.id);
+      if (el != null) page.appendChild(el); // appendChild moves an existing node
     }
   }
 

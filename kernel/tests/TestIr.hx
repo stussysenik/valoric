@@ -1,6 +1,8 @@
 package tests;
 
 import kernel.ir.Ir;
+import kernel.ir.Parse;
+import kernel.ir.Ser;
 import kernel.eval.Eval;
 
 class TestIr {
@@ -21,6 +23,7 @@ class TestIr {
     rankLattice();
     paths();
     fractional();
+    reorder();
     valEquality();
     typingRules();
     deepCopy();
@@ -368,6 +371,57 @@ class TestIr {
       assert(Ir.mid("", s[0]) < s[0] && Ir.mid(s[n - 1], "") > s[n - 1],
         'spread($n) leaves room at both edges');
     }
+  }
+
+  // Section reorder (T4): move a child to a target visual index, others keep
+  // their relative order, the list stays sayable (parses back), and a move to
+  // the same spot is a no-op. Re-derived, no library.
+  static function reorder() {
+    // A four-section page: nav, hero, features, foot — in visual pos order.
+    function sec(id, pos): ChildEntry
+      return {id: id, pos: pos, k: NText(""), role: RNone};
+    var kids = [sec("nav", "a0"), sec("hero", "aG"), sec("features", "aW"), sec("foot", "az")];
+
+    // Move the first section (nav) to the end.
+    var moved = Ir.reorderKids(kids, "nav", 3);
+    assert(moved.length == 4, "reorder adds and removes no section");
+    assert(moved[3].id == "nav", "the section stands where it was let go");
+    assert(moved[0].id == "hero" && moved[1].id == "features" && moved[2].id == "foot",
+      "the sections it passed keep their relative order");
+
+    // Positions still ascend — the document is still ordered.
+    for (i in 0...moved.length - 1)
+      assert(moved[i].pos < moved[i + 1].pos, 'positions ascend after reorder at $i');
+
+    // The move is sayable: the reordered list serializes into a document that
+    // parses back with the same order (the ledger stores these bytes).
+    var app: App = {v: 0, cells: [], edges: [],
+      root: {id: "page", k: NStack(DV, Within, moved)}};
+    switch Parse.parseApp(Ser.serializeApp(app)) {
+      case PApp(a):
+        var rk = a.root.k;
+        switch rk { case NStack(_, _, ks):
+          assert(ks.length == 4, "parsed back four sections");
+          assert(ks[3].id == "nav", "parsed back the new order");
+        case _: assert(false, "root kind survived"); }
+      case PRefusal(r): assert(false, 'reordered doc refused: ${r.render()}');
+    }
+
+    // A move to the same index is a no-op: the original list is returned.
+    var same = Ir.reorderKids(kids, "hero", 1);
+    assert(same == kids, "reorder to the same spot is a no-op");
+
+    // Moving the last section up to the front.
+    var up = Ir.reorderKids(kids, "foot", 0);
+    assert(up[0].id == "foot", "a section can move to the front");
+    for (i in 0...up.length - 1)
+      assert(up[i].pos < up[i + 1].pos, 'positions ascend after moving up at $i');
+
+    // Many consecutive reorders never exhaust positions: a rebalance recovers.
+    var many = kids;
+    for (t in 0...20) many = Ir.reorderKids(many, "nav", t % 4);
+    for (i in 0...many.length - 1)
+      assert(many[i].pos < many[i + 1].pos, 'positions still ascend after 20 reorders at $i');
   }
 
   // sText -> nText, sLabel -> nButton, nothing else owns a slot

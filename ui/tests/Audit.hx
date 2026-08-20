@@ -392,8 +392,8 @@ class Audit {
     final seg = find('<nav class="seg"[^>]*>(.*?)</nav>', "s", dom, 1);
     final modes = col(scan('<span class="word">([^<]+)</span>', "", seg != null ? seg[1] : "", 1), 1);
     Sys.println("      modes: " + or0(modes.join(", ")));
-    if (!eq(modes, ["Design", "Logic", "Motion"]))
-      fail("the mode switcher is not the three labelled modes");
+    if (!eq(modes, ["Design", "Logic", "Motion", "Document", "AI"]))
+      fail("the mode switcher is not the five labelled modes");
     // the bottom rail carries exactly the four controls, in order, each one an
     // icon and its word — the icon alone is what the collapsed rail keeps
     final rail = find('<footer class="rail">(.*?)</footer>', "s", dom, 1);
@@ -402,8 +402,8 @@ class Audit {
     } else {
       final m = marks(rail[1]);
       Sys.println("      rail: " + or0(m.labels.join(", ")));
-      if (!eq(m.labels, ["Design", "Logic", "Motion", "Publish"]))
-        fail("the bottom rail is not the four labelled controls");
+      if (!eq(m.labels, ["Design", "Logic", "Motion", "Document", "AI", "Publish"]))
+        fail("the bottom rail is not the six labelled controls");
       if (m.iconless.length > 0)
         fail("rail controls carry no icon: " + m.iconless.join(", "));
     }

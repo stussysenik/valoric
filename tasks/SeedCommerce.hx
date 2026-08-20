@@ -4,8 +4,8 @@ import kernel.events.Event;
 import kernel.events.EventKind;
 import kernel.ops.Ops;
 import kernel.ledger.Ledger;
-import sync.Store;
-import sync.Wire;
+import svc.Store;
+import svc.Wire;
 
 // Seeds kernel/corpus/commerce.json into ./store and prints the creation id.
 class SeedCommerce {

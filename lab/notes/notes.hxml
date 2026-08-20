@@ -1,0 +1,4 @@
+--class-path lab/notes
+--main Main
+--js bin/notes.js
+-D no-debug

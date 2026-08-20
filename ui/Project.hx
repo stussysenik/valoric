@@ -79,8 +79,17 @@ class Project {
     return {frame: {w: vw, h: vh, cmds: cmds}, hits: hits};
   }
 
-  public static function overlay(rt: Rt, hits: Array<Hit>, sel: Null<NodeId>, drag: Null<{id: String, px: Int, py: Int}>, land: Null<Hit>, vw: Int, vh: Int, m: Measure): Frame {
+  public static function overlay(rt: Rt, hits: Array<Hit>, sel: Null<NodeId>, drag: Null<{id: String, px: Int, py: Int}>, land: Null<Hit>, vw: Int, vh: Int, m: Measure, ?hover: Null<NodeId>): Frame {
     var cmds: Array<DrawCmd> = [];
+    if (hover != null && hover != sel) {
+      for (h in hits) {
+        if ((h.id : String) == (hover : String)) {
+          var o = Tok.space(Micro);
+          cmds.push(DRect(h.x - o, h.y - o, h.w + o * 2, h.h + o * 2, null, CGrammarSoft, RS));
+          break;
+        }
+      }
+    }
     if (sel != null) {
       for (h in hits) {
         if ((h.id : String) == (sel : String)) {
@@ -89,8 +98,8 @@ class Project {
           
           var hw = 8;
           var hw2 = 4;
-          var hx = [h.x - o, h.x + h.w/2, h.x + h.w + o];
-          var hy = [h.y - o, h.y + h.h/2, h.y + h.h + o];
+          var hx = [h.x - o, h.x + Std.int(h.w/2), h.x + h.w + o];
+          var hy = [h.y - o, h.y + Std.int(h.h/2), h.y + h.h + o];
           for (i in 0...3) {
             for (j in 0...3) {
               if (i == 1 && j == 1) continue;
@@ -293,6 +302,23 @@ class Project {
     var v = switch Eval.cellVal(rt, c) { case VInt(i): i; case _: 0; };
     var s = stepMs();
     return [for (i in 0...MARKS) '${v + i * s} ms'];
+  }
+
+  // The span the scrubbable ruler covers, in milliseconds: the latest keyframe
+  // time of any anim in the document, or the motion step when there is none.
+  // The ruler maps its full width to [0, span], so a drag to the quarter point
+  // of a 0->2000 animation scrubs the clock to ~500. A document naming a clock
+  // but no anim still scrubs a single step.
+  public static function span(rt: Rt): Int {
+    if (rt.app.clock == null) return stepMs();
+    var max = 0;
+    for (e in rt.app.edges) {
+      var a = e.anim;
+      if (a == null || a.keys.length == 0) continue;
+      var t = a.keys[a.keys.length - 1].t;
+      if (t > max) max = t;
+    }
+    return max > 0 ? max : stepMs();
   }
 
   // The step between marks, in the unit the ruler prints. Read off the token

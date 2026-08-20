@@ -91,6 +91,49 @@
       "why": "the closest competitor by job description — canvas plus code plus publish in one window — so its top bar is the direct comparison for ours, which currently draws Publish twice"
     },
     {
+      "name": "gsap",
+      "repo": "https://github.com/greensock/GSAP",
+      "ref": "main",
+      "sha": "13e2b790546426a1a2e0e9b409f3f8dc6d6611f2",
+      "paths": [
+        "src/gsap-core.js",
+        "src/CSSPlugin.js",
+        "src/ScrollTrigger.js",
+        "src/MotionPathPlugin.js",
+        "src/Flip.js",
+        "src/Draggable.js",
+        "src/EasePack.js"
+      ],
+      "why": "the de-facto tween engine: gsap-core is the timeline/tween model an animation system (factory priority 3) must match or beat on the pulse bound; ScrollTrigger and MotionPath are the scroll-driven and path-follow primitives our timeline scrubber will re-derive"
+    },
+    {
+      "name": "motionone",
+      "repo": "https://github.com/motiondivision/motionone",
+      "ref": "main",
+      "sha": "9d1d257c9b849debd5bb4e2ea36858b636118701",
+      "paths": [
+        "packages/animation",
+        "packages/dom",
+        "packages/easing",
+        "packages/generators"
+      ],
+      "why": "motion.dev's runtime: the smaller, composable counter-model to GSAP — Animation controller, the spring/glide easing generators, and scroll/gesture drivers are the modern-compositor primitives Valoric's engine-grade frame loop (D45) maps onto"
+    },
+    {
+      "name": "arena",
+      "repo": "https://github.com/aredotna/ervell",
+      "ref": "main",
+      "sha": "2fcb6d2b85b4d6fbe6cd1a36641aac2d91955c47",
+      "paths": [
+        "src/apps/app",
+        "src/components",
+        "src/models",
+        "src/lib",
+        "src/collections"
+      ],
+      "why": "channels + blocks + connections is the closest product metaphor to Valoric's node graph: a block is a node, a connection is an edge, a channel is a document. Models and lib show how a real product types a graph of connectables — the data half of D107's graph-is-a-rendering claim"
+    },
+    {
       "name": "flutter",
       "repo": "https://github.com/flutter/flutter",
       "ref": "master",
@@ -100,6 +143,73 @@
         "packages/flutter/lib/src/painting"
       ],
       "why": "non-DOM target: widgets is a retained tree with explicit paint, the closest upstream analogue to canon 19's scene graph and the axis the three web emitters cannot test"
+    },
+    {
+      "name": "godsvg",
+      "repo": "https://github.com/MewPurPur/GodSVG.git",
+      "ref": "main",
+      "sha": "4df815c34353c3d2ff7c867cbaa2940f1c705f02",
+      "paths": [
+        "src",
+        "project.godot"
+      ],
+      "why": "open-source structured SVG editor: GDScript source shows how to build a real-time SVG editor with low abstraction — direct SVG code manipulation without metadata, the closest open model for Valoric's SVG editing layer"
+    },
+    {
+      "name": "svgviewer",
+      "repo": "https://github.com/sing1ee/svgviewer.git",
+      "ref": "main",
+      "sha": "63eb8407f04e9dc1438f28ef289b2b1d2796c5af",
+      "paths": [
+        "app",
+        "components",
+        "hooks",
+        "lib",
+        "components.json"
+      ],
+      "why": "SVG viewer/optimizer/converter: Next.js app showing SVG preview, optimization, and format conversion — the reference for Valoric's SVG import/export pipeline and shadcn/ui component patterns"
+    },
+    {
+      "name": "eagle",
+      "type": "research",
+      "url": "https://en.eagle.cool/",
+      "paths": ["RESEARCH.md"],
+      "why": "visual asset manager for designers: local-first organization with smart folders, tagging, browser extension capture — the reference for Valoric's asset ingestion and organization layer"
+    },
+    {
+      "name": "cosmos",
+      "type": "research",
+      "url": "https://www.cosmos.so/",
+      "paths": ["RESEARCH.md"],
+      "why": "design inspiration platform: visual bookmarking, mood boards, visual search — the reference for Valoric's inspiration ingestion and AI similarity features"
+    },
+    {
+      "name": "letterboxd",
+      "type": "research",
+      "url": "https://letterboxd.com/",
+      "paths": ["RESEARCH.md"],
+      "why": "social film tracking: feed design, list UI, rating systems, social following — the reference for Valoric's activity feed and collection UI"
+    },
+    {
+      "name": "goodreads",
+      "type": "research",
+      "url": "https://www.goodreads.com/",
+      "paths": ["RESEARCH.md"],
+      "why": "book tracking platform: shelving, reading challenges, review workflows — the reference for Valoric's design approval workflows and status tracking"
+    },
+    {
+      "name": "boxy-svg",
+      "type": "research",
+      "url": "https://boxy-svg.com/",
+      "paths": ["RESEARCH.md"],
+      "why": "proprietary SVG editor: canvas+code split, property inspector, object tree — the reference for Valoric's SVG editing UX and export pipeline"
+    },
+    {
+      "name": "svgrepo",
+      "type": "research",
+      "url": "https://www.svgrepo.com/",
+      "paths": ["RESEARCH.md"],
+      "why": "SVG icon library: search, categorization, format conversion, licensing — the reference for Valoric's icon insertion and code generation features"
     }
   ]
 }

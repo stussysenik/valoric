@@ -2006,10 +2006,7 @@ class Shell {
       var px = Math.round(e.clientX - r.left);
       var py = Math.round(e.clientY - r.top);
       var c = p.cam();
-      var factor = Math.exp(-e.deltaY * 0.0011);
-      var z1 = Std.int(c.z * factor);
-      if (z1 == c.z) z1 = c.z + (factor > 1 ? 1 : -1);
-      look(Cam.zoomAt(c, px, py, z1));
+      look(Cam.wheel(c, Std.int(e.deltaX), Std.int(e.deltaY), e.shiftKey, px, py));
     };
   }
 
@@ -3933,6 +3930,18 @@ class Shell {
     peek = peek && dbg("pk.gone", Browser.document.querySelectorAll(".stage.peek").length == 0)
       && dbg("pk.framed", framed());
 
+    // Wheel gesture smoke — the live onwheel closure, not the pure decision.
+    // shift+wheel pans horizontally (z unchanged); plain wheel zooms (z moves).
+    // The pure TestWheel proves the math; this proves the DOM wiring reaches it.
+    var wheelOk = true;
+    var c0 = cur();
+    wheel(cv, 0, 100, true);
+    var c1 = cur();
+    wheelOk = wheelOk && dbg("wh.shift.pan", c1.x != c0.x && c1.z == c0.z);
+    wheel(cv, 0, -100, false);
+    var c2 = cur();
+    wheelOk = wheelOk && dbg("wh.plain.zoom", c2.z != c1.z);
+
     // A palette row acts, and what it changed is the document — a bound handler
     // is not the claim. It stands before the popover verdicts because it is the
     // one verdict that leaves the document larger than it found it, and the page
@@ -4476,6 +4485,7 @@ class Shell {
     put("cat", cat);
     put("wire", wire);
     put("pick", got);
+    put("wheel", wheelOk);
     put("peek", peek);
     put("run", ran);
     put("code", cod);
@@ -4892,6 +4902,20 @@ class Shell {
     c.dispatchEvent(new js.html.PointerEvent(kind, cast {
       clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true,
       pointerType: "mouse"
+    }));
+  }
+
+  // One wheel event at the canvas centre, with the modifier state a real device
+  // would carry. The thin DOM smoke in selfTest dispatches through this so the
+  // handler under test is the live Shell.onwheel closure, not a stub — the pure
+  // TestWheel proves the decision, this proves the wiring.
+  static function wheel(c: Element, dx: Float, dy: Float, shift: Bool): Void {
+    var r = Cam.box(c);
+    c.dispatchEvent(new js.html.WheelEvent("wheel", cast {
+      clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+      deltaX: dx, deltaY: dy, deltaMode: 0,
+      shiftKey: shift, ctrlKey: false, altKey: false, metaKey: false,
+      bubbles: true, cancelable: true
     }));
   }
 

@@ -1,0 +1,57 @@
+# Version control
+.git
+.github
+
+# Dependencies
+node_modules
+b2b/node_modules
+deploy/node_modules
+
+# Build artifacts (regenerated on build)
+bin
+b2b/dist
+dist
+
+# Haxe compiler output
+*.cpp
+*.h
+
+# Documentation (not needed for deploy)
+DOCS
+reference
+mockups
+openspec
+tasks
+samples
+dev
+golem
+ios
+mac
+mockups
+run
+store
+sync
+kernel
+ds
+ui
+core
+
+# Tooling
+.husky
+.claude
+.agents
+.vercel
+
+# Large binary pins
+sibling
+
+# Tests
+**/*.test.*
+**/*.spec.*
+**/__tests__
+
+# Misc
+*.log
+.env
+.env.local
+.DS_Store
