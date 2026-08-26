@@ -32,6 +32,7 @@ enum Ease {
   EaseOut;
   EaseInOut;
   ESpring(stiffness: Float, damping: Float);
+  EBezier(x1: Float, y1: Float, x2: Float, y2: Float);
 }
 
 class EaseTools {
@@ -53,6 +54,8 @@ class EaseTools {
         else 1.0 - Math.pow(-2.0 * p + 2.0, 2.0) / 2.0;
       case ESpring(stiffness, damping):
         spring(p, stiffness, damping);
+      case EBezier(x1, y1, x2, y2):
+        bezier(p, x1, y1, x2, y2);
     }
   }
 
@@ -78,6 +81,45 @@ class EaseTools {
     var r1: Float = -w0 * (zeta + Math.sqrt(zeta * zeta - 1.0));
     var a: Float = (0.0 - delta * r1) / (r0 - r1);
     return to - (a * Math.exp(r0 * p) + (delta - a) * Math.exp(r1 * p));
+  }
+
+  // CSS cubic-bezier: the x polynomial is solved for the curve parameter s at
+  // progress p, then the y polynomial is evaluated at that s. Newton-Raphson
+  // from an informed start with bisection as the safety net; both are pure,
+  // fixed-iteration loops, so replay is deterministic on every target. x1/x2
+  // are validated into [0,1] at parse time (the curve stays a function of p);
+  // y may leave [0,1] — that overshoot is correct and NOT clamped.
+  static function bezier(p: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+    var cx: Float = 3.0 * x1;
+    var bx: Float = 3.0 * (x2 - x1) - cx;
+    var ax: Float = 1.0 - cx - bx;
+    var cy: Float = 3.0 * y1;
+    var by: Float = 3.0 * (y2 - y1) - cy;
+    var ay: Float = 1.0 - cy - by;
+    var s: Float = p;
+    var i = 0;
+    while (i < 8) {
+      var err = ((ax * s + bx) * s + cx) * s - p;
+      if (Math.abs(err) < 1e-7) break;
+      var d = (3.0 * ax * s + 2.0 * bx) * s + cx;
+      if (Math.abs(d) < 1e-6) break;
+      s -= err / d;
+      i++;
+    }
+    // Newton can stall on a near-flat derivative; bisection always converges.
+    if (((ax * s + bx) * s + cx) * s - p > 1e-6 ||
+        ((ax * s + bx) * s + cx) * s - p < -1e-6) {
+      var lo: Float = 0.0;
+      var hi: Float = 1.0;
+      var j = 0;
+      while (j < 32) {
+        var mid = (lo + hi) / 2.0;
+        if (((ax * mid + bx) * mid + cx) * mid < p) lo = mid else hi = mid;
+        j++;
+      }
+      s = (lo + hi) / 2.0;
+    }
+    return ((ay * s + by) * s + cy) * s;
   }
 }
 

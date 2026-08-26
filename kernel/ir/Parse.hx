@@ -850,6 +850,19 @@ class Parse {
           var damping = Std.parseFloat(parts[1]);
           if (Math.isNaN(stiffness) || Math.isNaN(damping)) g1(path, 'spring stiffness/damping must be numbers');
           ESpring(stiffness, damping);
+        } else if (StringTools.startsWith(s, "bezier(") && StringTools.endsWith(s, ")")) {
+          var inner = s.substr(7, s.length - 8); // strip "bezier(" and trailing ")"
+          var parts = inner.split(",");
+          if (parts.length != 4) g1(path, 'bezier expects "bezier(x1,y1,x2,y2)"');
+          var x1 = Std.parseFloat(parts[0]);
+          var y1 = Std.parseFloat(parts[1]);
+          var x2 = Std.parseFloat(parts[2]);
+          var y2 = Std.parseFloat(parts[3]);
+          if (Math.isNaN(x1) || Math.isNaN(y1) || Math.isNaN(x2) || Math.isNaN(y2)) g1(path, 'bezier coordinates must be numbers');
+          // The CSS law: x pins the curve to a function of progress; y is free
+          // so authored curves may overshoot.
+          if (x1 < 0.0 || x1 > 1.0 || x2 < 0.0 || x2 > 1.0) g1(path, 'bezier x1/x2 must lie in [0,1]; y may overshoot');
+          EBezier(x1, y1, x2, y2);
         } else {
           g1(path, 'unknown easing "$s"');
           ELinear; // unreachable; total over the error

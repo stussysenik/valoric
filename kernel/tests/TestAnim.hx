@@ -46,6 +46,7 @@ class TestAnim {
     roundTrip();
     refusals();
     evalSamples();
+    bezierSample();
     Sys.println('$passed passed, $failed failed');
     if (failed > 0) throw 'TESTS FAILED ($failed failures)';
   }
@@ -103,12 +104,42 @@ class TestAnim {
     assert(StringTools.contains(once, '"anim"'), "serialized doc carries the anim key");
     assert(StringTools.contains(once, '"spring(180,12)"'), "serialized doc carries the spring string");
 
+    // A bezier keyframe parses to the EBezier constructor and the wire string
+    // survives serialize→parse byte-stable, same comma-joined law as spring.
+    var bezDoc = StringTools.replace(clockDoc,
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"bezier(0.42,0,0.58,1)"},{"t":1000,"v":100,"ease":"linear"}]}}');
+    var bezOnce = Ser.serializeApp(accepts(bezDoc, "bezier clock doc"));
+    var bezTwice = Ser.serializeApp(accepts(bezOnce, "re-parsed bezier doc"));
+    assert(bezOnce == bezTwice, "bezier doc is serialize-idempotent");
+    assert(StringTools.contains(bezOnce, '"bezier(0.42,0,0.58,1)"'), "serialized doc carries the bezier string");
+
     // Ease wire names parse back to the same constructor.
     var a = accepts(animDoc, "animated clock doc (ease read)");
     var ease0 = a.edges[0].anim.keys[0].ease;
     var ease1 = a.edges[0].anim.keys[1].ease;
     assert(Type.enumEq(ease0, EaseIn), "first keyframe ease parses to EaseIn");
     assert(Type.enumEq(ease1, ESpring(180, 12)), "second keyframe ease parses to ESpring(180,12)");
+
+    var bez = accepts(bezDoc, "bezier clock doc (ease read)");
+    assert(Type.enumEq(bez.edges[0].anim.keys[0].ease, EBezier(0.42, 0, 0.58, 1)),
+      "bezier ease parses to EBezier(0.42,0,0.58,1)");
+  }
+
+  // The slot value is the eased sample: at clock 500 the bezier-eased doc
+  // shows round(100 * apply(EBezier,0.5)), not the raw clock and not the
+  // linear 50.
+  static function bezierSample() {
+    var bezDoc = StringTools.replace(clockDoc,
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"bezier(0.25,0.1,0.25,1)"},{"t":1000,"v":100,"ease":"linear"}]}}');
+    var b0 = Eval.init(accepts(bezDoc, "bezier eval doc"));
+    var br = okStep(Eval.pulse(b0, [{cell: "t", val: VInt(500)}]));
+    var want = Math.round(100 * EaseTools.apply(EBezier(0.25, 0.1, 0.25, 1), 0.5));
+    var got = Eval.slotVal(br, "ms", SText);
+    assert(got == Std.string(want),
+      'bezier slot shows the eased sample $want at clock 500, got $got');
+    assert(want != 50, "the sampled bezier midpoint is distinguishable from linear");
   }
 
   // Gate 2 refuses an anim that violates any of the five rules.
@@ -149,5 +180,24 @@ class TestAnim {
       '{"dst":"ms","fn":"upper","slot":"label","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"linear"},{"t":100,"v":1,"ease":"linear"}]}}'),
       G2Graph, 'edges[0].fn: upper wants a str source, cell "t" holds int',
       "anim with a λ that rejects TInt");
+
+    // bezier: wrong arity, x outside [0,1], non-number coordinate.
+    refuses(StringTools.replace(clockDoc,
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"bezier(0.42,0,0.58)"},{"t":1000,"v":100,"ease":"linear"}]}}'),
+      G1Shape, 'edges[0].anim[0].ease: bezier expects "bezier(x1,y1,x2,y2)"',
+      "bezier with three coordinates");
+
+    refuses(StringTools.replace(clockDoc,
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"bezier(1.5,0,0.58,1)"},{"t":1000,"v":100,"ease":"linear"}]}}'),
+      G1Shape, 'edges[0].anim[0].ease: bezier x1/x2 must lie in [0,1]; y may overshoot',
+      "bezier with x1 outside [0,1]");
+
+    refuses(StringTools.replace(clockDoc,
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t"}',
+      '{"dst":"ms","fn":"show-int","slot":"text","src":"t","anim":{"keys":[{"t":0,"v":0,"ease":"bezier(a,0,0.58,1)"},{"t":1000,"v":100,"ease":"linear"}]}}'),
+      G1Shape, 'edges[0].anim[0].ease: bezier coordinates must be numbers',
+      "bezier with a non-number coordinate");
   }
 }

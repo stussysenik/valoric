@@ -134,6 +134,9 @@ class Ser {
         // in ledger v0'), so the spring's two physical constants ride as a
         // single comma-joined string and parse back through Std.parseFloat.
         return new JsonString('spring($stiffness,$damping)');
+      case EBezier(x1, y1, x2, y2):
+        // Same comma-joined law: four coordinates ride as one string.
+        return new JsonString('bezier($x1,$y1,$x2,$y2)');
     }
   }
 

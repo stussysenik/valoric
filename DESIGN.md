@@ -107,7 +107,7 @@ Weights: 400 default, 500 labels, 600 titles.
 | `radius:pill` | 999 | primary action buttons, chips |
 
 ### Motion — Precise ms Durations
-The document's expression set is closed at 0..=3 (linear, ease, ease-out, ease-in).
+The document's easing expression set is closed at six forms: `linear`, `in`, `out`, `inOut`, `spring(stiffness,damping)`, and `bezier(x1,y1,x2,y2)` — x pinned to [0,1], y free so authored curves may overshoot (added 2026-08-26 by user direction).
 | token | ms |
 |---|---|
 | `motion:instant` | 0 |
