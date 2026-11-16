@@ -10,9 +10,15 @@ INERT Checkout
 INERT Each
 INERT Field
 INERT Fit
+INERT Html
+INERT Next
+INERT Open
 INERT Pan
 INERT Preview
+INERT Redo
 INERT Reset
+INERT Save
+INERT Save As
 INERT Screens
 INERT Zoom In
 INERT Zoom Out

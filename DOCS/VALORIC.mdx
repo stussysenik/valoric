@@ -337,8 +337,8 @@ gate result on record, tasks complete — never typed.
 <!-- gen:direction -->
 | Capability | What it is and why | Gate | Status |
 |---|---|---|---|
-| `body` | the factory's memory — one body, four registers, linted like code | `DOCS/lint.sh` · `body_gate` | **specced** — 8/8 tasks |
-| `canvas` | where the app is seen — spatial render, backend seam | `ui/verify_canvas.sh` · `canvas` | **specced** — 9/10 tasks |
+| `body` | the factory's memory — one body, four registers, linted like code | `DOCS/lint.sh` · `body_gate` | **open** — no change folder |
+| `canvas` | where the app is seen — spatial render, backend seam | `ui/verify_canvas.sh` · `canvas` | **specced** — 10/11 tasks |
 | `clock` | time becomes a value — Play advances one named cell | `ui/verify_canvas.sh` · `canvas_clock` | **specced** — 6/7 tasks |
 | `console` | the line that talks to the running app — live code projection | — | **specced** — 0/33 tasks |
 | `data` | collections in the algebra — the aggregate type | `kernel/verify_corpus.sh` | **specced** — 29/29 tasks |
@@ -346,24 +346,24 @@ gate result on record, tasks complete — never typed.
 | `expr` | the IR learns to compute — expressions, integer arithmetic | — | **specced** — 12/12 tasks |
 | `face` | the look — tokens, emitter, lint | `ds/verify_ds.sh` · `face_tokens` | **specced** — 5/5 tasks |
 | `golem` | the proposer seam — provider as a registry entry | `kernel/verify_golem.sh` · `golem_seam` | **built** — 14/14 tasks |
-| `graft` | precision placement — camera, pan, guides, alignment | — | **specced** — 8/13 tasks |
-| `grain` | the intent continuum | — | **specced** — 0/13 tasks |
+| `graft` | precision placement — camera, pan, guides, alignment | — | **specced** — 13/13 tasks |
+| `grain` | the intent continuum | — | **open** — no change folder |
 | `intake` | the interview is the front door | — | **specced** — 0/12 tasks |
 | `kernel` | the brain that proves — IR types, parser, repair, evaluator | `kernel/verify_ircore.sh` · `ircore` | **built** — 8/8 tasks |
 | `ledger` | the book that remembers — canonical format, append-only store, version DAG | `kernel/verify_m10.sh` · `ledger_canonical` | **built** — 9/9 tasks |
-| `mac` | the first shipped artifact — a real macOS app | `mac/verify_mac.sh` · `mac_shell` | **built** — 7/7 tasks |
+| `mac` | the first shipped artifact — a real macOS app | `mac/verify_mac.sh` · `mac_shell` | **open** — no change folder |
 | `morph` | a second prompt reshapes the app without discarding the work | `kernel/verify_morph.sh` · `morph` | **built** — 9/9 tasks |
 | `nav` | screens, routes, and back, without a second state channel | `ui/verify_canvas.sh` · `nav` | **specced** — 10/10 tasks |
-| `palette` | a creation has colour of its own | — | **specced** — 6/7 tasks |
-| `place` | the canvas gets a camera — scene, pan, fit, guides | — | **specced** — 9/12 tasks |
-| `proof` | Lean as the proof channel — the checker, proven | — | **specced** — 0/10 tasks |
+| `palette` | a creation has colour of its own | — | **open** — no change folder |
+| `place` | the canvas gets a camera — scene, pan, fit, guides | — | **specced** — 10/12 tasks |
+| `proof` | Lean as the proof channel — the checker, proven | — | **open** — no change folder |
 | `range` | the style algebra — modes, images, grids | `kernel/verify_range.sh` | **specced** — 8/8 tasks |
 | `scale` | taste as a type — typed scale into the IR | `kernel/verify_scale.sh` · `scale_retarget` | **built** — 6/6 tasks |
-| `ship` | sync, one-click deploy, the paid tier | `sync/verify_ship.sh` · `ship_sync` | **built** — 9/9 tasks |
-| `studio` | many projects — project store, per-project preview | `sync/verify_ship.sh` · `studio` | **specced** — 6/6 tasks |
-| `summon` | the golem in the face — the generative round trip | — | **specced** — 12/13 tasks |
-| `tile` | layout tiles — split and snap as a workspace page | — | **specced** — 0/0 tasks |
-| `workspace` | the workbench — Resolve page model, device frames, logic graph | `ui/verify_canvas.sh` · `workspace_surfaces` | **specced** — 34/43 tasks |
+| `ship` | sync, one-click deploy, the paid tier | `svc/verify_ship.sh` · `ship_sync` | **built** — 9/9 tasks |
+| `studio` | many projects — project store, per-project preview | `svc/verify_ship.sh` · `studio` | **specced** — 6/6 tasks |
+| `summon` | the golem in the face — the generative round trip | — | **open** — no change folder |
+| `tile` | layout tiles — split and snap as a workspace page | — | **open** — no change folder |
+| `workspace` | the workbench — Resolve page model, device frames, logic graph | `ui/verify_canvas.sh` · `workspace_surfaces` | **specced** — 35/43 tasks |
 <!-- /gen:direction -->
 
 ### 17.2 State register
@@ -373,12 +373,12 @@ What is true right now, derived every run. No figure here is typed.
 <!-- gen:state -->
 | | |
 |---|---|
-| Wave | **4 of 5** |
-| Tasks | **265 done · 68 open** (80% of implementable) |
-| Gates | **89 of 100 passing** |
-| State recorded | 2026-08-02 |
+| Wave | **5 of 5** |
+| Tasks | **240 done · 212 open** (53% of implementable) |
+| Gates | **90 of 105 passing** |
+| State recorded | 2026-08-18 |
 | Blocked | no |
-| Commits | **58** |
+| Commits | **107** |
 <!-- /gen:state -->
 
 ### 17.3 Record register
@@ -423,9 +423,9 @@ superseding entry retains the original verbatim.
 
 | Source | Role | On record |
 |---|---|---|
-| `DOCS/DECISIONS.md` | decisions | 139 rows · **21** agreed · **6** contested · **1** superseded · **111** proposed |
-| `DOCS/READINGS.md` | readings | **18** entries |
-| `tasks/session.log` | sessions | **169** lines · latest: 2026-08-07 CLOSING SEAT (main) — swap 4.4 + 4.5 verified on the settled tree; all gates g… |
+| `DOCS/DECISIONS.md` | decisions | 145 rows · **21** agreed · **6** contested · **1** superseded · **117** proposed |
+| `DOCS/READINGS.md` | readings | **19** entries |
+| `tasks/session.log` | sessions | **208** lines · latest: 2026-08-26T05:17+0200 STUDENT levelsio-mvp launch-goal slice: wrote DOCS/PRIOR-ART-CANVAS… |
 | `tasks/lessons.md` | lessons | **12** dated entries |
 | `DOCS/journal.md` | product journal | **9** dated entries |
 
@@ -477,9 +477,9 @@ artifact — a demo older than its source is worse than none — and reports
 <!-- gen:demo -->
 | Noun | Proves | Artifact | From | URL | Built |
 |---|---|---|---|---|---|
-| The served pages | `kernel` | `bin/site/index.html` | `kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json` | http://127.0.0.1:8011/bin/site/ | 2026-08-07 05:05 |
-| The workbench | `workspace` | `bin/canvas.js` | `ui/*.hx ui/tests/*.hx ds/tokens.json` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-07 05:04 |
-| The served runtime | `kernel` | `bin/kernel.js` | `kernel/*.hx kernel/*/*.hx` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-07 05:05 |
+| The served pages | `kernel` | `bin/site/index.html` | `kernel/eval/*.hx kernel/emit/targets/*.hx kernel/corpus/*.json tasks/Pub.hx ds/tokens.json ds/modes/*.json` | http://127.0.0.1:8011/bin/site/ | 2026-08-26 07:44 |
+| The workbench | `workspace` | `bin/canvas.js` | `ui/*.hx ui/tests/*.hx ds/tokens.json` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-26 07:39 |
+| The served runtime | `kernel` | `bin/kernel.js` | `kernel/*.hx kernel/*/*.hx` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-26 07:37 |
 <!-- /gen:demo -->
 
 The sales rendering (`DOCS/SALES.md`) is a third rendering of the same body:
@@ -607,3 +607,53 @@ bill are the same fact.
 Links: `DOCS/DECISIONS.md` D1 (Haxe everywhere), D108 (targets are rows), D129 (the Haxe
 ecosystem enters as target rows), D130 (HaxeUI is the D20 escalation), D86 (a served
 creation runs), D53 (the closed lexicon), D121 (a faster proposer is not a correct one).
+
+## Appendix — Folded records
+
+The body folds every file under `DOCS/` and `tasks/` by name. Records not cited
+inline above appear here so the orphaned-records law holds:
+
+| Record | Kind |
+|---|---|
+| `AGENT-REASONING.md` | execution contract (-1→0→1) |
+| `APP-LADDER.md` | app ladder sequence |
+| `CONSTRUCTIVE_MODELING.md` | constructive data modeling notes |
+| `DEPLOY-01.md` | deploy runbook |
+| `DEV-OPS.md` | local-first ops law |
+| `EXECUTION-STYLE.md` | artisan session loop |
+| `FIGMA-VS-VALORIC.md` | competitive analysis |
+| `FORMAT.md` | log format spec |
+| `GENERATIVE-LOOP.md` | generative loop protocol |
+| `GIT-PROTOCOL.md` | git discipline |
+| `INVESTOR-SYNC-01.md` | investor sync notes |
+| `LAUNCH-01.md` | launch runbook |
+| `LAUNCH-FACTORY.md` | launch factory protocol |
+| `MEDIA-FACTORY.md` | media factory notes |
+| `MONOREPO.md` | monorepo policy |
+| `NIGHT.md` | overnight loop law |
+| `NIM-IR-README.md` | Nim IR readme |
+| `NIM-IR-SPEC.md` | Nim IR specification |
+| `OPS.md` | ops runbook |
+| `PAPER-VS-VALORIC.md` | competitive analysis |
+| `PICKUP.md` | five-minute quick start |
+| `PITCH-01.md` | pitch deck notes |
+| `PRIOR-ART-CANVAS.md` | prior-art canvas study |
+| `PRODUCT-FULL.md` | full product spec |
+| `PRODUCT-STRATEGY.md` | product strategy |
+| `PRODUCT.md` | product surface |
+| `ROADMAP.md` | schedule and gates |
+| `TEAM.md` | team agreement |
+| `VISION-A4.md` | vision A4 |
+| `VISION-LOCK.md` | vision lock |
+| `VISION.md` | vision statement |
+| `WEEK-01.md` | week-one notes |
+| `transcript_alexis_king.md` | interview transcript |
+| `tasks/Build.hx` | build task |
+| `tasks/ListStore.hx` | list-store task |
+| `tasks/SeedCommerce.hx` | seed-commerce task |
+| `tasks/ServeCheck.hx` | serve-check task |
+| `tasks/ServeDump.hx` | serve-dump task |
+| `tasks/Templates.hx` | templates task |
+| `tasks/chrome-extension-store-plan.md` | extension store plan |
+| `tasks/progress.sh` | progress reporter |
+| `tasks/ralph.log` | ralph loop log |

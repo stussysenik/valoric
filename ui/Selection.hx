@@ -1,4 +1,4 @@
-package;
+package ui;
 
 import kernel.ir.Ir;
 

@@ -79,7 +79,6 @@ not ready — there is no other sentence for it.
 | `golem` | the proposer seam — provider as a registry entry |
 | `kernel` | the brain that proves — IR types, parser, repair, evaluator |
 | `ledger` | the book that remembers — canonical format, append-only store, version DAG |
-| `mac` | the first shipped artifact — a real macOS app |
 | `morph` | a second prompt reshapes the app without discarding the work |
 | `scale` | taste as a type — typed scale into the IR |
 | `ship` | sync, one-click deploy, the paid tier |
@@ -88,9 +87,9 @@ not ready — there is no other sentence for it.
 
 | Noun | Proves | URL | Built |
 |---|---|---|---|
-| The served pages | `kernel` | http://127.0.0.1:8011/bin/site/ | 2026-08-07 05:05 |
-| The workbench | `workspace` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-07 05:04 |
-| The served runtime | `kernel` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-07 05:05 |
+| The served pages | `kernel` | http://127.0.0.1:8011/bin/site/ | 2026-08-26 07:44 |
+| The workbench | `workspace` | http://127.0.0.1:8011/bin/dom.html?selftest | 2026-08-26 07:39 |
+| The served runtime | `kernel` | http://127.0.0.1:8011/bin/kernel.js | 2026-08-26 07:37 |
 
 _NOT PROVEN: anything absent from this page — public hosting, accounts
 and billing among it. The record register and the state register are
