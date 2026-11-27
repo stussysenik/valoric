@@ -1,13 +1,25 @@
 # Valoric
 
-One document, three verbs. Edit by pointing (Figma), wiring (Origami), or describing motion over it (Framer). The type system disposes of invalid edits.
+A derived task record feeds three renderings of the same project state.
+
+**Reviewed 2026-11-27** · 2026-07-26 → 2026-11-16 · 109 commits
+
+- **What it is** — Haxe workbench with a web canvas, macOS app, iOS target, Chrome extension builder, and generated artifacts.
+- **Focus** — Stops one recorded number from becoming three lists that quietly disagree.
+- **Learning outcome** — Drive the canvas from a derived task model and verify renders through one cumulative gate.
+- **Innovation** — `tasks/Readme.hx` derives the README regions, the status board, and the rundown check from one source; a stale count is a defect, not a doc nit.
+- **Build** — 113 days, 109 commits
+
+## Screenshots / evidence
+
+No captured visual surface — only extension icons and vendored example images exist; no canvas screenshot was captured.
 
 ## Run
 
-- `pnpm dev` — web canvas → http://127.0.0.1:8011
-- `mac/run.sh` — macOS native app (`bin/Valoric.app`)
-- iOS — build with Xcode (`ios/`)
+```bash
+pnpm dev
+mac/run.sh
+./verify.sh
+```
 
-## Verify
-
-- `./verify.sh` — cumulative gate
+iOS builds from `ios/` in Xcode.
